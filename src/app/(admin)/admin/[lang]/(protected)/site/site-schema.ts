@@ -13,6 +13,8 @@ export const siteTextLimits = { brandName: 60, initials: 3, heroEyebrow: 80, her
 export function createAppearanceSchema(locale: Locale) {
   const message = validationCopy[locale];
   const text = (maximum: number) => z.string().trim().min(1, message.required).max(maximum, message.tooLong);
+  // Empty means automatic: "Name | Title" from the profile, so it follows later edits.
+  const optionalText = (maximum: number) => z.string().trim().max(maximum, message.tooLong);
   const languages = z
     .string()
     .max(siteTextLimits.cvLanguages, message.tooLong)
@@ -26,12 +28,12 @@ export function createAppearanceSchema(locale: Locale) {
     logoInvertDark: z.boolean(),
     esHeroEyebrow: text(siteTextLimits.heroEyebrow),
     esHeroHeading: text(siteTextLimits.heroHeading),
-    esMetaTitle: text(siteTextLimits.metaTitle),
+    esMetaTitle: optionalText(siteTextLimits.metaTitle),
     esMetaDescription: text(siteTextLimits.metaDescription),
     esCvLanguages: languages,
     enHeroEyebrow: text(siteTextLimits.heroEyebrow),
     enHeroHeading: text(siteTextLimits.heroHeading),
-    enMetaTitle: text(siteTextLimits.metaTitle),
+    enMetaTitle: optionalText(siteTextLimits.metaTitle),
     enMetaDescription: text(siteTextLimits.metaDescription),
     enCvLanguages: languages,
   });

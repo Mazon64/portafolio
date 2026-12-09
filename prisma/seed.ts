@@ -51,8 +51,10 @@ async function main() {
     }
 
     const { translations, ...profile } = starterProfile;
+    // The epoch marks "never saved": the admin dashboard keeps the profile step
+    // pending until the owner saves their own details once.
     await prisma.profile.create({
-      data: { ...profile, translations: { create: translations } },
+      data: { ...profile, updatedAt: new Date(0), translations: { create: translations } },
     });
     console.info("Created a starter profile. Sign in to /admin to complete it.");
   } finally {

@@ -23,10 +23,12 @@ export default async function AdminSitePage({ params }: { params: Promise<{ lang
       {settings.available && !isCmsWriteEnabled() ? <FormStatus tone="info">{copy.common.readOnly}</FormStatus> : null}
 
       <SectionCard id="images" title={copy.appearance.imagesTitle} description={copy.appearance.imagesDescription}>
-        <div className="grid gap-8 md:grid-cols-[10rem_14rem_minmax(0,1fr)]">
+        <div className="grid gap-8 sm:grid-cols-2 xl:grid-cols-[10rem_14rem_minmax(0,1fr)]">
           <MediaField kind="logo" title={copy.appearance.logoTitle} description={copy.appearance.logoDescription} image={settings.logo} copy={copy.media} enabled={enabled} />
           <MediaField kind="photo" title={copy.photo.title} description={copy.photo.description} image={settings.photo} copy={copy.media} enabled={enabled} shape="portrait" />
-          <MediaField kind="hero" title={copy.appearance.heroImage} description={copy.appearance.heroImageHint} image={settings.hero} copy={copy.media} enabled={enabled} shape="landscape" />
+          <div className="sm:col-span-2 xl:col-span-1">
+            <MediaField kind="hero" title={copy.appearance.heroImage} description={copy.appearance.heroImageHint} image={settings.hero} copy={copy.media} enabled={enabled} shape="landscape" />
+          </div>
         </div>
       </SectionCard>
 

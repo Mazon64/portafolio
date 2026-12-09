@@ -21,7 +21,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   await requireAdmin();
   const prisma = getPrisma();
   const [profile, socialLinks, experiences, projects, settings, publishedCvs, latestJobs, context] = await Promise.all([
-    prisma.profile.findUnique({ where: { slug: "main-profile" }, select: { fullName: true, translations: { select: { title: true, longBio: true } } } }),
+    prisma.profile.findUnique({ where: { slug: "main-profile" }, select: { fullName: true, updatedAt: true, translations: { select: { title: true, longBio: true } } } }),
     prisma.socialLink.count({ where: { profile: { slug: "main-profile" } } }),
     prisma.experience.count(),
     prisma.project.count({ where: { showOnPortfolio: true } }),
@@ -42,7 +42,8 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     staleDocuments = publishedCvs.filter((artifact) => artifact.sourceHash !== current[artifact.locale]).length;
   }
 
-  const profileDone = Boolean(profile?.fullName.trim()) && (profile?.translations.length ?? 0) >= 2 && Boolean(profile?.translations.every((item) => item.title.trim() && item.longBio.trim()));
+  // A starter profile (seeded with the epoch as its version) counts once saved.
+  const profileDone = Boolean(profile && profile.updatedAt.getTime() > 0) && Boolean(profile?.fullName.trim()) && (profile?.translations.length ?? 0) >= 2 && Boolean(profile?.translations.every((item) => item.title.trim() && item.longBio.trim()));
   return {
     setup: [
       { step: "profile", done: profileDone, path: `/profile` },

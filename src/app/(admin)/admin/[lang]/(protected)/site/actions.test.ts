@@ -50,6 +50,14 @@ describe("appearance actions", () => {
     expect(m.tag).toHaveBeenCalledWith("portfolio");
   });
 
+  it("keeps an empty site title so it follows the profile", async () => {
+    expect((await saveAppearanceAction(initial, appearance({ esMetaTitle: "  ", enMetaTitle: "" }))).status).toBe("success");
+    expect(m.save).toHaveBeenCalledWith(expect.objectContaining({
+      es: expect.objectContaining({ metaTitle: "" }),
+      en: expect.objectContaining({ metaTitle: "" }),
+    }));
+  });
+
   it("rejects invalid input, stale versions and disabled writes without side effects", async () => {
     const invalid = await saveAppearanceAction(initial, appearance({ initials: "ABCD", esHeroHeading: "" }));
     expect(invalid.status).toBe("invalid");

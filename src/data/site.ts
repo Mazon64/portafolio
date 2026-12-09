@@ -44,6 +44,11 @@ type SiteRecords = Awaited<ReturnType<typeof querySiteRecords>>;
 
 const getCachedSiteRecords = unstable_cache(querySiteRecords, ["site-identity"], { tags: ["portfolio"], revalidate: 300 });
 
+// "Name | Title": the site title while the owner has not set one.
+export function automaticMetaTitle(identity: { fullName: string; title: string }) {
+  return [identity.fullName, identity.title].filter(Boolean).join(" | ");
+}
+
 export async function buildSiteIdentity(locale: AppLocale, records: SiteRecords | null): Promise<SiteIdentity> {
   const dictionary = await getDictionary(locale);
   const siteUrl = getSiteUrl();
@@ -67,7 +72,7 @@ export async function buildSiteIdentity(locale: AppLocale, records: SiteRecords 
     showPhotoInHero: settings?.showPhotoInHero ?? true,
     heroEyebrow: translation?.heroEyebrow || dictionary.home.eyebrow,
     heroHeading: translation?.heroHeading || dictionary.home.heading,
-    metaTitle: translation?.metaTitle || (fullName ? [fullName, title].filter(Boolean).join(" | ") : dictionary.metadata.title),
+    metaTitle: translation?.metaTitle || (fullName ? automaticMetaTitle({ fullName, title }) : dictionary.metadata.title),
     metaDescription: translation?.metaDescription || dictionary.metadata.description,
     cvLanguages: languages.success ? (languages.data as CvLanguage[]) : [],
     siteUrl: siteUrl ? siteUrl.origin : null,

@@ -100,7 +100,7 @@ export const shellCopy = {
   },
   en: {
     metadataTitle: "Administration",
-    brand: "Panel",
+    brand: "Admin",
     navigation: {
       menu: "Navigation",
       menuDescription: "Manage your site, your career and the settings.",

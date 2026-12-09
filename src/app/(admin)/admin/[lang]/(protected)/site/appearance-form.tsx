@@ -99,7 +99,7 @@ export function AppearanceForm({
             {(["es", "en"] as const).map((prefix) => (
               <fieldset key={prefix} className="space-y-5 rounded-xl border border-border p-5">
                 <legend className="px-2 font-mono text-xs tracking-[0.16em] uppercase">{prefix === "es" ? copy.spanish : copy.english}</legend>
-                {field(`${prefix}MetaTitle`, copy.metaTitle, { maxLength: siteTextLimits.metaTitle })}
+                {field(`${prefix}MetaTitle`, copy.metaTitle, { maxLength: siteTextLimits.metaTitle, required: false, placeholder: settings[prefix].automaticMetaTitle, hint: copy.metaTitleHint })}
                 {field(`${prefix}MetaDescription`, copy.metaDescription, { multiline: 3, maxLength: siteTextLimits.metaDescription })}
               </fieldset>
             ))}
@@ -163,7 +163,7 @@ export function AppearanceForm({
 
         <div className="mt-6 rounded-2xl border border-border bg-card p-4">
           <p className="truncate text-xs text-muted-foreground">{domain ?? "example.com"}</p>
-          <p className="mt-1 line-clamp-2 text-base leading-6 font-medium text-blue-700 dark:text-blue-400">{text(`${previewLocale}MetaTitle`)}</p>
+          <p className="mt-1 line-clamp-2 text-base leading-6 font-medium text-blue-700 dark:text-blue-400">{text(`${previewLocale}MetaTitle`) || settings[previewLocale].automaticMetaTitle}</p>
           <p className="mt-1 line-clamp-3 text-sm leading-5 text-muted-foreground">{text(`${previewLocale}MetaDescription`)}</p>
         </div>
       </aside>

@@ -18,6 +18,8 @@ const emptyLink: AdminSocialLink = { id: "", updatedAt: "", slug: "", label: "",
 
 export function SocialLinksEditor({ links, copy, enabled }: { links: AdminSocialLink[]; copy: SocialCopy; enabled: boolean }) {
   const [adding, setAdding] = useState(false);
+  // A new link's form unmounts once saved, so its result is shown here.
+  const [notice, setNotice] = useState<"success" | "cache-error" | null>(null);
   const nextOrder = links.reduce((max, link) => Math.max(max, link.order + 1), 0);
 
   return (
@@ -27,18 +29,21 @@ export function SocialLinksEditor({ links, copy, enabled }: { links: AdminSocial
         <SocialLinkForm key={link.id} link={link} copy={copy} enabled={enabled} />
       ))}
       {adding ? (
-        <SocialLinkForm link={{ ...emptyLink, order: nextOrder }} copy={copy} enabled={enabled} onSaved={() => setAdding(false)} />
+        <SocialLinkForm link={{ ...emptyLink, order: nextOrder }} copy={copy} enabled={enabled} onSaved={(status) => { setAdding(false); setNotice(status); }} />
       ) : (
-        <Button type="button" variant="outline" disabled={!enabled} onClick={() => setAdding(true)}>
-          <PlusIcon />
-          {copy.create}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" disabled={!enabled} onClick={() => { setNotice(null); setAdding(true); }}>
+            <PlusIcon />
+            {copy.create}
+          </Button>
+          {notice ? <FormStatus tone={statusTone(notice)}>{copy.status[notice]}</FormStatus> : null}
+        </div>
       )}
     </div>
   );
 }
 
-function SocialLinkForm({ link, copy, enabled, onSaved }: { link: AdminSocialLink; copy: SocialCopy; enabled: boolean; onSaved?: () => void }) {
+function SocialLinkForm({ link, copy, enabled, onSaved }: { link: AdminSocialLink; copy: SocialCopy; enabled: boolean; onSaved?: (status: "success" | "cache-error") => void }) {
   const router = useRouter();
   const [state, action, pending] = useActionState<SocialLinkActionState, FormData>(saveSocialLinkAction, { status: "idle", id: link.id || undefined, updatedAt: link.updatedAt || undefined });
   const [iconKey, setIconKey] = useState(link.iconKey);
@@ -49,7 +54,7 @@ function SocialLinkForm({ link, copy, enabled, onSaved }: { link: AdminSocialLin
     handled.current = state;
     if (state.status === "success" || state.status === "cache-error") {
       router.refresh();
-      onSaved?.();
+      onSaved?.(state.status);
     }
   }, [router, state, onSaved]);
 
