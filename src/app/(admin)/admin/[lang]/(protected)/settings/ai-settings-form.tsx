@@ -7,7 +7,8 @@ import { fieldClassName, FormStatus, statusTone } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import type { AdminAiSettings } from "@/data/admin/ai-settings";
 import type { AdminCopy } from "@/i18n/admin";
-import { aiEfforts, aiTasks, type AiProvider, type AiTask } from "@/lib/ai/settings";
+import type { AiProvider } from "@/lib/ai/providers";
+import { aiEfforts, aiTasks, type AiTask } from "@/lib/ai/tasks";
 import { saveAiSettingsAction } from "./actions";
 
 type SettingsCopy = AdminCopy["settings"];

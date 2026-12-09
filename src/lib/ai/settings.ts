@@ -8,13 +8,9 @@ import { aiProviders, configuredProviders, providerConfigured, type AiProvider }
 
 export { aiProviders, anyAiProviderConfigured, configuredProviders, providerConfigured, providerVariables, type AiProvider } from "./providers";
 
-// Tasks that can be routed to a provider from Settings → AI. Embeddings for the
-// project RAG stay on Gemini because the vector column is tied to its dimensions.
-export const aiTasks = ["documents", "projects"] as const;
-export type AiTask = (typeof aiTasks)[number];
+import { aiEfforts, aiTasks, type AiEffort, type AiTask } from "./tasks";
 
-export const aiEfforts = ["low", "medium", "high", "xhigh", "max"] as const;
-export type AiEffort = (typeof aiEfforts)[number];
+export { aiEfforts, aiTasks, type AiEffort, type AiTask } from "./tasks";
 
 const modelName = z.string().trim().regex(/^[\w.:/-]{1,120}$/);
 export const taskSettingSchema = z.object({
