@@ -1,14 +1,14 @@
 import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
-import { generateStructuredDocument, getDocumentGenerationModel } from "@/lib/documents/gemini";
+import { generateStructured as generateStructuredDocument, structuredSignature } from "@/lib/ai/structured";
 import { imageCategory, readRepositoryBlob, type TreeFile } from "./discovery";
 import type { RepositorySource } from "./github";
 import { localizedText, repositoryAssetsSchema, VISION_POLICY_VERSION, type RepositoryAsset } from "./schemas";
 
 export async function analyzeRepositoryImages(source: RepositorySource, sha: string, files: TreeFile[], cache: RepositoryAsset[]) {
   const { repository } = source;
-  const model = getDocumentGenerationModel();
+  const model = await structuredSignature("projects");
   const assets: RepositoryAsset[] = [];
   const pending: Array<{ file: TreeFile; data: string; width: number; height: number }> = [];
   for (const file of files) {

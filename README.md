@@ -37,6 +37,15 @@ Para ejecución local con Docker:
 docker compose --env-file .env.docker up --build
 ```
 
+Para desarrollar con una base de datos local (Postgres + pgvector, sin tocar la base
+alojada):
+```bash
+docker compose -f compose.dev.yml up -d
+# DATABASE_URL y DIRECT_URL: postgresql://portfolio:portfolio@localhost:54329/portfolio
+npx prisma migrate deploy
+npm run db:seed
+```
+
 ## Scripts Disponibles
 
 ```bash
@@ -48,7 +57,7 @@ npm run test          # Pruebas unitarias (Vitest)
 npm run db:check      # Conectividad PostgreSQL
 npm run db:generate   # Generación del cliente Prisma
 npm run db:migrate    # Aplicación de migraciones pendientes
-npm run db:seed       # Carga inicial de contenido profesional
+npm run db:seed       # Perfil inicial de ejemplo (no modifica una base con contenido)
 npm run db:validate   # Validación del esquema Prisma
 ```
 

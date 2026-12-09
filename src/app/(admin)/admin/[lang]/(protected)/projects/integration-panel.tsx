@@ -27,7 +27,7 @@ export function PortfolioPilot({ locale, copy, enabled }: { locale: Locale; copy
   return <form action={action} className={`${panel} my-6`}>
     <input type="hidden" name="operation" value="connect" />
     <p className="mb-4 text-sm text-muted-foreground">{copy.automaticHint}</p>
-    <label className="block text-sm font-medium">{copy.repository}<input name="repositoryFullName" className={field} placeholder="Mazon64/portafolio" required disabled={!enabled || pending} /></label>
+    <label className="block text-sm font-medium">{copy.repository}<input name="repositoryFullName" className={field} placeholder="owner/repository" required disabled={!enabled || pending} /></label>
     <PublishPrivate copy={copy} disabled={!enabled || pending} />
     <Button type="submit" variant="outline" className="mt-4" disabled={!enabled || pending}>{pending ? copy.working : copy.connect}</Button>
     <Feedback state={state} copy={copy} />

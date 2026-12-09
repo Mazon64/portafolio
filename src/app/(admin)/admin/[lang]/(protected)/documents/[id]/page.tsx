@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { CvDocument } from "@/components/cv/cv-document";
+import { CvDocument, type CvSite } from "@/components/cv/cv-document";
+import { getSiteIdentity } from "@/data/site";
 import { PrintButton } from "@/components/cv/print-button";
 import {
   AtsDocument,
@@ -34,7 +35,8 @@ export default async function DocumentPreviewPage({
   const artifact = await getAdminDocumentArtifact(id);
   if (!artifact) notFound();
   const artifactLocale = artifact.locale.toLowerCase() as "es" | "en";
-  const dictionary = await getDictionary(artifactLocale);
+  const [dictionary, identity] = await Promise.all([getDictionary(artifactLocale), getSiteIdentity(artifactLocale)]);
+  const site = { url: identity.siteUrl, domain: identity.domain, languages: identity.cvLanguages };
   const copy = adminCopy[lang].documents;
 
   return (
@@ -58,19 +60,19 @@ export default async function DocumentPreviewPage({
         </div>
       </div>
       <div className="mt-8 print:mt-0">
-        <ArtifactContent artifact={artifact} locale={artifactLocale} cvCopy={dictionary.cv} />
+        <ArtifactContent artifact={artifact} locale={artifactLocale} cvCopy={dictionary.cv} site={site} />
       </div>
     </div>
   );
 }
 
-function ArtifactContent({ artifact, locale, cvCopy }: { artifact: NonNullable<Awaited<ReturnType<typeof getAdminDocumentArtifact>>>; locale: "es" | "en"; cvCopy: Awaited<ReturnType<typeof getDictionary>>["cv"] }) {
+function ArtifactContent({ artifact, locale, cvCopy, site }: { artifact: NonNullable<Awaited<ReturnType<typeof getAdminDocumentArtifact>>>; locale: "es" | "en"; cvCopy: Awaited<ReturnType<typeof getDictionary>>["cv"]; site: CvSite }) {
   if (artifact.kind === DocumentKind.PUBLIC_CV) {
     const value = publicCvArtifactSchema.parse(artifact.content);
     return (
       <div className={reviewStageClass}>
         <div className="[&_.cv-document]:min-h-[min(11in,calc((100vw-2rem)*1.294))] [&_.cv-document]:max-w-[8.5in]">
-          <CvDocument portfolio={value.portfolio} locale={locale} copy={cvCopy} />
+          <CvDocument portfolio={value.portfolio} locale={locale} copy={cvCopy} site={site} />
         </div>
       </div>
     );

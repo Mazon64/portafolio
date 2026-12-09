@@ -3,6 +3,7 @@
 import { SaveIcon } from "lucide-react";
 import { useActionState } from "react";
 
+import { fieldClassName, FormStatus, statusTone } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import type { AdminProfile } from "@/data/admin/profile";
 import type { AdminCopy } from "@/i18n/admin";
@@ -16,8 +17,7 @@ import {
 
 type ProfileCopy = AdminCopy["profile"];
 
-const inputClassName =
-  "mt-2 w-full rounded-xl border border-input bg-background px-4 py-3 text-base shadow-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-destructive/10";
+const inputClassName = fieldClassName;
 
 function FieldError({
   field,
@@ -40,10 +40,12 @@ export function ProfileForm({
   profile,
   locale,
   copy,
+  enabled = true,
 }: {
   profile: AdminProfile;
   locale: Locale;
   copy: ProfileCopy;
+  enabled?: boolean;
 }) {
   const [state, action, pending] = useActionState(
     updateProfileAction,
@@ -60,7 +62,7 @@ export function ProfileForm({
   }[state.status];
 
   return (
-    <form action={action} className="mt-12 space-y-8">
+    <form action={action} className="min-w-0 space-y-8">
       <input type="hidden" name="uiLocale" value={locale} />
       <input
         type="hidden"
@@ -68,7 +70,7 @@ export function ProfileForm({
         value={state.updatedAt ?? profile.updatedAt}
       />
 
-      <fieldset className="rounded-3xl border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <fieldset className="rounded-2xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <legend className="px-2 font-mono text-xs tracking-[0.16em] uppercase">{copy.shared}</legend>
         <div className="grid gap-6 md:grid-cols-2">
           <label className="block text-sm font-medium" htmlFor="fullName">
@@ -102,7 +104,7 @@ export function ProfileForm({
         </div>
       </fieldset>
 
-      <div className="grid gap-8 xl:grid-cols-2">
+      <div className="grid gap-8 2xl:grid-cols-2">
         <LanguageFields
           heading={copy.spanish}
           titleLabel={copy.titleEs}
@@ -123,26 +125,9 @@ export function ProfileForm({
         />
       </div>
 
-      {statusMessage && (
-        <p
-          role={
-            state.status === "success" || state.status === "cache-error"
-              ? "status"
-              : "alert"
-          }
-          className={
-            state.status === "success"
-              ? "rounded-xl border border-emerald-700/20 bg-emerald-700/10 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-200"
-              : state.status === "cache-error"
-                ? "rounded-xl border border-amber-700/20 bg-amber-700/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
-                : "rounded-xl border border-red-700/20 bg-red-700/10 px-4 py-3 text-sm text-red-900 dark:text-red-200"
-          }
-        >
-          {statusMessage}
-        </p>
-      )}
+      {statusMessage ? <FormStatus tone={statusTone(state.status)}>{statusMessage}</FormStatus> : null}
 
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" disabled={!enabled || pending}>
         <SaveIcon />
         {pending ? copy.saving : copy.save}
       </Button>
@@ -172,7 +157,7 @@ function LanguageFields({
   const contactField = `${prefix}ContactText` as ProfileField;
 
   return (
-    <fieldset className="rounded-3xl border border-border bg-card p-6 text-card-foreground sm:p-8">
+    <fieldset className="rounded-2xl border border-border bg-card p-6 text-card-foreground sm:p-8">
       <legend className="px-2 font-mono text-xs tracking-[0.16em] uppercase">{heading}</legend>
       <div className="space-y-6">
         <label className="block text-sm font-medium" htmlFor={titleField}>

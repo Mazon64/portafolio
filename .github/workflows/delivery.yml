@@ -39,7 +39,7 @@ jobs:
       - name: Build application
         run: npm run build
         env:
-          SITE_URL: ${{ vars.SITE_URL || 'https://davidaranda.dev' }}
+          SITE_URL: ${{ vars.SITE_URL || 'http://localhost:3000' }}
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -77,7 +77,7 @@ jobs:
           context: .
           push: true
           build-args: |
-            SITE_URL=${{ vars.SITE_URL || 'https://davidaranda.dev' }}
+            SITE_URL=${{ vars.SITE_URL || 'http://localhost:3000' }}
             APP_VERSION=${{ github.sha }}
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}

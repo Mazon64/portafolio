@@ -1,3 +1,5 @@
+import { anyAiProviderConfigured } from "@/lib/ai/providers";
+
 export function getSiteUrl(): URL | undefined {
   const value = process.env.SITE_URL?.trim();
 
@@ -7,6 +9,14 @@ export function getSiteUrl(): URL | undefined {
     return new URL(value);
   } catch {
     throw new Error("SITE_URL must be an absolute URL");
+  }
+}
+
+function originOf(value: string | undefined) {
+  try {
+    return value?.trim() ? new URL(value.trim()).origin : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -36,11 +46,12 @@ export function getNextAuthUrl(): URL | undefined {
     throw new Error("NEXTAUTH_URL must contain only an origin");
   }
 
+  // Each deployment declares its own canonical origin, so forks need no code changes.
   const expectedVercelOrigin =
     vercelEnvironment === "production"
-      ? "https://davidaranda.dev"
+      ? originOf(process.env.SITE_URL)
       : vercelEnvironment === "preview"
-        ? "https://preview.davidaranda.dev"
+        ? originOf(process.env.PREVIEW_SITE_URL)
         : undefined;
   if (expectedVercelOrigin && url.origin !== expectedVercelOrigin) {
     throw new Error(`NEXTAUTH_URL must be ${expectedVercelOrigin} on ${vercelEnvironment}`);
@@ -72,8 +83,6 @@ export function isDocumentGenerationEnabled(): boolean {
   return (
     isCmsWriteEnabled() &&
     process.env.DOCUMENT_GENERATION_ENABLED?.trim() === "true" &&
-    Boolean(
-      process.env.GEMINI_API_KEYS?.split(/[,\r\n]+/).some((value) => Boolean(value.trim())),
-    )
+    anyAiProviderConfigured()
   );
 }

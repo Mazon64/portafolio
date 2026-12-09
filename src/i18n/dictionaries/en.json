@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "title": "David Yael Aranda | Software Engineer",
-    "description": "Software engineering portfolio"
+    "title": "Portfolio",
+    "description": "Professional portfolio"
   },
   "home": {
     "eyebrow": "Portfolio · Software engineering",
@@ -95,8 +95,8 @@
   },
   "cv": {
     "metadata": {
-      "title": "David Yael Aranda's Résumé",
-      "description": "David Yael Aranda's software engineering résumé, available in English, Spanish, and a print-friendly format."
+      "title": "{name}'s Résumé",
+      "description": "{name}'s résumé, available in English, Spanish, and a print-friendly format."
     },
     "eyebrow": "Curriculum vitae",
     "summary": "Professional summary",
@@ -104,10 +104,6 @@
     "education": "Education",
     "skills": "Skills",
     "languages": "Languages",
-    "languageItems": [
-      { "name": "Spanish", "proficiency": "Native speaker" },
-      { "name": "English", "proficiency": "Comfortable communicating in professional settings" }
-    ],
     "projects": "Selected projects",
     "print": "Print or save as PDF",
     "backToPortfolio": "Back to portfolio",

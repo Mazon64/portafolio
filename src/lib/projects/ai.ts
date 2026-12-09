@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { DocumentGenerationError, generateStructuredDocument, getApiKeyAttempts, getDocumentGenerationModel, providerRejectionCode, canRetryWithAnotherKey } from "@/lib/documents/gemini";
+import { DocumentGenerationError, getApiKeyAttempts, providerRejectionCode, canRetryWithAnotherKey } from "@/lib/documents/gemini";
+import { generateStructured as generateStructuredDocument, resolveStructuredTask } from "@/lib/ai/structured";
+import { generationSignature, type ResolvedAiTask } from "@/lib/ai/settings";
 import { boundedBody } from "./http";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, narrativeSchema, type ProjectAssets, type ProjectMilestones, type SourceDigest } from "./schemas";
 import type { SourceChunk } from "./github";
@@ -69,14 +71,17 @@ const RAW_SOURCE_CHARS = 700;
 const DIGEST_BATCH_CHARS = 40_000;
 const DIGEST_BATCH_SOURCES = 12;
 const isManifest = (path: string) => /(^|\/)(package\.json|pyproject\.toml|requirements\.txt|go\.mod|Cargo\.toml|pom\.xml|composer\.json)$/.test(path);
-export function digestModel() {
-  return process.env.GEMINI_DIGEST_MODEL?.trim() || getDocumentGenerationModel();
+// Gemini can use a lighter digest model; other providers digest with their task model.
+export async function digestModel(resolved?: ResolvedAiTask | null) {
+  const task = resolved === undefined ? await resolveStructuredTask("projects") : resolved;
+  if (task?.provider === "gemini") return process.env.GEMINI_DIGEST_MODEL?.trim() || task.model;
+  return generationSignature(task);
 }
 
 // Stage one: summarize each long source once, keyed by its content hash, so later
 // syncs only pay for sources that changed. Returns digests for current chunks only.
 export async function digestSources(chunks: SourceChunk[], cache: SourceDigest[]): Promise<SourceDigest[]> {
-  const model = digestModel();
+  const model = await digestModel();
   const reusable = new Map(cache.filter((digest) => digest.model === model && digest.policy === DIGEST_POLICY).map((digest) => [digest.sourceHash, digest]));
   const result = new Map<string, SourceDigest>();
   const pending = new Map<string, SourceChunk>();

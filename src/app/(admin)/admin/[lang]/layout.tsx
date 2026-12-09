@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { getSiteIdentity } from "@/data/site";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale, locales } from "@/i18n/config";
 import "../../../globals.css";
@@ -31,8 +32,9 @@ export async function generateMetadata({
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
 
+  const { brandName } = await getSiteIdentity(lang);
   return {
-    title: adminCopy[lang].metadataTitle,
+    title: `${adminCopy[lang].metadataTitle} | ${brandName}`,
     robots: { index: false, follow: false },
   };
 }

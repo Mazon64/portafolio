@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/data/site", () => ({
+  getSiteIdentity: async () => ({ brandName: "Ada Lovelace", initials: "AL", siteUrl: "https://portfolio.example", domain: "portfolio.example", logo: null }),
+}));
+
 import { GET, POST } from "./route";
 
 function contactRequest(
@@ -168,6 +172,6 @@ describe("contact route", () => {
       subject: "New portfolio message: Ada Lovelace",
       text: expect.stringContaining("Sent from the English version"),
     });
-    expect(payload.html).toEqual(expect.stringContaining("David Aranda."));
+    expect(payload.html).toEqual(expect.stringContaining("Ada Lovelace"));
   });
 });

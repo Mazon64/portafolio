@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "title": "David Yael Aranda | Ingeniero de software",
-    "description": "Portafolio de ingeniería de software"
+    "title": "Portafolio",
+    "description": "Portafolio profesional"
   },
   "home": {
     "eyebrow": "Portafolio · Ingeniería de software",
@@ -95,8 +95,8 @@
   },
   "cv": {
     "metadata": {
-      "title": "Currículum de David Yael Aranda",
-      "description": "Currículum de David Yael Aranda, ingeniero de software, disponible en español, inglés y formato imprimible."
+      "title": "Currículum de {name}",
+      "description": "Currículum de {name}, disponible en español, inglés y formato imprimible."
     },
     "eyebrow": "Currículum vitae",
     "summary": "Perfil profesional",
@@ -104,10 +104,6 @@
     "education": "Educación",
     "skills": "Habilidades",
     "languages": "Idiomas",
-    "languageItems": [
-      { "name": "Español", "proficiency": "Lengua materna" },
-      { "name": "Inglés", "proficiency": "Comunicación fluida en entornos profesionales" }
-    ],
     "projects": "Proyectos seleccionados",
     "print": "Imprimir o guardar como PDF",
     "backToPortfolio": "Volver al portafolio",

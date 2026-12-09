@@ -2,10 +2,12 @@ import { Resend } from "resend";
 import { boundedBody } from "@/lib/projects/http";
 import { z } from "zod";
 
+import { getSiteIdentity } from "@/data/site";
 import {
   ContactNotificationEmail,
   getContactEmailSubject,
   getContactEmailText,
+  type EmailSite,
 } from "../../../emails/contact-notification";
 import { hasLocale, type Locale } from "../../../i18n/config";
 
@@ -101,7 +103,16 @@ export async function POST(request: Request) {
   const name = body.name.trim();
   const email = body.email.trim();
   const message = body.message.trim();
-  const emailProps = { locale: body.locale, name, email, message };
+  const identity = await getSiteIdentity(body.locale);
+  const site: EmailSite = {
+    brandName: identity.brandName,
+    initials: identity.initials,
+    url: identity.siteUrl,
+    domain: identity.domain,
+    // Email clients handle PNG far better than WebP or SVG.
+    logoPngUrl: identity.logo && identity.siteUrl ? new URL(`${identity.logo.url}?format=png`, identity.siteUrl).href : null,
+  };
+  const emailProps = { locale: body.locale, name, email, message, site };
   let deliveryError: { name: string; message: string } | null;
   try {
     const delivery = await new Resend(configuration.apiKey).emails.send({

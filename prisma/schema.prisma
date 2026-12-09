@@ -37,6 +37,71 @@ enum DocumentStatus {
   ARCHIVED  @map("archived")
 }
 
+enum SiteMediaKind {
+  PHOTO @map("photo")
+  HERO  @map("hero")
+  LOGO  @map("logo")
+}
+
+// Single row (key = "main") with the owner's public presentation: brand, images
+// and the texts that used to be hard-coded. Missing rows fall back to neutral
+// defaults derived from the profile, so a fresh fork renders without setup.
+model SiteSettings {
+  key             String                    @id @default("main")
+  brandName       String
+  initials        String
+  photoMediaId    String?                   @db.Uuid
+  heroMediaId     String?                   @db.Uuid
+  logoMediaId     String?                   @db.Uuid
+  showPhotoInHero Boolean                   @default(true)
+  logoInvertDark  Boolean                   @default(false)
+  // Version of the text settings only: image uploads must not invalidate an open form.
+  updatedAt       DateTime                  @default(now()) @db.Timestamptz(3)
+  photo           SiteMedia?                @relation("SitePhoto", fields: [photoMediaId], references: [id], onDelete: SetNull)
+  hero            SiteMedia?                @relation("SiteHero", fields: [heroMediaId], references: [id], onDelete: SetNull)
+  logo            SiteMedia?                @relation("SiteLogo", fields: [logoMediaId], references: [id], onDelete: SetNull)
+  translations    SiteSettingsTranslation[]
+}
+
+model SiteSettingsTranslation {
+  id              String       @id @default(uuid()) @db.Uuid
+  settingsKey     String
+  locale          Locale
+  heroEyebrow     String
+  heroHeading     String       @db.Text
+  metaTitle       String
+  metaDescription String       @db.Text
+  cvLanguages     Json         @default("[]") @db.JsonB
+  settings        SiteSettings @relation(fields: [settingsKey], references: [key], onDelete: Cascade)
+
+  @@unique([settingsKey, locale])
+}
+
+// Images live in PostgreSQL so a fork works without object storage. Raster
+// uploads are normalized to WebP; logos may also be sanitized SVG.
+model SiteMedia {
+  id        String         @id @default(uuid()) @db.Uuid
+  kind      SiteMediaKind
+  mimeType  String
+  bytes     Bytes
+  width     Int
+  height    Int
+  hash      String
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  photoFor  SiteSettings[] @relation("SitePhoto")
+  heroFor   SiteSettings[] @relation("SiteHero")
+  logoFor   SiteSettings[] @relation("SiteLogo")
+
+  @@index([kind, createdAt(sort: Desc)])
+}
+
+// Provider, model and effort per AI task. Missing tasks use the default provider.
+model AiSettings {
+  key       String   @id @default("main")
+  tasks     Json     @default("{}") @db.JsonB
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 model Profile {
   id           String               @id @default(uuid()) @db.Uuid
   slug         String               @unique

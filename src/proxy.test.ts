@@ -34,16 +34,16 @@ describe("locale proxy", () => {
   );
 
   it("redirects admin and OAuth requests to their configured canonical origin", () => {
-    vi.stubEnv("NEXTAUTH_URL", "https://preview.davidaranda.dev");
+    vi.stubEnv("NEXTAUTH_URL", "https://preview.portfolio.example");
 
     expect(redirectFor("/admin/es?source=mobile")).toBe(
-      "https://preview.davidaranda.dev/admin/es?source=mobile",
+      "https://preview.portfolio.example/admin/es?source=mobile",
     );
     expect(redirectFor("/api/auth/signin/github")).toBe(
-      "https://preview.davidaranda.dev/api/auth/signin/github",
+      "https://preview.portfolio.example/api/auth/signin/github",
     );
     expect(
-      redirectFor("/admin/es", undefined, "https://preview.davidaranda.dev"),
+      redirectFor("/admin/es", undefined, "https://preview.portfolio.example"),
     ).toBeNull();
   });
 

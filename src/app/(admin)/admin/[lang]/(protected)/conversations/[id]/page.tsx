@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { PinIcon } from "lucide-react";
 import { z } from "zod";
 import { hasLocale } from "@/i18n/config";
-import { chatCopy } from "@/i18n/chat";
+import { chatCopyFor } from "@/i18n/chat";
+import { getSiteIdentity } from "@/data/site";
+import { firstName } from "@/lib/site/identity";
 import { isCmsWriteEnabled } from "@/config/env";
 import { getAdminConversation } from "@/data/admin/conversations";
 import { ConversationControl } from "../conversation-controls";
@@ -16,7 +18,7 @@ export default async function ConversationPage({ params, searchParams }: { param
   try { conversation = await getAdminConversation(id, Number.isSafeInteger(page) ? page : 1); }
   catch (error) { if ((error as { code?: string }).code === "P2021") notFound(); throw error; }
   if (!conversation) notFound();
-  const copy = chatCopy[lang]; const enabled = isCmsWriteEnabled();
+  const copy = chatCopyFor(lang, firstName(await getSiteIdentity(lang))); const enabled = isCmsWriteEnabled();
   return <div>
     <Link href={`/admin/${lang}/conversations`} className="text-sm text-muted-foreground">← {copy.back}</Link>
     <div className="mt-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-3xl font-semibold">{copy.anonymous} · {id.slice(0, 8)}</h1><div className="flex flex-wrap gap-2">
