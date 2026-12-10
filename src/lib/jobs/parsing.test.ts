@@ -30,6 +30,9 @@ describe("job URLs", () => {
   it("drops tracking parameters and canonicalizes LinkedIn postings", () => {
     expect(normalizeJobUrl("http://www.Example.com/jobs/1/?utm_source=x&b=2&a=1#apply")).toBe("https://example.com/jobs/1?a=1&b=2");
     expect(normalizeJobUrl("https://www.linkedin.com/jobs/view/senior-dev-at-acme-4012345678/?trk=abc")).toBe("https://linkedin.com/jobs/view/4012345678");
+    expect(normalizeJobUrl("https://mx.linkedin.com/jobs/view/4012345678")).toBe("https://linkedin.com/jobs/view/4012345678");
+    // A host that merely ends in the same letters is not LinkedIn.
+    expect(normalizeJobUrl("https://evillinkedin.com/jobs/view/4012345678")).toBe("https://evillinkedin.com/jobs/view/4012345678");
     expect(normalizeJobUrl("javascript:alert(1)")).toBeNull();
   });
 
