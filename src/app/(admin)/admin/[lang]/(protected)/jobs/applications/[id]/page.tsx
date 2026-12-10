@@ -13,10 +13,12 @@ import {
   TextDocumentPanel,
   type SendContext,
 } from "@/components/admin/jobs/application-panels";
+import { AgentTaskLauncher } from "@/components/admin/jobs/agent-tasks";
 import { formatDate, Meta, requestTime, ScoreBadge } from "@/components/admin/jobs/job-ui";
 import { Badge, SectionCard } from "@/components/admin/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { applicationMessages, getApplication, readJobSearchProfile, type ApplicationDetail, type ApplicationEventData } from "@/data/jobs";
+import { agentTasksFor, listAgentRunners } from "@/data/agent-tasks";
 import { getCvContent } from "@/data/portfolio";
 import { getSiteIdentity } from "@/data/site";
 import { adminCopy, type AdminCopy } from "@/i18n/admin";
@@ -33,11 +35,13 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
   const all = adminCopy[lang];
   const copy = all.jobs;
   const d = copy.detail;
-  const [profile, messages, portfolio, identity] = await Promise.all([
+  const [profile, messages, portfolio, identity, tasks, runners] = await Promise.all([
     readJobSearchProfile(),
     applicationMessages(application.id),
     getCvContent(application.locale),
     getSiteIdentity(application.locale),
+    agentTasksFor({ applicationId: application.id, opportunityId: application.opportunity?.id }).catch(() => []),
+    listAgentRunners(),
   ]);
   const sender = await applicationSender();
   const generationEnabled = await isDocumentGenerationEnabled();
@@ -127,6 +131,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
         </div>
 
         <aside className="space-y-6">
+          <SectionCard title={copy.agents.title} description={copy.agents.description}>
+            <AgentTaskLauncher locale={lang} kind="prepare_application" applicationId={application.id} opportunityId={application.opportunity?.id} tasks={tasks} runners={runners} />
+          </SectionCard>
+
           <SectionCard title={d.overview}>
             <OverviewForm key={application.updatedAt} locale={lang} application={application} />
           </SectionCard>

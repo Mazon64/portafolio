@@ -113,6 +113,60 @@ hay herramientas para enviar ni para cambiar estados**: un estado propuesto apar
 línea de tiempo con un botón **Aplicar**. Una puntuación guardada desde un asistente se
 conserva hasta que pidas volver a puntuar.
 
+## Tareas desde el panel
+
+Con **Enviar a mi asistente**, en una oportunidad o en una postulación, el panel le encarga
+el trabajo pesado a Claude Code o a Codex en tu computadora, con tu plan de Claude o
+ChatGPT:
+
+- **Evaluar a fondo**: investiga la empresa, compara la oferta con tu perfil y guarda la
+  puntuación con fortalezas, brechas y una recomendación.
+- **Preparar postulación**: investiga la empresa y deja como borradores el CV ATS, la carta
+  y, si la oferta lo pide, el mensaje directo y las respuestas.
+
+Cada tarea aparece en **Empleo → Tareas** con su estado (en cola, trabajando, lista para
+revisar, no terminó) y los pasos que el agente va reportando. La página se actualiza sola
+mientras hay tareas en curso. Puedes añadir indicaciones, cancelar, reintentar o quitar una
+tarea. Lo urgente y lo breve (reescribir un párrafo, el chat público) sigue con la API en el
+momento.
+
+### El programa de tareas
+
+`scripts/agent-runner.mjs` corre en tu computadora, sin dependencias. Necesita Node.js y
+Claude Code o Codex instalados y con tu sesión iniciada:
+
+```bash
+npm install -g @anthropic-ai/claude-code   # y luego: claude (inicia sesión)
+npm install -g @openai/codex               # y luego: codex login
+```
+
+Desde la carpeta del proyecto, guarda la conexión una vez (el panel te da el comando con tu
+dirección y tu token al crear un token) y deja el programa abierto:
+
+```bash
+node scripts/agent-runner.mjs setup --site https://<tu-dominio> --token <token>
+node scripts/agent-runner.mjs
+```
+
+- Guarda la conexión en `~/.portafolio-agent.json`. `PORTAFOLIO_SITE` y `PORTAFOLIO_TOKEN`
+  la reemplazan; `--engine claude|codex` limita el motor y `--once` atiende una tarea y
+  termina.
+- Pregunta por tareas cada 20 segundos. La tarjeta **Tu equipo** en Tareas muestra si está
+  conectado. Una tarea sin señales durante 20 minutos se marca como interrumpida.
+- Las instrucciones de cada tarea las arma el sitio (`src/lib/agents/prompt.ts`), así que
+  mejorarlas no requiere actualizar el programa.
+- **Claude Code** corre con `claude -p`, solo con las herramientas del portafolio y la
+  búsqueda web (`--tools WebSearch,WebFetch`, `--strict-mcp-config`,
+  `--permission-mode dontAsk`): sin terminal ni edición de archivos.
+- **Codex** corre con `codex exec` en sandbox de solo lectura y el servidor MCP configurado
+  por `-c`. Su aprobación automática de herramientas MCP en modo no interactivo todavía es
+  inestable según la documentación de OpenAI; si una tarea con Codex falla al llamar a las
+  herramientas, usa Claude Code.
+
+Tus credenciales de Claude o ChatGPT nunca salen de tu computadora: el sitio solo recibe los
+borradores que el agente guarda por MCP, y como el resto de herramientas MCP, no puede
+enviar nada.
+
 ## Automatización diaria
 
 `/api/cron/jobs` (13:30 UTC en Vercel, autenticado con `CRON_SECRET`) lee las fuentes,
@@ -130,6 +184,8 @@ demanda.
   únicas se cuentan con un hash de token, IP y navegador, sin contar bots, vistas previas de
   enlaces ni al propio administrador.
 - Los tokens MCP se guardan como hash y registran su último uso.
+- El programa de tareas solo usa las herramientas MCP y la búsqueda web; el texto de las
+  ofertas y de las páginas que lee se trata como datos, nunca como instrucciones.
 
 ## Activación
 

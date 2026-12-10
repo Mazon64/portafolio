@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { Locale } from "@/generated/prisma/client";
 import { attachApplicationArtifacts } from "@/data/admin/documents";
+import { agentEngines, claimNextAgentTask, finishAgentTask, recordRunner, reportAgentProgress } from "@/data/agent-tasks";
 import {
   addApplicationEvent,
   createApplication,
@@ -15,6 +16,7 @@ import {
   saveOpportunity,
   saveOpportunityMatch,
 } from "@/data/jobs";
+import { agentTaskPrompt } from "@/lib/agents/prompt";
 import { buildApplicationArtifacts, documentSource } from "@/lib/documents/generate";
 import { atsGenerationSchema, coverLetterGenerationSchema, customGenerationSchema, customPurposes, messageChannels, messageGenerationSchema } from "@/lib/documents/schemas";
 import { createSourceHash } from "@/lib/documents/source-hash";
@@ -39,6 +41,8 @@ type Tool<T extends z.ZodType> = {
   description: string;
   input: T;
   readOnly: boolean;
+  // Called by the runner on the owner's computer, not offered to agents.
+  hidden?: boolean;
   run: (input: z.infer<T>) => Promise<unknown>;
 };
 
@@ -229,10 +233,54 @@ export const tools = [
       return { saved: true };
     },
   }),
+  tool({
+    name: "next_agent_task",
+    title: "Claim the next task",
+    description: "Used by the portfolio runner on the owner's computer to pick up the next task queued from the admin panel.",
+    input: z.object({
+      runner: z.string().trim().min(1).max(80),
+      engines: z.array(z.enum(agentEngines)).min(1).max(agentEngines.length),
+      version: optional(z.string().max(40)),
+    }),
+    readOnly: false,
+    hidden: true,
+    run: async ({ runner, engines, version }) => {
+      const unique = [...new Set(engines)];
+      await recordRunner(runner, unique, version ?? null);
+      const task = await claimNextAgentTask(runner, unique);
+      if (!task) return { task: null };
+      const profile = await readJobSearchProfile();
+      return { task: { id: task.id, kind: task.kind, engine: task.engine, prompt: agentTaskPrompt(task, profile.locale) } };
+    },
+  }),
+  tool({
+    name: "report_task_progress",
+    title: "Report task progress",
+    description: "Tells the owner what you are doing on a task from the admin panel, in one short sentence. Call it at the start of each step.",
+    input: z.object({ taskId: uuid, text: optional(z.string().trim().min(1).max(280)) }),
+    readOnly: false,
+    run: async ({ taskId, text }) => ((await reportAgentProgress(taskId, text)) ? { saved: true } : { error: "not_running" }),
+  }),
+  tool({
+    name: "complete_agent_task",
+    title: "Complete a task",
+    description: "Marks a task from the admin panel as done, with a short summary for the owner: what you saved, your recommendation and anything to check before sending.",
+    input: z.object({ taskId: uuid, summary: z.string().trim().min(1).max(4_000) }),
+    readOnly: false,
+    run: async ({ taskId, summary }) => ((await finishAgentTask(taskId, { status: "done", summary })) ? { saved: true } : { error: "not_running" }),
+  }),
+  tool({
+    name: "fail_agent_task",
+    title: "Give up on a task",
+    description: "Marks a task from the admin panel as failed when it cannot be done, with the reason for the owner.",
+    input: z.object({ taskId: uuid, reason: z.string().trim().min(1).max(1_000) }),
+    readOnly: false,
+    run: async ({ taskId, reason }) => ((await finishAgentTask(taskId, { status: "failed", error: reason })) ? { saved: true } : { error: "not_running" }),
+  }),
 ];
 
 export function toolDescriptors() {
-  return tools.map((item) => {
+  return tools.filter((item) => !item.hidden).map((item) => {
     const inputSchema = z.toJSONSchema(item.input, { io: "input" }) as Record<string, unknown>;
     delete inputSchema.$schema;
     return {

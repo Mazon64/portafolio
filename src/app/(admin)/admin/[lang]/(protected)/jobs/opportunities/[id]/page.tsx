@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { AgentTaskLauncher } from "@/components/admin/jobs/agent-tasks";
 import { Badge, SectionCard } from "@/components/admin/ui";
 import { formatDate, Meta, ScoreBadge } from "@/components/admin/jobs/job-ui";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { agentTasksFor, listAgentRunners } from "@/data/agent-tasks";
 import { getOpportunity } from "@/data/jobs";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
@@ -18,6 +20,10 @@ export default async function OpportunityPage({ params }: { params: Promise<{ la
   if (!opportunity) notFound();
   const copy = adminCopy[lang].jobs;
   const o = copy.opportunities;
+  const [tasks, runners] = await Promise.all([
+    agentTasksFor({ opportunityId: opportunity.id, applicationId: opportunity.applicationId ?? undefined }).catch(() => []),
+    listAgentRunners(),
+  ]);
   const hidden = (status?: string) => (
     <>
       <input type="hidden" name="lang" value={lang} />
@@ -74,6 +80,18 @@ export default async function OpportunityPage({ params }: { params: Promise<{ la
               </div>
             ) : <p className="text-sm text-muted-foreground">{o.notScored}</p>}
             <form action={scoreOpportunityAction} className="mt-4">{hidden()}<Button type="submit" size="sm" variant="outline">{o.rescore}</Button></form>
+          </SectionCard>
+          <SectionCard title={copy.agents.title} description={copy.agents.description}>
+            <div className="space-y-6">
+              <div>
+                <h3 className="mb-2 text-sm font-semibold">{copy.agents.kinds.evaluate_opportunity}</h3>
+                <AgentTaskLauncher locale={lang} kind="evaluate_opportunity" opportunityId={opportunity.id} tasks={tasks} runners={runners} />
+              </div>
+              <div className="border-t border-border pt-5">
+                <h3 className="mb-2 text-sm font-semibold">{copy.agents.kinds.prepare_application}</h3>
+                <AgentTaskLauncher locale={lang} kind="prepare_application" opportunityId={opportunity.id} applicationId={opportunity.applicationId} tasks={tasks} runners={runners} />
+              </div>
+            </div>
           </SectionCard>
           <SectionCard title={o.requirements}>
             {opportunity.requirements.length ? (

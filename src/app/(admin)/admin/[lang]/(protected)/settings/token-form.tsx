@@ -35,8 +35,9 @@ function Connections({ token, endpoint, copy }: { token: string; endpoint: strin
   const clients = copy.clients;
   const claudeCode = `claude mcp add --transport http portafolio ${endpoint} --header "Authorization: Bearer ${token}"`;
   const codex = `[mcp_servers.portafolio]\nurl = "${endpoint}"\nhttp_headers = { "Authorization" = "Bearer ${token}" }`;
+  const site = endpoint.replace(/\/api\/mcp$/, "");
   return (
-    <div className="grid gap-3 xl:grid-cols-3">
+    <div className="grid gap-3 lg:grid-cols-2">
       <section className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
         <h4 className="text-sm font-semibold">{clients.claude.title}</h4>
         <p className="text-xs leading-5 text-muted-foreground">{clients.claude.steps}</p>
@@ -52,6 +53,12 @@ function Connections({ token, endpoint, copy }: { token: string; endpoint: strin
         <h4 className="text-sm font-semibold">{clients.codex.title}</h4>
         <p className="text-xs leading-5 text-muted-foreground">{clients.codex.steps}</p>
         <Snippet value={codex} copy={copy} />
+      </section>
+      <section className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
+        <h4 className="text-sm font-semibold">{clients.runner.title}</h4>
+        <p className="text-xs leading-5 text-muted-foreground">{clients.runner.steps}</p>
+        <Snippet value={`node scripts/agent-runner.mjs setup --site ${site} --token ${token}`} copy={copy} label={clients.runner.save} />
+        <Snippet value="node scripts/agent-runner.mjs" copy={copy} label={clients.runner.start} />
       </section>
     </div>
   );

@@ -11,6 +11,7 @@ type TabKey = keyof AdminCopy["jobs"]["tabs"];
 const tabs: Array<{ key: TabKey; path: string }> = [
   { key: "opportunities", path: "" },
   { key: "applications", path: "/applications" },
+  { key: "tasks", path: "/tasks" },
   { key: "assistant", path: "/assistant" },
   { key: "inbox", path: "/inbox" },
   { key: "search", path: "/search" },
