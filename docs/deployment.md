@@ -33,72 +33,50 @@ Vercel Web Analytics recopila páginas vistas y navegación mediante la integrac
 
 ## 2. Variables De Vercel
 
-Configura estas variables en **Settings > Environment Variables**:
+Configura estas variables en **Settings > Environment Variables**. Todo lo demás (módulos, proveedores de IA, Resend, Turnstile, Google, GitHub y almacenamiento) se guarda en **Admin → Configuración**; ver [Ajustes desde el panel](#ajustes-desde-el-panel).
 
 | Variable | Entornos | Valor |
 | --- | --- | --- |
-| `SITE_URL` | Production y Preview | `https://davidaranda.dev` |
 | `DATABASE_URL` | Production y Preview | Transaction Pooler del único proyecto Supabase, puerto `6543` |
-| `NEXTAUTH_URL` | Production | `https://davidaranda.dev` |
-| `NEXTAUTH_URL` | Preview | `https://preview.davidaranda.dev` |
 | `AUTH_SECRET` | Production y Preview | Valor aleatorio distinto para cada entorno |
 | `AUTH_GITHUB_ID` | Production y Preview | Client ID de la aplicación OAuth propia del entorno |
 | `AUTH_GITHUB_SECRET` | Production y Preview | Client secret de la aplicación OAuth propia del entorno |
 | `ADMIN_GITHUB_ID` | Production y Preview | ID numérico estable de la única cuenta autorizada |
-| `CMS_WRITES_ENABLED` | Preview | `false`; Preview es permanentemente de solo lectura |
-| `CMS_WRITES_ENABLED` | Production | `true`, solo después de aprobar autenticación y lectura en Preview |
-| `DOCUMENT_GENERATION_ENABLED` | Preview | `false`; Preview nunca llama a Gemini ni crea artefactos |
-| `DOCUMENT_GENERATION_ENABLED` | Production | `true` únicamente después de aplicar la migración y verificar el módulo |
-| `GEMINI_API_KEYS` | Production | Claves server-only restringidas, separadas por comas o saltos de línea |
-| `GEMINI_MODEL` | Production | `gemini-3-flash-preview`; permite cambiar de modelo sin modificar código |
-| `PREVIEW_SITE_URL` | Preview | Opcional: `https://preview.davidaranda.dev`; si existe, Preview solo acepta solicitudes de ese origen |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Production | Opcional: Claude como proveedor (clave de la Consola de Claude) |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Production | Opcional: OpenAI como proveedor |
-| `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL` | Production | Opcional: cualquier endpoint compatible con OpenAI (Ollama, LM Studio, OpenRouter) |
-| `CONTACT_DELIVERY_ENABLED` | Production | `true` |
-| `CONTACT_DELIVERY_ENABLED` | Preview | `false` |
-| `RESEND_API_KEY` | Production | API key de Resend con permiso de envío |
-| `CONTACT_FROM_EMAIL` | Production | `Portafolio <contact@mail.davidaranda.dev>` |
-| `CONTACT_TO_EMAIL` | Production | `contacto@davidaranda.dev` |
-| `TURNSTILE_SITE_KEY` | Production | Site key del widget de Turnstile |
-| `TURNSTILE_SECRET_KEY` | Production | Secret key del widget de Turnstile |
+| `CRON_SECRET` | Production | Cadena aleatoria para las tareas programadas |
+| `CMS_WRITES_ENABLED` | Preview | `false`, barrera explícita además del bloqueo del código |
+| `NEXTAUTH_URL` | Preview | Opcional: `https://preview.davidaranda.dev`, para que los Preview efímeros inicien sesión en el estable |
 
-Desde `20261212100000_platform_settings`, las filas de módulos (`*_ENABLED`, salvo `CMS_WRITES_ENABLED`) y de credenciales de servicios (Gemini, Claude, OpenAI, Resend, Turnstile, Google, GitHub, almacenamiento) pueden configurarse en **Admin → Configuración** en lugar de Vercel; ver [Ajustes desde el panel](#ajustes-desde-el-panel). Las variables existentes siguen funcionando hasta que guardes el valor en el panel y, después, se pueden borrar de Vercel.
+La dirección pública sale de `VERCEL_PROJECT_PRODUCTION_URL` (el dominio de producción más corto del proyecto, aquí `davidaranda.dev`), así que `SITE_URL` y `NEXTAUTH_URL` no hacen falta en Production. Production guarda cambios por defecto; `CMS_WRITES_ENABLED=false` lo dejaría en solo lectura.
 
 No configures `DIRECT_URL` en Vercel. `postinstall` genera Prisma con una URL ficticia que no establece ninguna conexión. Las migraciones se ejecutan exclusivamente desde GitHub Actions con el pooler de sesión almacenado en el environment `production`.
 
-Preview y Production comparten `DATABASE_URL`, pero Preview debe mantener `CMS_WRITES_ENABLED=false`. El código interpreta cualquier valor distinto de `true` como escrituras deshabilitadas y, como defensa adicional, rechaza mutaciones cuando `VERCEL_ENV=preview` aunque el flag se herede o configure erróneamente. Preview no recibe `DIRECT_URL` y nunca ejecuta migraciones ni seeds.
+Preview y Production comparten `DATABASE_URL`, pero Preview nunca escribe: el código rechaza mutaciones cuando `VERCEL_ENV=preview` aunque el flag se herede o configure erróneamente, y Preview conserva `CMS_WRITES_ENABLED=false` como barrera explícita. También ignora los ajustes del panel. Preview no recibe `DIRECT_URL` y nunca ejecuta migraciones ni seeds.
 
 Los cambios de variables en Vercel solo se aplican a deployments nuevos. Después de editar una variable de Production, crea un Redeploy del último deployment de `main` o promueve un nuevo commit verificado; volver a ejecutar únicamente GitHub Actions no actualiza el runtime. Confirma siempre el target **Production** y deja Preview con sus valores propios.
 
-`GEMINI_API_KEYS` debe almacenarse como Secret y contener al menos una clave. El servidor descarta entradas vacías y duplicadas, reparte solicitudes por round-robin dentro de cada instancia activa y prueba las claves restantes ante `401`, `403`, `408`, `425`, `429`, errores `5xx`, fallos de red o una respuesta estructural inválida. También prueba la siguiente clave ante un `400` que identifique explícitamente una API key inválida o caducada; los demás errores `4xx` detienen el intento. Al agregar, revocar o rotar claves, reemplaza el valor completo: en Configuración se aplica en segundos; como variable exige volver a desplegar Production. No configures este pool en Preview.
+Las claves de Gemini se guardan en **Configuración → IA** y debe haber al menos una. El servidor descarta entradas vacías y duplicadas, reparte solicitudes por round-robin dentro de cada instancia activa y prueba las claves restantes ante `401`, `403`, `408`, `425`, `429`, errores `5xx`, fallos de red o una respuesta estructural inválida. También prueba la siguiente clave ante un `400` que identifique explícitamente una API key inválida o caducada; los demás errores `4xx` detienen el intento. Al agregar, revocar o rotar claves, reemplaza el valor completo; el cambio se aplica en segundos.
 
-Basta con un proveedor de IA. En **Admin → Configuración → IA** se elige el proveedor, el modelo y el esfuerzo de cada tarea (documentos y fichas de proyectos); solo se ofrecen los proveedores con credenciales. El chat público y la búsqueda semántica de proyectos (embeddings) siguen en Gemini. Una suscripción de claude.ai no sirve como clave de API: la API de Claude se factura aparte.
+Basta con un proveedor de IA. En **Admin → Configuración → IA** se elige el proveedor, el modelo y el esfuerzo de cada tarea (documentos y fichas de proyectos); solo se ofrecen los proveedores con credenciales. El chat público y la búsqueda semántica de proyectos (embeddings) siguen en Gemini. Las claves de API de Claude y OpenAI se facturan por uso, aparte de los planes de claude.ai y ChatGPT; para trabajar con una suscripción se conecta el asistente en **Configuración → Asistentes** (sección de búsqueda de empleo).
 
-`GEMINI_MODEL` no es secreto, pero solo se necesita en Production. La aplicación usa `gemini-3-flash-preview` cuando falta; configúralo explícitamente para poder cambiar de modelo con un redeploy si Google retira una versión.
+El modelo de Gemini se elige en Configuración; por defecto es `gemini-3-flash-preview`. Si Google retira una versión, cámbialo allí sin volver a desplegar.
 
-Las integraciones de contacto se limitan a Production mediante `CONTACT_DELIVERY_ENABLED`. En Preview la interfaz permanece disponible, pero `/api/contact` no expone la site key ni llama a Turnstile o Resend y rechaza cualquier intento de entrega con el error genérico del formulario. La generación documental aplica la misma separación con `DOCUMENT_GENERATION_ENABLED`: Preview puede revisar la interfaz y el fallback del CV, pero nunca envía contexto o vacantes a Gemini.
+Las integraciones de contacto se limitan a Production mediante el módulo **Formulario de contacto**, porque Preview ignora el panel. En Preview la interfaz permanece disponible, pero `/api/contact` no expone la site key ni llama a Turnstile o Resend y rechaza cualquier intento de entrega con el error genérico del formulario. La generación documental aplica la misma separación con su módulo: Preview puede revisar la interfaz y el fallback del CV, pero nunca envía contexto o vacantes a Gemini.
 
-`SITE_URL` conserva el dominio público también en Preview para que canonical y alternates nunca anuncien una URL temporal. Vercel evita por defecto que sus Preview Deployments sean indexados. Si el formulario debe probarse fuera de local, se deben crear credenciales separadas de Resend y Turnstile para Preview; nunca se copian los secretos de Production.
+La dirección del sitio es la de producción también en Preview, para que canonical y alternates nunca anuncien una URL temporal. Vercel evita por defecto que sus Preview Deployments sean indexados. Si el formulario debe probarse fuera de local, se deben crear credenciales separadas de Resend y Turnstile para Preview; nunca se copian los secretos de Production.
 
 ### Correo Y Protección Del Formulario
 
 1. En Resend agrega `mail.davidaranda.dev` como dominio de envío y copia exactamente sus registros DNS a Cloudflare.
 2. Espera a que Resend confirme SPF y DKIM antes de utilizar `contact@mail.davidaranda.dev`.
 3. En Cloudflare Turnstile crea un widget Managed limitado a `davidaranda.dev`.
-4. Guarda la clave de Resend, el remitente, el destinatario y las claves de Turnstile en **Admin → Configuración → Correo** y activa **Formulario de contacto** en Módulos (o, como alternativa, define `CONTACT_DELIVERY_ENABLED=true` y las cinco variables en Vercel y vuelve a desplegar).
+4. Guarda la clave de Resend, el remitente, el destinatario y las claves de Turnstile en **Admin → Configuración → Correo** y activa **Formulario de contacto** en Módulos.
 5. Envía una prueba desde cada idioma y confirma que llega a `contacto@davidaranda.dev` y que **Responder** apunta al correo del visitante.
 
 La notificación usa React Email con una composición editorial monocromática, wordmark tipográfico y fallback de texto plano. El asunto y las etiquetas siguen el locale de origen (`/es` o `/en`); los valores introducidos por el visitante se escapan durante el render de React.
 
-Para desarrollo local se pueden usar las claves de prueba que Cloudflare documenta como **always passes**:
+Para desarrollo local se pueden guardar en **Configuración → Correo** las claves de prueba que Cloudflare documenta como **always passes** (site key `1x00000000000000000000AA`, secret key `1x0000000000000000000000000000000AA`).
 
-```env
-TURNSTILE_SITE_KEY=1x00000000000000000000AA
-TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
-```
-
-La site key se entrega al cliente desde `GET /api/contact` en runtime para conservar la portabilidad de la imagen Docker. El flag, la secret key y las credenciales de Resend permanecen exclusivamente en el Route Handler. El endpoint exige que el flag valga exactamente `true` y verifica además la acción `contact`, el hostname, el origen, el tamaño, el honeypot y el límite básico por IP antes de solicitar la entrega.
+La site key se entrega al cliente desde `GET /api/contact` en runtime para conservar la portabilidad de la imagen Docker. La secret key y las credenciales de Resend permanecen exclusivamente en el servidor. El endpoint exige que el módulo esté activo y verifica además la acción `contact`, el hostname, el origen, el tamaño, el honeypot y el límite básico por IP antes de solicitar la entrega.
 
 ### GitHub OAuth Y CMS
 
@@ -114,7 +92,7 @@ Genera un `AUTH_SECRET` independiente para cada entorno y guarda client secrets 
 
 Las aplicaciones OAuth no necesitan scopes adicionales. NextAuth.js debe enviar un scope vacío, omitir la consulta a `/user/emails` y conservar únicamente el ID numérico del perfil público; el CMS no utiliza correo, avatar, organizaciones ni repositorios para autenticar o autorizar.
 
-Inicia siempre el acceso administrativo desde el dominio canónico de cada entorno. Si un alias alternativo alcanza la aplicación, `/admin/*` y `/api/auth/*` se redirigen hacia `NEXTAUTH_URL` antes de comenzar OAuth, porque la cookie de estado y el callback deben pertenecer al mismo origen. Los hosts `*.vercel.app` permanecen denegados por WAF antes de llegar a esta capa.
+Inicia siempre el acceso administrativo desde el dominio canónico de cada entorno. Si un alias alternativo alcanza la aplicación, `/admin/*` y `/api/auth/*` se redirigen hacia el origen canónico (en Production, la dirección del sitio; en Preview, `NEXTAUTH_URL` si se define) antes de comenzar OAuth, porque la cookie de estado y el callback deben pertenecer al mismo origen. Los hosts `*.vercel.app` permanecen denegados por WAF antes de llegar a esta capa.
 
 En Preview, completa primero Vercel Authentication y confirma que su cookie de acceso sigue vigente antes de pulsar **Continuar con GitHub**. Standard Protection también intercepta `/api/auth/callback/github`; sin esa sesión previa, Vercel redirige el callback a su propio SSO antes de que NextAuth.js pueda validarlo.
 
@@ -124,7 +102,7 @@ Para preparar Preview:
 
 1. Configura en Vercel Preview el mismo `DATABASE_URL` de Production.
 2. Crea una aplicación OAuth exclusiva para `https://preview.davidaranda.dev`.
-3. Configura `NEXTAUTH_URL`, `AUTH_SECRET`, las credenciales OAuth y `ADMIN_GITHUB_ID` solo para Preview.
+3. Configura `AUTH_SECRET`, las credenciales OAuth y `ADMIN_GITHUB_ID` solo para Preview (y, opcional, `NEXTAUTH_URL`).
 4. Configura `CMS_WRITES_ENABLED=false` y comprueba que el formulario rechace mutaciones.
 5. Verifica autenticación, autorización, lectura del perfil y cierre de sesión sin editar datos.
 6. Revisa `/admin/es/documents`: antes de la migración debe mostrar el estado pendiente sin romper el resto del CMS.
@@ -142,8 +120,8 @@ el código dependiente a Production hasta aplicar y verificar esa migración.
 Promover primero la migración expand `20260915100000_contextual_chat` y aplicarla
 por el workflow protegido desde `main`. El rol migrador y servidor `prisma` es
 propietario de las tablas; RLS bloquea a roles públicos de Supabase. Desplegar luego
-el código y habilitar `CHAT_ENABLED=true` solo en Production. Preview conserva el
-flag en `false` y rechaza escrituras incluso si se configura erróneamente.
+el código y activar **Chat** en Configuración de Production. Preview ignora el
+panel y rechaza escrituras incluso si se configura erróneamente.
 
 El workflow `Chat Retention` llama a `/api/cron/chat-cleanup` cada quince minutos
 usando el secret existente `PROJECT_SYNC_CRON_SECRET`/`CRON_SECRET`; Vercel mantiene
@@ -154,15 +132,15 @@ comprobaciones y el contrato de cookie se describen en [chat.md](chat.md).
 ### Integración De Proyectos
 
 El rollout de las cinco etapas y del piloto (el repositorio del propio despliegue, tomado de
-`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG` o de `PORTFOLIO_REPOSITORY`) está descrito en
+`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG`) está descrito en
 [project-integration.md](project-integration.md). Promueve y aplica primero
 `20260909220000_project_integration` por el workflow protegido, antes del código
 dependiente. `extensions.vector` ya debe existir; la migración no instala extensiones.
 
-Configura `PROJECT_INTEGRATION_ENABLED=false` y `PROJECT_RAG_ENABLED=false` en
-Preview. Production requiere activación explícita, `CMS_WRITES_ENABLED=true`,
-`GITHUB_WEBHOOK_SECRET`, `CRON_SECRET` y el pool Gemini. `PROJECT_GITHUB_TOKEN` es
-opcional y de solo lectura. Estas credenciales no se incorporan a builds.
+Se activa en **Configuración → Módulos** de Production, con el secreto del webhook
+(Configuración → GitHub), `CRON_SECRET` y un proveedor de IA. El token personal de
+GitHub es opcional y de solo lectura. Preview ignora estos ajustes y ninguna
+credencial se incorpora a builds.
 El cron de Vercel ejecuta `/api/cron/project-sync` diariamente a las 06:00 UTC.
 El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`;
 su secret de repositorio `PROJECT_SYNC_CRON_SECRET` debe coincidir con `CRON_SECRET`
@@ -188,9 +166,7 @@ y muestra un aviso, así que puede publicarse antes o después de la migración.
 tablas tienen RLS y solo las usa el rol de la aplicación.
 
 Se activa y configura en **Admin → Configuración** (módulos, Resend, Google); en Preview
-queda apagado igual que el CMS. Las variables antiguas (`JOB_SEARCH_ENABLED`,
-`APPLICATION_FROM_EMAIL`, `GMAIL_SYNC_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`MCP_ENABLED`) siguen funcionando como respaldo.
+queda apagado igual que el CMS.
 
 - **Correo de postulaciones:** remitente propio o, si falta, el del formulario de contacto,
   con la clave de Resend. El dominio debe estar verificado en Resend. Las respuestas van al
@@ -201,46 +177,41 @@ queda apagado igual que el CMS. Las variables antiguas (`JOB_SEARCH_ENABLED`,
   cada 7 días. Para uso propio no hace falta la verificación de Google; se muestra un aviso
   de app no verificada. El token de actualización se cifra con la clave de integraciones
   (abajo).
-- **Claude Code:** `/api/mcp` se activa en Módulos; los tokens se crean y revocan en
-  Configuración y se guardan solo como hash.
+- **Asistentes:** `/api/mcp` se activa en Módulos; los tokens se crean y revocan en
+  Configuración → Asistentes y se guardan solo como hash.
 
 El cron de Vercel ejecuta `/api/cron/jobs` a las 13:30 UTC: lee las fuentes, puntúa
 hasta 20 ofertas nuevas, revisa Gmail y borra los enlaces caducados o revocados hace más de 30 días.
 Nunca envía nada: cada envío requiere revisar la vista previa y confirmar en el panel.
 
-Para conectar Claude Code (usa la suscripción Pro o Max, sin clave de API):
-
-```bash
-claude mcp add --transport http portafolio https://<tu-dominio>/api/mcp --header "Authorization: Bearer <token>"
-```
-
-Con el repositorio clonado, las skills de `.claude/skills/` (`buscar-ofertas`,
-`evaluar-oferta`, `preparar-postulacion`, `revisar-pipeline`) usan esas herramientas.
-El servidor no ofrece herramientas de envío ni de cambio de estado: Claude Code propone
-y el dueño aplica desde el panel.
+Al crear un token, **Configuración → Asistentes** muestra los pasos con tu dirección y
+tu token para Claude (conector personalizado en web, escritorio y móvil, con Pro o Max),
+Claude Code y Codex (con tu cuenta de ChatGPT); el detalle está en
+[job-search.md](job-search.md#asistentes-con-tu-suscripción). Con el repositorio clonado,
+las skills de `.claude/skills/` (`buscar-ofertas`, `evaluar-oferta`,
+`preparar-postulacion`, `revisar-pipeline`) usan esas herramientas. El servidor no
+ofrece herramientas de envío ni de cambio de estado: el asistente propone y el dueño
+aplica desde el panel.
 
 ### Ajustes Desde El Panel
 
 `20261212100000_platform_settings` es expand-only: crea `PlatformSetting` (RLS, sin acceso
 para `anon` ni `authenticated`), donde Configuración guarda los interruptores de módulos y
 las claves de servicios (IA, Resend, Turnstile, Google, GitHub y almacenamiento). Hasta que
-se aplique, todo sigue leyéndose de las variables y el panel avisa de que guardar no está
-disponible.
+se aplique, los módulos quedan apagados y el panel avisa de que guardar no está disponible.
 
-- Cada clave se cifra con AES-256-GCM. La clave de cifrado sale de
-  `INTEGRATIONS_ENCRYPTION_KEY` (32 bytes en base64 o hex) si existe; si no, se deriva con
-  HKDF de `AUTH_SECRET`. Nunca se guarda en la base.
-- Un valor del panel tiene prioridad sobre la variable del mismo nombre, que queda como
-  respaldo. Cuando una clave ya esté guardada en el panel, puedes borrar la variable de
-  Vercel.
+- El panel es la única fuente: la aplicación no lee esas claves ni los interruptores desde
+  variables de entorno.
+- Cada clave se cifra con AES-256-GCM con una clave derivada por HKDF de `AUTH_SECRET`, que
+  nunca se guarda en la base.
+- **Actualizar un despliegue que aún tenía las claves como variables:** el primer arranque de
+  Production (con escrituras habilitadas) copia una sola vez al panel las variables que
+  sigan definidas, sin pisar lo ya guardado, y deja la marca `PLATFORM_ENV_IMPORTED`. Comprueba
+  en Configuración que todo aparece como configurado y después borra esas variables de Vercel
+  (no hace falta volver a desplegar para que el panel siga funcionando).
 - Preview ignora la tabla y, al tener otro `AUTH_SECRET`, tampoco podría descifrarla.
-- Rotar `AUTH_SECRET` (sin `INTEGRATIONS_ENCRYPTION_KEY`) invalida las claves guardadas y el
-  token de Gmail: el panel lo indica y basta con volver a escribirlas y reconectar Gmail.
-
-Siguen siendo variables: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_GITHUB_ID`,
-`AUTH_GITHUB_SECRET`, `ADMIN_GITHUB_ID`, `SITE_URL`, `NEXTAUTH_URL`, `PREVIEW_SITE_URL`,
-`CMS_WRITES_ENABLED`, `CRON_SECRET` y `PROJECT_GOVERNANCE_ENABLED` (puerta de despliegue que
-no debe apagarse una vez creadas políticas).
+- Rotar `AUTH_SECRET` invalida las claves guardadas y el token de Gmail: el panel lo indica y
+  basta con volver a escribirlas y reconectar Gmail.
 
 En GitHub usa únicamente el environment protegido `production` para migraciones:
 
@@ -340,7 +311,7 @@ Si Chrome presenta una advertencia roja de sitio engañoso:
 1. No continúes a través de la excepción del navegador durante el diagnóstico.
 2. Consulta la propiedad de dominio en Google Search Console, sección **Seguridad y acciones manuales > Problemas de seguridad**, y Google Transparency Report.
 3. Revisa las URLs de ejemplo si Google las proporciona, los deployments activos, DNS, dependencias, scripts externos y posibles redirecciones antes de asumir que es un falso positivo.
-4. Despliega cualquier corrección mediante el flujo normal de Preview y Production. Confirma CSP, anti-framing, `nosniff`, `X-Robots-Tag` en `/api/auth/*` y el origen exacto de `NEXTAUTH_URL`.
+4. Despliega cualquier corrección mediante el flujo normal de Preview y Production. Confirma CSP, anti-framing, `nosniff`, `X-Robots-Tag` en `/api/auth/*` y el origen canónico del inicio de sesión.
 5. Solicita una revisión en Search Console explicando que el acceso no recopila contraseñas, delega OAuth en GitHub y que se verificaron código, historial, DNS y deployments.
 6. Repite el flujo desde otro navegador o dispositivo y monitoriza Transparency Report hasta que Google retire la clasificación.
 

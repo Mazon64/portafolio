@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getNextAuthUrl,
+  getSiteUrl,
   integrationKey,
   isCmsWriteEnabled,
 } from "./env";
@@ -23,18 +24,40 @@ describe("CMS write environment", () => {
     expect(isCmsWriteEnabled()).toBe(false);
   });
 
+  it("writes by default in production, and local development opts in", () => {
+    vi.stubEnv("CMS_WRITES_ENABLED", "");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(isCmsWriteEnabled()).toBe(true);
+    vi.stubEnv("CMS_WRITES_ENABLED", "false");
+    expect(isCmsWriteEnabled()).toBe(false);
+    vi.stubEnv("CMS_WRITES_ENABLED", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(isCmsWriteEnabled()).toBe(false);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(isCmsWriteEnabled()).toBe(true);
+  });
+
   it("derives a per-environment encryption key from AUTH_SECRET", () => {
-    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
     vi.stubEnv("AUTH_SECRET", "production-auth-secret");
     const production = integrationKey();
     vi.stubEnv("AUTH_SECRET", "preview-auth-secret-x");
     expect(integrationKey()?.length).toBe(32);
     expect(integrationKey()?.equals(production!)).toBe(false);
-    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 9).toString("base64"));
-    expect(integrationKey()?.equals(Buffer.alloc(32, 9))).toBe(true);
-    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
     vi.stubEnv("AUTH_SECRET", "");
     expect(integrationKey()).toBeNull();
+  });
+});
+
+describe("site address", () => {
+  it("uses SITE_URL, or the Vercel production domain when it is not set", () => {
+    vi.stubEnv("SITE_URL", "https://portfolio.example");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "fork.vercel.app");
+    expect(getSiteUrl()?.origin).toBe("https://portfolio.example");
+    vi.stubEnv("SITE_URL", "");
+    expect(getSiteUrl()?.origin).toBe("https://fork.vercel.app");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+    expect(getSiteUrl()).toBeUndefined();
   });
 });
 
@@ -63,34 +86,25 @@ describe("NextAuth URL environment", () => {
     }
   });
 
-  it("requires the canonical origin for each Vercel environment", () => {
+  it("keeps an explicit production URL on the site address", () => {
     vi.stubEnv("SITE_URL", "https://portfolio.example");
-    vi.stubEnv("PREVIEW_SITE_URL", "https://preview.portfolio.example/");
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("NEXTAUTH_URL", "https://preview.portfolio.example");
     expect(() => getNextAuthUrl()).toThrow("must be https://portfolio.example");
     vi.stubEnv("NEXTAUTH_URL", "https://portfolio.example");
     expect(getNextAuthUrl()?.origin).toBe("https://portfolio.example");
-
-    vi.stubEnv("VERCEL_ENV", "preview");
-    vi.stubEnv("NEXTAUTH_URL", "https://portfolio.example");
-    expect(() => getNextAuthUrl()).toThrow("must be https://preview.portfolio.example");
-    vi.stubEnv("NEXTAUTH_URL", "https://preview.portfolio.example");
-    expect(getNextAuthUrl()?.origin).toBe("https://preview.portfolio.example");
   });
 
-  it("accepts any origin on Vercel when the deployment does not declare one", () => {
+  it("defaults to the site address in production and to the request host elsewhere", () => {
+    vi.stubEnv("NEXTAUTH_URL", "");
     vi.stubEnv("SITE_URL", "");
-    vi.stubEnv("PREVIEW_SITE_URL", "");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "portfolio.example");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(getNextAuthUrl()?.origin).toBe("https://portfolio.example");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(getNextAuthUrl()).toBeUndefined();
     vi.stubEnv("VERCEL_ENV", "preview");
     vi.stubEnv("NEXTAUTH_URL", "https://fork-preview.example");
     expect(getNextAuthUrl()?.origin).toBe("https://fork-preview.example");
-  });
-
-  it("requires an explicit URL on Vercel", () => {
-    vi.stubEnv("VERCEL_ENV", "production");
-    vi.stubEnv("NEXTAUTH_URL", "");
-
-    expect(() => getNextAuthUrl()).toThrow("is required on Vercel");
   });
 });

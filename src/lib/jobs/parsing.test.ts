@@ -116,7 +116,7 @@ describe("secrets", () => {
   });
 
   it("encrypts integration secrets with authentication", () => {
-    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
+    vi.stubEnv("AUTH_SECRET", "production-auth-secret-value");
     const sealed = encryptSecret("refresh-token");
     expect(sealed).not.toContain("refresh-token");
     expect(decryptSecret(sealed)).toBe("refresh-token");
@@ -126,7 +126,6 @@ describe("secrets", () => {
   });
 
   it("derives a per-environment key from AUTH_SECRET and refuses without one", () => {
-    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
     vi.stubEnv("AUTH_SECRET", "production-auth-secret-value");
     const sealed = encryptSecret("credential");
     expect(decryptSecret(sealed)).toBe("credential");

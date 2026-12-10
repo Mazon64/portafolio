@@ -25,7 +25,6 @@ describe("platform settings action", () => {
     vi.stubEnv("VERCEL_ENV", "production");
     vi.stubEnv("CMS_WRITES_ENABLED", "true");
     vi.stubEnv("AUTH_SECRET", "production-auth-secret-value");
-    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
   });
   afterEach(() => vi.unstubAllEnvs());
 

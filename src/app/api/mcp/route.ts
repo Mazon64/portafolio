@@ -6,7 +6,7 @@ import { callTool, ToolInputError, toolDescriptors } from "@/lib/mcp/tools";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// Stateless MCP server (Streamable HTTP, JSON responses) for Claude Code.
+// Stateless MCP server (Streamable HTTP, JSON responses) for Claude, Claude Code and Codex.
 // Connect with:
 //   claude mcp add --transport http portfolio <SITE_URL>/api/mcp --header "Authorization: Bearer <token>"
 

@@ -34,13 +34,8 @@ describe("automatic project connection", () => {
     expect(m.createProject).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ slug: "repo", showOnPortfolio: false, repositoryFullName: "owner/repo" }) }));
     expect(m.createConfig).toHaveBeenCalledWith({ data: { projectId: "project", repositoryId: "42", branch: "main", sourcePaths: [], enabled: true } });
   });
-  it("refuses a private repository while disclosure governance is off", async () => {
-    m.repository.mockResolvedValue({ id: 42, name: "repo", full_name: "owner/repo", default_branch: "main", description: null, private: true });
-    await expect(connectProjectRepository("42", { publishPrivate: true })).rejects.toThrow("governance");
-    expect(m.createProject).not.toHaveBeenCalled();
-  });
   it("records the owner's explicit choice for a new private repository", async () => {
-    vi.stubEnv("PROJECT_GOVERNANCE_ENABLED", "true"); vi.stubEnv("ADMIN_GITHUB_ID", "7");
+    vi.stubEnv("ADMIN_GITHUB_ID", "7");
     m.repository.mockResolvedValue({ id: 42, name: "repo", full_name: "owner/repo", default_branch: "main", description: null, private: true });
     expect(await connectProjectRepository("42", { publishPrivate: true })).toBe("project");
     expect(m.createProject).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ repositoryUrl: null, showOnCv: false }) }));
@@ -48,7 +43,6 @@ describe("automatic project connection", () => {
     expect(policy).toMatchObject({ mode: "FULL", externalAi: "PRIVATE_SELECTED", privateSources: "PUBLISH_DERIVED", fields: { repository: false, sources: false, media: false }, participation: { githubIds: ["7"] } });
   });
   it("keeps a private repository internal unless publication is chosen", async () => {
-    vi.stubEnv("PROJECT_GOVERNANCE_ENABLED", "true");
     m.repository.mockResolvedValue({ id: 42, name: "repo", full_name: "owner/repo", default_branch: "main", description: null, private: true });
     await connectProjectRepository("42");
     expect(m.createPolicy.mock.calls[0][0].data.policy).toMatchObject({ mode: "INTERNAL", externalAi: "NONE", privateSources: "INTERNAL" });

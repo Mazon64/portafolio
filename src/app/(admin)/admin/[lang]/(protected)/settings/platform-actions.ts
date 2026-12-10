@@ -18,7 +18,7 @@ import {
 import type { PlatformFormState } from "./platform-form-state";
 
 // Saves one Settings group. Module switches are stored explicitly; an empty secret
-// keeps the stored one; an empty plain field (or "remove") falls back to its variable.
+// keeps the stored one; an empty plain field (or "remove") clears it.
 export async function savePlatformSettingsAction(_state: PlatformFormState, formData: FormData): Promise<PlatformFormState> {
   try {
     await requireAdmin();

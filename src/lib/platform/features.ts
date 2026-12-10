@@ -1,13 +1,12 @@
 import "server-only";
 
-import { integrationKey, isCmsWriteEnabled } from "@/config/env";
+import { isCmsWriteEnabled } from "@/config/env";
 import { anyAiProviderConfigured } from "@/lib/ai/providers";
 
 import { platformFlag, platformValues } from "./settings";
 
-// Module switches live in Settings (or their legacy variables). Every module that
-// writes also requires the CMS write switch, which stays a deployment variable so
-// Preview is read-only no matter what the shared database says.
+// Module switches live in Settings. Every module that writes also requires CMS writes,
+// which Preview never has, whatever the shared database says.
 
 export async function isDocumentGenerationEnabled(): Promise<boolean> {
   return isCmsWriteEnabled() && (await platformFlag("DOCUMENT_GENERATION_ENABLED")) && (await anyAiProviderConfigured());
@@ -20,12 +19,12 @@ export async function isJobSearchEnabled(): Promise<boolean> {
 
 // Read-only Gmail connection for application follow-up.
 export async function isGmailSyncEnabled(): Promise<boolean> {
-  if (!(await isJobSearchEnabled()) || !(await platformFlag("GMAIL_SYNC_ENABLED")) || !integrationKey()) return false;
+  if (!(await isJobSearchEnabled()) || !(await platformFlag("GMAIL_SYNC_ENABLED"))) return false;
   const google = await platformValues(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
   return Boolean(google.GOOGLE_CLIENT_ID && google.GOOGLE_CLIENT_SECRET);
 }
 
-// MCP endpoint for Claude Code, authenticated with personal access tokens.
+// MCP endpoint for Claude and Codex, authenticated with personal access tokens.
 export async function isMcpEnabled(): Promise<boolean> {
   return (await isJobSearchEnabled()) && (await platformFlag("MCP_ENABLED"));
 }

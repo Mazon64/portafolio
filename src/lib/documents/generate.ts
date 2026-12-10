@@ -2,8 +2,7 @@ import "server-only";
 
 import { DocumentKind, Locale, Prisma } from "@/generated/prisma/client";
 import type { Locale as AppLocale } from "@/i18n/config";
-import { getCvContent, getDocumentSourceContent } from "@/data/portfolio";
-import { governanceEnabled } from "@/data/project-disclosure";
+import { getDocumentSourceContent } from "@/data/portfolio";
 import {
   createApplicationArtifacts,
   createPublicCvDraft,
@@ -178,7 +177,7 @@ export class DocumentSourceConflictError extends Error {
 }
 
 export function documentSource(locale: AppLocale, surface: "cv" | "documents") {
-  return governanceEnabled() ? getDocumentSourceContent(locale, surface) : getCvContent(locale);
+  return getDocumentSourceContent(locale, surface);
 }
 
 const projectAttributionInstruction = " Project capabilities describe the overall product, not necessarily the candidate's work. Attribute personal achievements only to explicit participation facts or individual contribution evidence. If ownership or participation is unspecified, describe the project neutrally without claiming sole authorship, leadership or responsibility for all features. Never turn a fork's imported history into personal accomplishments.";

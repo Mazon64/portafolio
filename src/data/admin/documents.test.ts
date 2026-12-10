@@ -26,6 +26,7 @@ const {
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/authorization", () => ({ requireAdmin: requireAdminMock }));
+vi.mock("@/data/project-disclosure", () => ({ publicationVersion: async () => "publication" }));
 vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({
     $transaction: transactionMock,
@@ -55,6 +56,7 @@ describe("document publication", () => {
       kind: "PUBLIC_CV",
       locale: "ES",
       status: "DRAFT",
+      publicationVersion: "publication",
     });
     updateManyMock.mockReset();
     contextFindFirstMock.mockReset().mockResolvedValue(null);
@@ -225,7 +227,7 @@ describe("document publication", () => {
     findUniqueMock.mockResolvedValue(null);
     const create = vi.fn().mockResolvedValue({ id: "draft" });
     transactionMock.mockImplementation((callback) => callback({ documentArtifact: { create } }));
-    await createPublicCvDraft({ id: "draft", locale: "ES", title: "CV", content: {}, sourceHash: "hash", model: "model" });
+    await createPublicCvDraft({ id: "draft", locale: "ES", title: "CV", content: {}, sourceHash: "hash", model: "model", publicationVersion: "publication" });
     expect(create.mock.calls[0][0].data).not.toHaveProperty("version");
   });
 });

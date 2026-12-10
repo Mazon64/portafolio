@@ -5,6 +5,7 @@ vi.mock("./provider", () => ({ requestChatFunctions: m.generate }));
 vi.mock("@/lib/projects/ai", () => ({ embedTexts: m.embed }));
 vi.mock("@/data/portfolio", () => ({ getPortfolioContent: m.portfolio }));
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ project: { findMany: m.catalog, count: m.countProjects }, projectDisclosurePolicy: { findMany: m.policies }, projectKnowledge: { count: m.countKnowledge }, $queryRaw: m.query }) }));
+import { publicationVersion } from "@/data/project-disclosure";
 import { generateChatAnswer } from "./answer";
 import { defaultDisclosure } from "@/lib/projects/disclosure";
 const catalog = ["alpha", "beta"].map((slug) => ({ slug, status: "IN_PROGRESS", techStack: ["Next.js"], repositoryUrl: `https://github.com/owner/${slug}`, demoUrl: null, knowledge: [], translations: [{ name: slug, summary: `${slug} project`, detailedInfo: `${slug} details` }] }));
@@ -21,7 +22,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 describe("automatic public chat functions", () => {
   it("excludes withdrawn project data and previous-policy history before calling the model", async () => {
-    vi.stubEnv("PROJECT_GOVERNANCE_ENABLED", "true");
     m.policies.mockResolvedValue([{ projectId: "private-id", revision: "new-policy", project: { slug: "beta" }, policy: { ...defaultDisclosure, mode: "INTERNAL" } }]);
     m.generate.mockResolvedValueOnce(calls(["get_project", { slug: "beta" }])).mockResolvedValueOnce(final([], [], "out_of_scope"));
     await generateChatAnswer(input, [{ role: "ASSISTANT", content: "WITHDRAWN_SECRET", publicationVersion: "old-policy" }]);
@@ -89,7 +89,7 @@ describe("automatic public chat functions", () => {
   it("revalidates retrieved corpus citations and preserves context for ambiguous follow-ups", async () => {
     m.query.mockResolvedValue([{ id: "chunk", path: "README.md", sourceUrl: "https://github.com/owner/beta/blob/commit/README.md", content: "Public evidence", projectSlug: "beta", knowledgeId: "corpus", distance: 0.1 }]);
     m.generate.mockResolvedValueOnce(calls(["search_project_sources", { query: "beta architecture", projectSlugs: ["beta"] }])).mockResolvedValueOnce(final(["chunk:chunk"], [], "projects", ["beta"]));
-    const history = [{ role: "ASSISTANT", content: "Beta", topic: { kind: "projects", projectSlugs: ["beta"] } }];
+    const history = [{ role: "ASSISTANT", content: "Beta", topic: { kind: "projects", projectSlugs: ["beta"] }, publicationVersion: await publicationVersion() }];
     await generateChatAnswer(input, history);
     expect(m.countKnowledge).toHaveBeenCalled();
     expect(JSON.stringify(m.generate.mock.calls[0][1])).toContain("Beta");

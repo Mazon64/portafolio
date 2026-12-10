@@ -3,7 +3,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { isCmsWriteEnabled } from "@/config/env";
-import { governanceEnabled } from "@/data/project-disclosure";
 import { getPrisma } from "@/lib/prisma";
 import { installationReader } from "@/lib/projects/github-app";
 import { disclosureSchema } from "@/lib/projects/disclosure";
@@ -18,7 +17,7 @@ const sourcePath = z.string().max(240).regex(/^(?:[\w-]+\/)*[\w.-]+\.(md|txt|ts|
 const connectSchema = z.object({ projectId: z.uuid(), installationId: z.string().regex(/^[1-9]\d{0,19}$/), repositoryId: z.string().regex(/^[1-9]\d{0,19}$/), paths: z.array(sourcePath).min(1).max(20) });
 async function requireWrite() {
   await requireAdmin();
-  if (!isCmsWriteEnabled() || !governanceEnabled()) throw new Error("Repository writes disabled");
+  if (!isCmsWriteEnabled()) throw new Error("Repository writes disabled");
 }
 export async function connectPrivateSource(value: unknown) {
   await requireWrite();
@@ -40,7 +39,7 @@ export async function importPrivateEvidence(repositoryId: string) {
 }
 
 async function processPrivateEvidence(repositoryId: string) {
-  if (!isCmsWriteEnabled() || !governanceEnabled()) throw new Error("Repository writes disabled");
+  if (!isCmsWriteEnabled()) throw new Error("Repository writes disabled");
   z.uuid().parse(repositoryId);
   let source = await getPrisma().projectRepository.findUniqueOrThrow({ where: { id: repositoryId } });
   const config = await getPrisma().projectDisclosurePolicy.findUniqueOrThrow({ where: { projectId: source.projectId } });
@@ -102,7 +101,7 @@ async function processPrivateEvidence(repositoryId: string) {
 }
 
 export async function reconcilePrivateEvidence() {
-  if (!isCmsWriteEnabled() || !governanceEnabled()) return { status: "disabled" };
+  if (!isCmsWriteEnabled()) return { status: "disabled" };
   const source = await getPrisma().projectRepository.findFirst({ where: { enabled: true, nextAttemptAt: { lte: new Date() }, AND: [{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: new Date() } }] }, { OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: new Date(Date.now() - 86400_000) } }] }] }, orderBy: [{ lastSyncedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }], select: { id: true } });
   if (!source) return { status: "idle" };
   try { await processPrivateEvidence(source.id); return { status: "succeeded" }; }
@@ -110,6 +109,5 @@ export async function reconcilePrivateEvidence() {
 }
 export async function getPrivateSources(projectId: string) {
   await requireAdmin();
-  if (!governanceEnabled()) return [];
   return getPrisma().projectRepository.findMany({ where: { projectId }, select: { id: true, fullName: true, visibility: true, enabled: true, analysis: true, evidence: { select: { path: true, content: true, commitSha: true }, orderBy: { path: "asc" } } } });
 }

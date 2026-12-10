@@ -6,7 +6,6 @@ import { randomUUID } from "node:crypto";
 import { resolveRepository } from "@/lib/projects/source";
 import { repositoryCandidates } from "@/lib/projects/candidates";
 import { privateDerivedDisclosure, defaultDisclosure } from "@/lib/projects/disclosure";
-import { governanceEnabled } from "@/data/project-disclosure";
 import { projectIntegrationEnabled } from "@/lib/projects/configuration";
 import { integrationSchema, projectSnapshotSchema } from "@/lib/projects/schemas";
 import { serializable } from "@/lib/projects/sync";
@@ -54,7 +53,6 @@ export type RepositoryCandidates = Awaited<ReturnType<typeof listRepositoryCandi
 export async function connectProjectRepository(identifier: string, options: { publishPrivate?: boolean } = {}) {
   await requireWrite();
   const { repository } = await resolveRepository(identifier);
-  if (repository.private && !governanceEnabled()) throw new Error("Private repositories require disclosure governance");
   const owner = process.env.ADMIN_GITHUB_ID?.trim();
   const githubIds = owner && /^\d+$/.test(owner) ? [owner] : [];
   return serializable(async (tx) => {
@@ -118,10 +116,8 @@ export async function retryProjectSync(projectId: string, jobId: string) {
   });
 }
 
-// The repository this deployment was built from (set PORTFOLIO_REPOSITORY outside Vercel).
+// The repository this deployment was built from, as Vercel reports it.
 export function portfolioRepository() {
-  const explicit = process.env.PORTFOLIO_REPOSITORY?.trim();
-  if (explicit) return explicit;
   const owner = process.env.VERCEL_GIT_REPO_OWNER?.trim();
   const slug = process.env.VERCEL_GIT_REPO_SLUG?.trim();
   return owner && slug ? `${owner}/${slug}` : null;
@@ -129,6 +125,6 @@ export function portfolioRepository() {
 
 export async function initializePortfolioPilot() {
   const repository = portfolioRepository();
-  if (!repository) throw new Error("PORTFOLIO_REPOSITORY is not configured");
+  if (!repository) throw new Error("The deployment repository is unknown");
   return connectProjectRepository(repository);
 }

@@ -53,7 +53,7 @@ El DAL selecciona únicamente campos públicos, exige la traducción solicitada,
 
 `AiContext`, `JobApplication` y `DocumentArtifact` forman un subsistema privado. El contexto actual se actualiza en su misma fila; cada solicitud guardada conserva la vacante original y produce artefactos `ATS_CV` y `COVER_LETTER`. Los artefactos registran locale, modelo, hash de fuentes, estado y contenido JSONB validado, sin contadores internos. `AiContext` conserva el nombre físico de la tabla mediante un mapping; la migración final impone un único contexto actual. La transición de esquema se detalla en [document-schema-transition.md](document-schema-transition.md). El CMS permite filtrar y eliminar artefactos; cuando una solicitud sin seguimiento (sin oportunidad ni eventos) pierde su último artefacto, también elimina la fila huérfana; una postulación con seguimiento conserva su historial. No se almacena HTML generado.
 
-La generación es manual y requiere simultáneamente autorización, `CMS_WRITES_ENABLED=true`, `DOCUMENT_GENERATION_ENABLED=true` y al menos una clave en `GEMINI_API_KEYS`. Gemini recibe las fuentes como JSON tratado como datos y devuelve JSON conforme a un schema cerrado. El servidor valida la respuesta con Zod, exige que los slugs coincidan exactamente y entrega al cliente únicamente un borrador narrativo efímero. El administrador puede editar ese contenido antes de guardarlo. La procedencia inmutable del borrador se firma con `AUTH_SECRET`, y su UUID actúa como clave idempotente ante reintentos. La acción de guardado vuelve a cargar las fuentes, rechaza el borrador si cambió su `sourceHash` y recompone fechas, empresas, URLs, habilidades e identidad desde el DTO canónico; así la IA y el editor solo controlan síntesis, descripciones y bullets.
+La generación es manual y requiere simultáneamente autorización, escrituras habilitadas, el módulo **Documentos con IA** activo y un proveedor de IA configurado en el panel. Gemini recibe las fuentes como JSON tratado como datos y devuelve JSON conforme a un schema cerrado. El servidor valida la respuesta con Zod, exige que los slugs coincidan exactamente y entrega al cliente únicamente un borrador narrativo efímero. El administrador puede editar ese contenido antes de guardarlo. La procedencia inmutable del borrador se firma con `AUTH_SECRET`, y su UUID actúa como clave idempotente ante reintentos. La acción de guardado vuelve a cargar las fuentes, rechaza el borrador si cambió su `sourceHash` y recompone fechas, empresas, URLs, habilidades e identidad desde el DTO canónico; así la IA y el editor solo controlan síntesis, descripciones y bullets.
 
 Las claves de Gemini forman un pool server-only sin persistencia. Cada instancia activa selecciona un inicio aleatorio y asigna las solicitudes sucesivas por round-robin. Si una credencial recibe `401`, `403`, `408`, `425`, `429` o un error `5xx`, si falla la red, o si la respuesta no satisface el contrato estructurado, la misma solicitud prueba una vez cada clave restante en orden circular. También se permite continuar ante un `400` que identifique explícitamente una API key inválida, caducada o bloqueada; los demás errores `4xx` no se reintentan porque cambiar de credencial no puede corregir la solicitud. La coordinación es deliberadamente local a cada instancia serverless; el inicio aleatorio evita concentrar todos los cold starts en la primera clave sin introducir almacenamiento compartido.
 
@@ -93,10 +93,11 @@ El módulo extiende el subsistema de documentos. `JobApplication` añade estado,
 
 ### 2.8 Ajustes Desde El Panel
 
-`PlatformSetting` guarda pares clave-valor cuyos nombres coinciden con las variables históricas (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…). El registro `src/lib/platform/registry.ts` define cada clave, su grupo en Configuración y su formato (interruptor, secreto, URL, correo, remitente, modelo, PEM…), y valida la forma de cada valor antes de guardarlo.
+`PlatformSetting` guarda pares clave-valor con nombres estables (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…). El registro `src/lib/platform/registry.ts` define cada clave, su grupo en Configuración y su formato (interruptor, secreto, URL, correo, remitente, modelo, PEM…), y valida la forma de cada valor antes de guardarlo.
 
-- **Lectura:** `platformValue`, `platformValues` y `platformFlag` (`src/lib/platform/settings.ts`) devuelven el valor del panel o, si no existe, la variable de entorno. Un interruptor apagado en el panel gana a una variable en `true`. Cada instancia cachea la tabla 30 segundos; guardar limpia la caché local. Si la tabla aún no existe o la base no responde, se usan las variables.
-- **Secretos:** se cifran con AES-256-GCM (`v1:iv:tag:datos`, comprobado por un `CHECK`) con la clave de `integrationKey()`: `INTEGRATIONS_ENCRYPTION_KEY` o, si falta, HKDF-SHA256 de `AUTH_SECRET`. Nunca vuelven al navegador; la pantalla indica solo su origen (panel, variable o sin configurar). Un secreto que no puede descifrarse se trata como ausente y se marca para volver a escribirlo.
+- **Lectura:** `platformValue`, `platformValues` y `platformFlag` (`src/lib/platform/settings.ts`) devuelven solo el valor del panel; la aplicación no lee claves de servicios ni interruptores de módulos desde variables. Cada instancia cachea la tabla 30 segundos; guardar limpia la caché local. Si la tabla aún no existe o la base no responde, los módulos quedan apagados.
+- **Importación única:** en un despliegue de producción con escrituras habilitadas, la primera lectura copia al panel las variables antiguas que sigan definidas (cifrando los secretos, sin pisar valores legibles e importando un interruptor solo si vale `true`) y crea la marca `PLATFORM_ENV_IMPORTED` en la misma transacción. Con la marca presente nunca vuelve a leerlas; la clave única evita que dos instancias importen a la vez.
+- **Secretos:** se cifran con AES-256-GCM (`v1:iv:tag:datos`, comprobado por un `CHECK`) con la clave de `integrationKey()`, HKDF-SHA256 de `AUTH_SECRET`. Nunca vuelven al navegador; la pantalla indica solo si están configurados. Un secreto que no puede descifrarse se trata como ausente y se marca para volver a escribirlo.
 - **Preview:** ignora la tabla por completo y, con otro `AUTH_SECRET`, tampoco podría descifrarla. Guardar exige administrador y `isCmsWriteEnabled()`.
 - **Módulos:** `src/lib/platform/features.ts` combina el interruptor de escritura con cada módulo (`isJobSearchEnabled`, `isGmailSyncEnabled`, `isMcpEnabled`, `isDocumentGenerationEnabled`, `contactConfiguration`, `applicationSender`); chat y proyectos tienen sus equivalentes en sus módulos. Todas son asíncronas.
 - **Estado:** `getCapabilities()` calcula cada función con los valores efectivos y enumera lo que falta por nombre de ajuste; Configuración lo enlaza al campo correspondiente o muestra el nombre de la variable de despliegue.
@@ -119,7 +120,7 @@ El acceso al CMS se realiza exclusivamente mediante Single Sign-On con GitHub. N
 * **Entornos:** local, Preview y Production usan aplicaciones OAuth y secretos independientes.
 * **Minimización:** la autorización no solicita scopes adicionales de GitHub. Se consulta una vez el perfil público, se descartan nombre, correo y avatar, y solo el ID numérico se conserva en el JWT y la sesión.
 
-Las rutas `/admin/*` y `/api/auth/*` se redirigen primero al origen declarado en `NEXTAUTH_URL` cuando un alias alternativo alcanza la aplicación. Esto evita iniciar OAuth en un host y recibir el callback en otro, donde no existiría la cookie de estado que protege el flujo.
+Las rutas `/admin/*` y `/api/auth/*` se redirigen primero al origen canónico (en Production, la dirección del sitio; `NEXTAUTH_URL` si se define) cuando un alias alternativo alcanza la aplicación. Esto evita iniciar OAuth en un host y recibir el callback en otro, donde no existiría la cookie de estado que protege el flujo.
 
 El origen se valida antes de redirigir: debe contener exclusivamente esquema y host, usar HTTPS fuera de loopback y coincidir con `davidaranda.dev` en Production o `preview.davidaranda.dev` en Preview. La aplicación publica además CSP, protección anti-framing, `nosniff`, política de permisos y referrer policy; `/api/auth/*` declara `noindex, nofollow`. La pantalla de acceso no recopila credenciales y comunica la minimización aplicada al perfil de GitHub.
 
@@ -141,7 +142,7 @@ callbacks: {
 
 `updatedAt` actúa como versión optimista para impedir que una pestaña obsoleta sobrescriba una edición reciente. Las categorías reciben además una nueva versión cuando cambia una habilidad hija, para proteger los borrados en cascada. Después del commit se llama `updateTag("portfolio")`; si solo falla esa invalidación, la interfaz confirma que el guardado ocurrió y conserva la nueva versión.
 
-`CMS_WRITES_ENABLED` es una segunda barrera operacional y falla de forma segura. Preview comparte la base Supabase exclusivamente para lecturas: aunque el flag se configure accidentalmente en `true`, `VERCEL_ENV=preview` bloquea las mutaciones. Preview tampoco recibe `DIRECT_URL`, ejecuta migraciones ni ejecuta seeds.
+Las escrituras están habilitadas por defecto en Production y deshabilitadas en desarrollo local salvo `CMS_WRITES_ENABLED=true`; `CMS_WRITES_ENABLED=false` deja cualquier despliegue en solo lectura. Preview comparte la base Supabase exclusivamente para lecturas: aunque el flag se configure accidentalmente en `true`, `VERCEL_ENV=preview` bloquea las mutaciones. Preview tampoco recibe `DIRECT_URL`, ejecuta migraciones ni ejecuta seeds.
 
 ---
 
@@ -149,50 +150,23 @@ callbacks: {
 
 Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_` no se utilizará para credenciales, conexiones o firmas.
 
-Solo son obligatorias en el hosting las variables necesarias antes de entrar al panel o que deben ser distintas por entorno: `DATABASE_URL`, `DIRECT_URL`, `SITE_URL`, `NEXTAUTH_URL`, `AUTH_*`, `ADMIN_GITHUB_ID`, `CMS_WRITES_ENABLED` y `CRON_SECRET` (más `PROJECT_GOVERNANCE_ENABLED` como puerta de despliegue). Los interruptores de módulos y las credenciales de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento) se gestionan en Configuración (sección 2.8); sus variables de la tabla siguen funcionando como respaldo y un valor del panel tiene prioridad.
+En el hosting solo quedan las variables necesarias para arrancar y entrar al panel. Los interruptores de módulos y las credenciales de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento) se gestionan exclusivamente en Configuración (sección 2.8).
 
 | Variable | Propósito |
 | --- | --- |
-| `SITE_URL` | Origen absoluto usado en canonical y alternates de metadatos. |
-| `HOSTNAME` | Interfaz de red utilizada por el servidor del contenedor. |
-| `PORT` | Puerto de escucha asignado al contenedor. |
-| `HOST_PORT` | Puerto del host utilizado por Docker Compose; no se inyecta en el contenedor. |
 | `DATABASE_URL` | Conexión agrupada de Prisma a PostgreSQL/Supabase. |
-| `DIRECT_URL` | Pooler de sesión usado por Prisma CLI y migraciones. |
-| `NEXTAUTH_URL` | Origen exacto del callback OAuth para cada entorno. |
-| `AUTH_SECRET` | Cifrado e integridad de sesiones JWT de Auth.js. |
+| `DIRECT_URL` | Pooler de sesión usado por Prisma CLI y migraciones (solo en el workflow de migraciones). |
+| `AUTH_SECRET` | Cifrado e integridad de sesiones JWT de Auth.js y derivación de la clave de los secretos del panel. |
 | `AUTH_GITHUB_ID` | Identificador OAuth de GitHub. |
 | `AUTH_GITHUB_SECRET` | Secreto OAuth de GitHub. |
 | `ADMIN_GITHUB_ID` | Identificador estable autorizado para el CMS. |
-| `CMS_WRITES_ENABLED` | Habilitación explícita de mutaciones administrativas. |
-| `DOCUMENT_GENERATION_ENABLED` | Habilitación explícita de llamadas a Gemini y creación de artefactos. |
-| `PROJECT_INTEGRATION_ENABLED` | Habilitación explícita de configuración y sincronización de proyectos; bloqueada en Preview. |
-| `PROJECT_RAG_ENABLED` | Habilita consultas sobre el corpus público, junto con el flag de integración. |
-| `CHAT_ENABLED` | Habilita la burbuja global y persistencia privada; siempre bloqueada en Preview. |
-| `PROJECT_GITHUB_TOKEN` | Token opcional de lectura de repositorios públicos y de la actividad del propietario (repositorios propios, de organizaciones y contribuciones) para el listado del CMS. |
-| `CONTACT_DELIVERY_ENABLED` | Habilitación explícita de la entrega del formulario. |
-| `RESEND_API_KEY` | Credencial server-only para enviar correo mediante Resend. |
-| `CONTACT_FROM_EMAIL` | Remitente verificado de las notificaciones de contacto. |
-| `CONTACT_TO_EMAIL` | Buzón privado de destino. |
-| `TURNSTILE_SITE_KEY` | Identificador público entregado al formulario en runtime. |
-| `TURNSTILE_SECRET_KEY` | Credencial server-only para validar Turnstile. |
-| `GITHUB_WEBHOOK_SECRET` | Validación de firmas del webhook. |
-| `GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` | GitHub App de solo lectura para repositorios privados y de organizaciones. |
-| `GITHUB_APP_WEBHOOK_SECRET` | Validación de firmas del webhook de la App. |
-| `GITHUB_APP_SLUG` | Opcional: enlace de instalación de la App en el CMS. |
-| `GEMINI_API_KEYS` | Pool server-only de claves de Google Gemini, separadas por comas o saltos de línea. |
-| `GEMINI_MODEL` | Modelo Gemini usado para generación; por defecto `gemini-3-flash-preview`. |
-| `GEMINI_DIGEST_MODEL` | Opcional: modelo más ligero para los resúmenes por fuente de proyectos; por defecto `GEMINI_MODEL`. |
 | `CRON_SECRET` | Autorización de tareas programadas. |
-| `PREVIEW_SITE_URL` | Opcional: origen estable de Preview aceptado por el proxy. |
-| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | Proveedor Claude para las tareas configurables. |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | Proveedor OpenAI. |
-| `OPENAI_COMPATIBLE_BASE_URL` / `OPENAI_COMPATIBLE_API_KEY` / `OPENAI_COMPATIBLE_MODEL` | Endpoint compatible con OpenAI (local u OpenRouter). |
-| `JOB_SEARCH_ENABLED` | Habilita el módulo de empleo; requiere escrituras del CMS. |
-| `APPLICATION_FROM_EMAIL` | Remitente de los correos de postulación; por defecto `CONTACT_FROM_EMAIL`. |
-| `GMAIL_SYNC_ENABLED` / `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Lectura de Gmail con un cliente OAuth propio. |
-| `INTEGRATIONS_ENCRYPTION_KEY` | Opcional: clave AES-256-GCM (32 bytes) de los secretos guardados; si falta se deriva de `AUTH_SECRET` con HKDF. |
-| `MCP_ENABLED` | Expone `/api/mcp` para Claude Code. |
+| `SITE_URL` | Origen absoluto del sitio. En Vercel se deduce de `VERCEL_PROJECT_PRODUCTION_URL`; fuera de Vercel es obligatorio. |
+| `NEXTAUTH_URL` | Opcional en Vercel (Production usa la dirección del sitio; Preview, el host de la solicitud). Fuera de Vercel, el origen del callback OAuth. |
+| `CMS_WRITES_ENABLED` | Opcional: `true` habilita escrituras en desarrollo local; `false` deja un despliegue en solo lectura. |
+| `HOSTNAME` | Interfaz de red utilizada por el servidor del contenedor. |
+| `PORT` | Puerto de escucha asignado al contenedor. |
+| `HOST_PORT` | Puerto del host utilizado por Docker Compose; no se inyecta en el contenedor. |
 
 El repositorio versiona `.env.example` para desarrollo nativo y `.env.docker.example` para ejecución local en contenedor, ambos sin secretos. Los archivos reales `.env` y `.env.docker` permanecen fuera de Git. Cada plataforma mantiene una configuración equivalente. `SITE_URL` es la única variable de aplicación proporcionada durante el build porque forma parte de los metadatos estáticos. Las variables operativas, conexiones y credenciales se inyectan en runtime; ninguna credencial se incorpora como argumento de build. `NODE_ENV=production` permanece fija como invariante de la imagen.
 
@@ -213,7 +187,7 @@ GitHub Actions y Vercel implementan este flujo:
 
 Vercel despliega directamente desde GitHub y no consume la imagen de GHCR. Docker permanece como contrato de portabilidad independiente.
 
-Los metadatos localizados se generan durante el build y usan `SITE_URL` para incorporar canonical y alternates correctos. El contenido profesional se renderiza bajo demanda y recibe `DATABASE_URL` exclusivamente en runtime. Todas las credenciales y conexiones privadas permanecen fuera de la imagen. El área administrativa no carga Vercel Web Analytics.
+Los metadatos localizados usan la dirección del sitio (`SITE_URL` o, en Vercel, el dominio de producción) para incorporar canonical y alternates correctos. El contenido profesional se renderiza bajo demanda y recibe `DATABASE_URL` exclusivamente en runtime. Todas las credenciales y conexiones privadas permanecen fuera de la imagen. El área administrativa no carga Vercel Web Analytics.
 
 ### 5.2 Flujo de Tráfico
 
@@ -231,9 +205,9 @@ Visitante o administrador
 
 ### 5.3 Separación De Entornos
 
-Production y Preview usan la misma base Supabase para evitar un segundo proyecto. Preview solo consulta datos: no ejecuta mutaciones, migraciones ni seeds. El único `DIRECT_URL` reside en el environment `production` de GitHub y solo puede usarse desde `main`. Las aplicaciones OAuth, `AUTH_SECRET` y `NEXTAUTH_URL` se mantienen separadas por origen.
+Production y Preview usan la misma base Supabase para evitar un segundo proyecto. Preview solo consulta datos: no ejecuta mutaciones, migraciones ni seeds. El único `DIRECT_URL` reside en el environment `production` de GitHub y solo puede usarse desde `main`. Las aplicaciones OAuth y `AUTH_SECRET` se mantienen separados por origen.
 
-Las integraciones que no deben operar en Preview permanecen detrás de flags server-only específicos. `CONTACT_DELIVERY_ENABLED` controla la entrega del formulario sin depender de `NODE_ENV`; `CMS_WRITES_ENABLED` controla las mutaciones administrativas y `VERCEL_ENV=preview` impone además un bloqueo de seguridad aunque el flag se configure erróneamente.
+Las integraciones no operan en Preview: Preview ignora los ajustes del panel (módulos y credenciales) y `VERCEL_ENV=preview` bloquea las mutaciones aunque `CMS_WRITES_ENABLED` se configure erróneamente.
 
 ### 5.4 Estrategia de Portabilidad
 
