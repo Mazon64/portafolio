@@ -10,7 +10,7 @@ Mi portafolio utiliza una aplicación fullstack de Next.js (App Router) desplega
 * **Dominio y DNS:** Cloudflare en modo DNS only.
 * **Aplicación y API:** Vercel con Next.js y Vercel Functions.
 * **Dominio relacional y vectorial:** PostgreSQL y pgvector alojados en Supabase.
-* **Correo de contacto:** Resend con plantillas React Email y Gmail como destino.
+* **Correo:** Resend con plantillas React Email para el formulario de contacto, los avisos al propietario y las postulaciones.
 * **IA:** Google Gemini para documentos, proyectos y chat contextual. Las conversaciones se guardan en el PostgreSQL existente con RLS y retención de tres días.
 
 ### 1.1 Internacionalización y Preferencias de Interfaz
@@ -88,7 +88,14 @@ El módulo extiende el subsistema de documentos. `JobApplication` añade estado,
 * `AccessToken`: tokens MCP como hash, con caducidad, revocación y último uso.
 * `AgentTask` y `AgentRunner`: tareas encargadas desde el panel a Claude Code o Codex en la computadora del propietario (tipo, motor, estado, progreso JSONB, resumen y latido) y los equipos que las atienden. `scripts/agent-runner.mjs` reclama tareas con la herramienta MCP oculta `next_agent_task` (actualización condicional, sin doble reclamo), lanza el agente con las instrucciones que arma `src/lib/agents/prompt.ts` y el agente informa con `report_task_progress`, `complete_agent_task` o `fail_agent_task`. Las lecturas del panel no escriben (Preview comparte la base): una tarea sin latido en 20 minutos se muestra interrumpida y se cierra en el siguiente reclamo.
 
-`DocumentKind` añade `MESSAGE` y `CUSTOM`. La descarga de ofertas (`safe-fetch`) resuelve DNS, rechaza direcciones privadas y acota redirecciones, tiempo y tamaño. El envío usa Resend con una clave de idempotencia derivada de la postulación y de la petición revisada. Ningún proceso automático envía: el cron (`/api/cron/jobs`), el asistente y el servidor MCP (`/api/mcp`, JSON-RPC sin estado) solo crean datos o propuestas que el propietario aplica con Server Actions que revalidan. Guía de uso en [job-search.md](job-search.md).
+`DocumentKind` añade `MESSAGE` y `CUSTOM`. La descarga de ofertas (`safe-fetch`) resuelve DNS, rechaza direcciones privadas y acota redirecciones, tiempo y tamaño. El envío usa Resend con una clave de idempotencia derivada de la postulación y de la petición revisada. Ningún proceso automático escribe a terceros: el cron (`/api/cron/jobs`), el asistente y el servidor MCP (`/api/mcp`, JSON-RPC sin estado) solo crean datos o propuestas que el propietario aplica con Server Actions que revalidan. Guía de uso en [job-search.md](job-search.md).
+
+**Avisos por correo** (`src/lib/notifications/`): solo escriben al propietario, desde el remitente de avisos.
+* **Preferencias:** `NotificationSettings` guarda en JSONB el modo de cada aviso (al momento, resumen o no recibir), validado con Zod al leer y al guardar.
+* **Historial:** `NotificationLog` reserva cada envío con una clave única (`cv:<evento>`, `task:<id>:done`, `digest:<fecha>`…) antes de llamar a Resend. Un evento repetido no envía dos veces y un envío fallido puede reintentarse.
+* **Al momento:** se programan con `after()` desde la página del enlace privado, desde las herramientas MCP que cierran una tarea y desde el webhook.
+* **Resumen diario:** `/api/cron/notifications` (14:00 UTC) arma el resumen desde la base y lo envía solo si hay algo nuevo.
+* **Webhook:** `/api/webhooks/resend` verifica la firma con `resend.webhooks.verify` y añade `EMAIL_DELIVERY` a la postulación cuyo evento `EMAIL_SENT` tiene ese `providerId`. Si el correo era un aviso, marca su registro como rebotado.
 
 ---
 
@@ -100,7 +107,7 @@ El módulo extiende el subsistema de documentos. `JobApplication` añade estado,
 - **Importación única:** en un despliegue de producción con escrituras habilitadas, la primera lectura copia al panel las variables antiguas que sigan definidas (cifrando los secretos, sin pisar valores legibles e importando un interruptor solo si vale `true`) y crea la marca `PLATFORM_ENV_IMPORTED` en la misma transacción. Con la marca presente nunca vuelve a leerlas; la clave única evita que dos instancias importen a la vez.
 - **Secretos:** se cifran con AES-256-GCM (`v1:iv:tag:datos`, comprobado por un `CHECK`) con la clave de `integrationKey()`, HKDF-SHA256 de `AUTH_SECRET`. Nunca vuelven al navegador; la pantalla indica solo si están configurados. Un secreto que no puede descifrarse se trata como ausente y se marca para volver a escribirlo.
 - **Preview:** ignora la tabla por completo y, con otro `AUTH_SECRET`, tampoco podría descifrarla. Guardar exige administrador y `isCmsWriteEnabled()`.
-- **Módulos:** `src/lib/platform/features.ts` combina el interruptor de escritura con cada módulo (`isJobSearchEnabled`, `isGmailSyncEnabled`, `isMcpEnabled`, `isDocumentGenerationEnabled`, `contactConfiguration`, `applicationSender`); chat y proyectos tienen sus equivalentes en sus módulos. Todas son asíncronas.
+- **Módulos:** `src/lib/platform/features.ts` combina el interruptor de escritura con cada módulo (`isJobSearchEnabled`, `isGmailSyncEnabled`, `isMcpEnabled`, `isDocumentGenerationEnabled`, `contactConfiguration`, `applicationSender`, `alertMailer`); chat y proyectos tienen sus equivalentes en sus módulos. Todas son asíncronas.
 - **Estado:** `getCapabilities()` calcula cada función con los valores efectivos y enumera lo que falta por nombre de ajuste; Configuración lo enlaza al campo correspondiente o muestra el nombre de la variable de despliegue.
 
 ## 3. Estrategia de Autenticación y Autorización

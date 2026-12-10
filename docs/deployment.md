@@ -13,7 +13,7 @@ Internet
 
 Vercel es el destino principal del frontend y despliega directamente desde GitHub. Docker y GHCR se mantienen como una ruta independiente para VPS, NAS u otro proveedor de contenedores.
 
-El formulario de contacto entrega una notificación a Gmail mediante Resend, está protegido por Cloudflare Turnstile y no persiste mensajes en PostgreSQL.
+El formulario de contacto entrega una notificación al correo del dueño mediante Resend, está protegido por Cloudflare Turnstile y no persiste el contenido de los mensajes en PostgreSQL. Resend también entrega los avisos al dueño y las postulaciones.
 
 Vercel Web Analytics recopila páginas vistas y navegación mediante la integración oficial para Next.js. La instrumentación no requiere secretos ni variables adicionales.
 
@@ -66,11 +66,43 @@ La dirección del sitio es la de producción también en Preview, para que canon
 
 ### Correo Y Protección Del Formulario
 
-1. En Resend agrega `mail.davidaranda.dev` como dominio de envío y copia exactamente sus registros DNS a Cloudflare.
-2. Espera a que Resend confirme SPF y DKIM antes de utilizar `contact@mail.davidaranda.dev`.
-3. En Cloudflare Turnstile crea un widget Managed limitado a `davidaranda.dev`.
-4. Guarda la clave de Resend, el remitente, el destinatario y las claves de Turnstile en **Admin → Configuración → Correo** y activa **Formulario de contacto** en Módulos.
-5. Envía una prueba desde cada idioma y confirma que llega a `contacto@davidaranda.dev` y que **Responder** apunta al correo del visitante.
+Resend entrega tres tipos de correo: los mensajes del formulario de contacto, los avisos al
+dueño y las postulaciones a reclutadores. Los tres salen del mismo dominio verificado.
+
+1. **Dominio de envío.** En Resend → Domains agrega el dominio del sitio (por ejemplo
+   `davidaranda.dev`) o un subdominio, y copia a Cloudflare solo sus registros de envío: el
+   TXT `resend._domainkey` (DKIM) y los registros `send` (SPF y MX de rebotes).
+   - **No actives Receiving** si el correo del dominio lo recibe otro proveedor (Google
+     Workspace, por ejemplo): cambiaría el MX de la raíz.
+   - No toques el MX, el SPF ni el DMARC que ya tenga la raíz.
+   - Si la clave de API está limitada a un dominio, debe incluir este.
+2. **Direcciones**, en **Admin → Configuración → Correo**, cuando Resend marque el dominio
+   como verificado:
+   - **Tu correo:** donde llegan los mensajes y los avisos (por ejemplo
+     `contacto@davidaranda.dev`).
+   - **Remitente de avisos:** `Portafolio <avisos@davidaranda.dev>`. No necesita buzón,
+     porque solo escribe al dueño.
+   - **Remitente de postulaciones:** `Nombre <tu@davidaranda.dev>`. Es la dirección que ven
+     los reclutadores; las respuestas van al correo del perfil.
+3. **Pruebas.** En **Configuración → Avisos por correo** envía el aviso de prueba y la prueba
+   del remitente de postulaciones; ambas llegan solo a tu correo. Envía también un mensaje
+   desde el formulario en cada idioma y confirma que **Responder** apunta al visitante.
+4. **Return-Path con Forge (opcional).** En el dominio de Resend → *Activate Resend Forge*
+   escribe `mail` para que el Return-Path sea `mail.<dominio>` y añade en Cloudflare el CNAME
+   que muestre Resend, en modo **DNS only**.
+   - Si ese nombre ya era un dominio de envío en Resend, bórralo primero junto con sus
+     registros (`resend._domainkey.mail`, `send.mail` y `_dmarc.mail` si existe).
+   - Forge no tiene costo pero no se puede revertir, y desactiva el seguimiento de aperturas
+     y clics. El sitio no lo usa: las visitas al CV se miden con el enlace privado.
+5. **Webhook (opcional).** En Resend → Webhooks crea un endpoint
+   `<SITE_URL>/api/webhooks/resend` con los eventos `email.delivered`,
+   `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` y
+   `email.suppressed`. Guarda su secreto (`whsec_…`) en Configuración → Correo.
+   - Las postulaciones muestran en su historial si el correo se entregó, rebotó o lo
+     marcaron como spam, y un problema de entrega genera un aviso.
+   - Sin secreto la ruta responde 503 y no procesa nada.
+6. **Turnstile.** En Cloudflare Turnstile crea un widget Managed limitado al dominio, guarda
+   sus claves en Configuración → Correo y activa **Formulario de contacto** en Módulos.
 
 La notificación usa React Email con una composición editorial monocromática, wordmark tipográfico y fallback de texto plano. El asunto y las etiquetas siguen el locale de origen (`/es` o `/en`); los valores introducidos por el visitante se escapan durante el render de React.
 
@@ -199,6 +231,28 @@ tareas en la computadora del dueño. Hasta que se aplique, el botón **Enviar a 
 avisa de que falta la migración y el resto del panel no cambia. El programa no necesita
 nada del hosting: usa el mismo endpoint MCP y un token de **Configuración → Asistentes**
 ([job-search.md](job-search.md#tareas-desde-el-panel)).
+
+### Avisos Por Correo
+
+`20261214100000_email_alerts` es expand-only:
+- crea `NotificationSettings` (preferencias del dueño, una sola fila) y `NotificationLog`
+  (historial de avisos para no enviar dos veces), ambas con RLS y sin acceso para `anon` ni
+  `authenticated`;
+- añade el valor `email_delivery` a `JobEventKind`, para el historial de entregas que
+  llega por el webhook.
+
+Hasta que se aplique, la tarjeta **Avisos por correo** indica que falta la migración y no se
+envía ningún aviso. El formulario de contacto sigue funcionando igual.
+
+- Se activan con el módulo **Avisos por correo**. Necesitan la clave de Resend, el
+  remitente de avisos y tu correo. Preview nunca los envía.
+- Cada aviso se elige en Configuración: al momento, en el resumen diario o no recibir.
+  Al momento solo existen los que ocurren durante una petición: CV abierto, tarea del
+  asistente terminada y problema de entrega.
+- El cron de Vercel ejecuta `/api/cron/notifications` a las 14:00 UTC (después del de
+  empleo): envía el resumen solo si hay algo nuevo y borra el historial de más de 90 días.
+- Los correos de Gmail aparecen en el resumen solo con su asunto y el resumen ya guardado;
+  nunca con el cuerpo.
 
 ### Ajustes Desde El Panel
 

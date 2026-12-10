@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { ArtifactView } from "@/components/documents/artifact-view";
 import { PrintButton } from "@/components/cv/print-button";
 import { openShareLink } from "@/data/jobs";
+import { notifyCvViewed } from "@/lib/notifications/instant";
+import { alertLater } from "@/lib/notifications/later";
 import { getSiteIdentity } from "@/data/site";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -37,6 +39,8 @@ export default async function SharedDocumentPage({ params }: { params: Promise<{
   const visitorHash = await visitor(token);
   const document = await openShareLink(token, visitorHash);
   if (!document) notFound();
+  const viewEventId = document.viewEventId;
+  if (viewEventId) alertLater(() => notifyCvViewed(viewEventId));
   const [dictionary, identity] = await Promise.all([getDictionary(document.locale), getSiteIdentity(document.locale)]);
   const site = { url: identity.siteUrl, domain: identity.domain, languages: identity.cvLanguages };
   return (

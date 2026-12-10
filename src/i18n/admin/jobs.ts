@@ -264,7 +264,16 @@ const es = {
         email_received: "Correo recibido",
         note: "Nota",
         follow_up: "Seguimiento",
+        email_delivery: "Entrega del correo",
       },
+      deliveryStatuses: {
+        delivered: "Entregado",
+        delayed: "Entrega retrasada",
+        bounced: "Rebotó",
+        complained: "Marcado como spam",
+        failed: "No se pudo enviar",
+        suppressed: "No se envió: la dirección rebotó antes",
+      } as Record<string, string>,
       sources: { user: "Tú", system: "Sistema", gmail: "Gmail", assistant: "Asistente", mcp: "Asistente conectado" },
     },
     assistant: {
@@ -636,7 +645,16 @@ const en: JobsCopy = {
         email_received: "Email received",
         note: "Note",
         follow_up: "Follow-up",
+        email_delivery: "Email delivery",
       },
+      deliveryStatuses: {
+        delivered: "Delivered",
+        delayed: "Delivery delayed",
+        bounced: "Bounced",
+        complained: "Marked as spam",
+        failed: "Could not be sent",
+        suppressed: "Not sent: the address bounced before",
+      } as Record<string, string>,
       sources: { user: "You", system: "System", gmail: "Gmail", assistant: "Assistant", mcp: "Connected assistant" },
     },
     assistant: {

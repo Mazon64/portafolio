@@ -2,7 +2,7 @@
 // to client forms.
 export const platformCopy = {
   es: {
-    nav: { modules: "Módulos", ai: "IA", email: "Correo", google: "Google", github: "GitHub", storage: "Almacenamiento", mcp: "Asistentes" },
+    nav: { modules: "Módulos", ai: "IA", email: "Correo", google: "Google", github: "GitHub", storage: "Almacenamiento", alerts: "Avisos", mcp: "Asistentes" },
     modules: {
       title: "Módulos",
       description: "Activa cada función desde aquí. Si a alguna le falta algo, se indica qué y dónde configurarlo.",
@@ -17,7 +17,7 @@ export const platformCopy = {
     },
     groups: {
       ai: { title: "Proveedores de IA", description: "Para que el sitio genere documentos, fichas y análisis por sí solo necesita al menos un proveedor. Gemini, Claude y OpenAI se pagan por uso con una clave de API, aparte de cualquier suscripción; para trabajar con tu suscripción de Claude o ChatGPT usa la sección Asistentes." },
-      email: { title: "Correo y formulario de contacto", description: "Resend envía el formulario de contacto y tus postulaciones. Turnstile protege el formulario del spam." },
+      email: { title: "Correo", description: "Resend envía los mensajes del formulario, tus avisos y tus postulaciones desde tu dominio. Turnstile protege el formulario del spam." },
       google: { title: "Google (Gmail)", description: "Tu propio cliente OAuth para leer en modo solo lectura los correos de tus postulaciones. URI de redirección: /api/integrations/google/callback." },
       github: { title: "GitHub", description: "La GitHub App sincroniza tus repositorios, incluidos los privados. El token personal es una alternativa solo para repositorios públicos." },
       storage: { title: "Almacenamiento de medios", description: "Bucket privado de Supabase Storage para las imágenes de proyectos privados." },
@@ -44,6 +44,7 @@ export const platformCopy = {
       PROJECT_RAG_ENABLED: { label: "Preguntas sobre proyectos", help: "Búsqueda semántica en el código (requiere Gemini)." },
       CHAT_ENABLED: { label: "Chat público", help: "Asistente para visitantes (requiere Gemini)." },
       CONTACT_DELIVERY_ENABLED: { label: "Formulario de contacto", help: "Envío con Resend y protección con Turnstile." },
+      EMAIL_ALERTS_ENABLED: { label: "Avisos por correo", help: "Te escribe cuando abren tu CV, termina una tarea o rebota un correo, y te manda un resumen diario." },
       GEMINI_API_KEYS: { label: "Claves de API", help: "De Google AI Studio. Una o varias, separadas por comas o saltos de línea; se reparten la carga." },
       GEMINI_MODEL: { label: "Modelo predeterminado", help: "" },
       GEMINI_DIGEST_MODEL: { label: "Modelo para resúmenes de código", help: "Opcional; uno más ligero abarata la sincronización." },
@@ -54,10 +55,11 @@ export const platformCopy = {
       OPENAI_COMPATIBLE_BASE_URL: { label: "Dirección del servidor", help: "Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1 · OpenRouter: https://openrouter.ai/api/v1. Un modelo en tu computadora solo es alcanzable si el sitio corre en esa misma red (por ejemplo con Docker)." },
       OPENAI_COMPATIBLE_API_KEY: { label: "Clave de API", help: "Solo si el servicio la pide (OpenRouter sí; Ollama y LM Studio no)." },
       OPENAI_COMPATIBLE_MODEL: { label: "Modelo", help: "El nombre que usa el servidor, por ejemplo llama3.1." },
-      RESEND_API_KEY: { label: "Clave de API", help: "" },
-      CONTACT_FROM_EMAIL: { label: "Remitente del formulario", help: "Dominio verificado en Resend, por ejemplo Portafolio <contacto@tu-dominio.com>." },
-      CONTACT_TO_EMAIL: { label: "Destinatario del formulario", help: "Dónde recibes los mensajes de contacto." },
-      APPLICATION_FROM_EMAIL: { label: "Remitente de postulaciones", help: "Opcional; si falta se usa el del formulario." },
+      RESEND_API_KEY: { label: "Clave de API", help: "Basta con permiso de envío. Si la limitas a un dominio, debe ser el de tus remitentes." },
+      CONTACT_TO_EMAIL: { label: "Tu correo", help: "Recibe los mensajes del formulario y tus avisos." },
+      CONTACT_FROM_EMAIL: { label: "Remitente de avisos", help: "Para el formulario y tus avisos; solo te escribe a ti. Debe ser de un dominio verificado en Resend, por ejemplo Portafolio <avisos@tu-dominio.com>." },
+      APPLICATION_FROM_EMAIL: { label: "Remitente de postulaciones", help: "Lo ven los reclutadores: usa tu nombre, por ejemplo Tu Nombre <tu@tu-dominio.com>. Las respuestas van al correo de tu perfil. Si falta, se usa el de avisos." },
+      RESEND_WEBHOOK_SECRET: { label: "Secreto del webhook (opcional)", help: "Para saber si un correo se entregó o rebotó. En Resend → Webhooks crea uno hacia /api/webhooks/resend y pega aquí su secreto (whsec_…)." },
       TURNSTILE_SITE_KEY: { label: "Clave del sitio", help: "Pública." },
       TURNSTILE_SECRET_KEY: { label: "Clave secreta", help: "" },
       GOOGLE_CLIENT_ID: { label: "ID de cliente", help: "" },
@@ -89,7 +91,7 @@ export const platformCopy = {
     },
   },
   en: {
-    nav: { modules: "Modules", ai: "AI", email: "Email", google: "Google", github: "GitHub", storage: "Storage", mcp: "Assistants" },
+    nav: { modules: "Modules", ai: "AI", email: "Email", google: "Google", github: "GitHub", storage: "Storage", alerts: "Alerts", mcp: "Assistants" },
     modules: {
       title: "Modules",
       description: "Turn each feature on from here. If one is missing something, it says what and where to configure it.",
@@ -104,7 +106,7 @@ export const platformCopy = {
     },
     groups: {
       ai: { title: "AI providers", description: "For the site to generate documents, cards and analyses on its own it needs at least one provider. Gemini, Claude and OpenAI are paid per use with an API key, separate from any subscription; to work with your Claude or ChatGPT subscription, use the Assistants section." },
-      email: { title: "Email and contact form", description: "Resend delivers the contact form and your applications. Turnstile protects the form from spam." },
+      email: { title: "Email", description: "Resend delivers contact form messages, your alerts and your applications from your domain. Turnstile protects the form from spam." },
       google: { title: "Google (Gmail)", description: "Your own OAuth client to read your application emails read-only. Redirect URI: /api/integrations/google/callback." },
       github: { title: "GitHub", description: "The GitHub App synchronizes your repositories, private ones included. The personal token is an alternative for public repositories only." },
       storage: { title: "Media storage", description: "Private Supabase Storage bucket for images of private projects." },
@@ -131,6 +133,7 @@ export const platformCopy = {
       PROJECT_RAG_ENABLED: { label: "Project questions", help: "Semantic search over code (requires Gemini)." },
       CHAT_ENABLED: { label: "Public chat", help: "Visitor assistant (requires Gemini)." },
       CONTACT_DELIVERY_ENABLED: { label: "Contact form", help: "Delivery with Resend and Turnstile protection." },
+      EMAIL_ALERTS_ENABLED: { label: "Email alerts", help: "Writes to you when your CV is opened, a task finishes or an email bounces, plus a daily summary." },
       GEMINI_API_KEYS: { label: "API keys", help: "From Google AI Studio. One or more, separated by commas or line breaks; they share the load." },
       GEMINI_MODEL: { label: "Default model", help: "" },
       GEMINI_DIGEST_MODEL: { label: "Code digest model", help: "Optional; a lighter one makes synchronization cheaper." },
@@ -141,10 +144,11 @@ export const platformCopy = {
       OPENAI_COMPATIBLE_BASE_URL: { label: "Server address", help: "Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1 · OpenRouter: https://openrouter.ai/api/v1. A model on your computer is reachable only if the site runs on that same network (for example with Docker)." },
       OPENAI_COMPATIBLE_API_KEY: { label: "API key", help: "Only if the service asks for one (OpenRouter does; Ollama and LM Studio do not)." },
       OPENAI_COMPATIBLE_MODEL: { label: "Model", help: "The name the server uses, for example llama3.1." },
-      RESEND_API_KEY: { label: "API key", help: "" },
-      CONTACT_FROM_EMAIL: { label: "Contact form sender", help: "A domain verified in Resend, for example Portfolio <contact@your-domain.com>." },
-      CONTACT_TO_EMAIL: { label: "Contact form recipient", help: "Where you receive contact messages." },
-      APPLICATION_FROM_EMAIL: { label: "Application sender", help: "Optional; falls back to the contact sender." },
+      RESEND_API_KEY: { label: "API key", help: "Sending access is enough. If you limit it to one domain, it must be your senders' domain." },
+      CONTACT_TO_EMAIL: { label: "Your email", help: "Receives contact form messages and your alerts." },
+      CONTACT_FROM_EMAIL: { label: "Alerts sender", help: "For the contact form and your alerts; it only writes to you. Use a domain verified in Resend, for example Portfolio <alerts@your-domain.com>." },
+      APPLICATION_FROM_EMAIL: { label: "Applications sender", help: "Recruiters see it: use your name, for example Your Name <you@your-domain.com>. Replies go to your profile email. If empty, the alerts sender is used." },
+      RESEND_WEBHOOK_SECRET: { label: "Webhook secret (optional)", help: "To know whether an email was delivered or bounced. In Resend → Webhooks create one pointing to /api/webhooks/resend and paste its secret (whsec_…) here." },
       TURNSTILE_SITE_KEY: { label: "Site key", help: "Public." },
       TURNSTILE_SECRET_KEY: { label: "Secret key", help: "" },
       GOOGLE_CLIENT_ID: { label: "Client ID", help: "" },

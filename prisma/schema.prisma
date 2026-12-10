@@ -625,6 +625,7 @@ enum JobEventKind {
   EMAIL_RECEIVED @map("email_received")
   NOTE           @map("note")
   FOLLOW_UP      @map("follow_up")
+  EMAIL_DELIVERY @map("email_delivery")
 }
 
 enum JobEventSource {
@@ -900,4 +901,39 @@ model AgentRunner {
   engines    String[] @default([])
   version    String?
   lastSeenAt DateTime @db.Timestamptz(3)
+}
+
+enum NotificationLogStatus {
+  SENDING @map("sending")
+  SENT    @map("sent")
+  FAILED  @map("failed")
+  BOUNCED @map("bounced")
+}
+
+// Email alerts for the owner: which ones, how (right away or in the daily summary)
+// and in which language. One row.
+model NotificationSettings {
+  key          String    @id @default("main")
+  locale       Locale    @default(ES)
+  preferences  Json      @default("{}") @db.JsonB
+  minScore     Int       @default(70)
+  // IANA time zone of the owner's browser, for dates inside the emails.
+  timeZone     String    @default("UTC")
+  lastDigestAt DateTime? @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+// Every email sent to the owner (alerts, summaries, contact messages). The unique
+// key makes each one go out once, even when a job or a request runs twice.
+model NotificationLog {
+  id         String                @id @default(uuid()) @db.Uuid
+  dedupeKey  String                @unique
+  kind       String
+  status     NotificationLogStatus @default(SENDING)
+  providerId String?
+  error      String?
+  createdAt  DateTime              @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([providerId])
 }
