@@ -12,6 +12,7 @@ import {
   MessagesSquareIcon,
   PaletteIcon,
   Settings2Icon,
+  TargetIcon,
   UserRoundIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -47,7 +48,13 @@ export const adminNavigation: NavigationGroup[] = [
     ],
   },
   { key: "site", items: [{ key: "appearance", path: "/site", icon: PaletteIcon }] },
-  { key: "career", items: [{ key: "documents", path: "/documents", icon: FilesIcon }] },
+  {
+    key: "career",
+    items: [
+      { key: "jobs", path: "/jobs", icon: TargetIcon },
+      { key: "documents", path: "/documents", icon: FilesIcon },
+    ],
+  },
   { key: "visitors", items: [{ key: "conversations", path: "/conversations", icon: MessagesSquareIcon }] },
   { key: "system", items: [{ key: "settings", path: "/settings", icon: Settings2Icon }] },
 ];

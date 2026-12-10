@@ -29,6 +29,8 @@ enum DocumentKind {
   PUBLIC_CV    @map("public_cv")
   ATS_CV       @map("ats_cv")
   COVER_LETTER @map("cover_letter")
+  MESSAGE      @map("message")
+  CUSTOM       @map("custom")
 }
 
 enum DocumentStatus {
@@ -502,9 +504,28 @@ model JobApplication {
   notes          String?            @db.Text
   createdAt      DateTime           @default(now()) @db.Timestamptz(3)
   artifacts      DocumentArtifact[]
+  // Tracking (job search module). Existing document requests start as PREPARING.
+  opportunityId  String?                 @unique @db.Uuid
+  status         JobApplicationStatus    @default(PREPARING)
+  channel        JobApplicationChannel?
+  portal         JobPortal?
+  contactName    String?
+  contactEmail   String?
+  appliedAt      DateTime?               @db.Timestamptz(3)
+  nextFollowUpAt DateTime?               @db.Timestamptz(3)
+  // Exactly what was shared when the application was sent.
+  sharedSnapshot Json?                   @db.JsonB
+  updatedAt      DateTime                @default(now()) @updatedAt @db.Timestamptz(3)
+  opportunity    JobOpportunity?         @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  events         JobApplicationEvent[]
+  shareLinks     ShareLink[]
+  threads        JobAssistantThread[]
+  mailMessages   MailboxMessage[]
 
   @@index([createdAt(sort: Desc)])
   @@index([company, role])
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([nextFollowUpAt])
 }
 
 model DocumentArtifact {
@@ -521,7 +542,297 @@ model DocumentArtifact {
   createdAt     DateTime          @default(now()) @db.Timestamptz(3)
   publishedAt   DateTime?         @db.Timestamptz(3)
   application   JobApplication?   @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  shareLinks    ShareLink[]
 
   @@index([applicationId, createdAt(sort: Desc)])
   @@index([kind, locale, status, createdAt(sort: Desc)])
+}
+
+// ---------------------------------------------------------------------------
+// Job search. Opportunities come from public ATS boards, feeds, pasted URLs or
+// text, the assistant, Gmail alerts or Claude Code (MCP). Nothing is sent
+// without an explicit confirmation in the admin.
+
+enum JobWorkMode {
+  ANY    @map("any")
+  REMOTE @map("remote")
+  HYBRID @map("hybrid")
+  ONSITE @map("onsite")
+}
+
+enum JobSourceKind {
+  GREENHOUSE @map("greenhouse")
+  LEVER      @map("lever")
+  ASHBY      @map("ashby")
+  FEED       @map("feed")
+}
+
+enum JobPortal {
+  LINKEDIN     @map("linkedin")
+  INDEED       @map("indeed")
+  COMPUTRABAJO @map("computrabajo")
+  GREENHOUSE   @map("greenhouse")
+  LEVER        @map("lever")
+  ASHBY        @map("ashby")
+  INSTAGRAM    @map("instagram")
+  SOCIAL       @map("social")
+  REFERRAL     @map("referral")
+  COMPANY      @map("company")
+  OTHER        @map("other")
+}
+
+enum JobOpportunityStatus {
+  NEW       @map("new")
+  SAVED     @map("saved")
+  DISMISSED @map("dismissed")
+  APPLIED   @map("applied")
+}
+
+enum JobApplicationStatus {
+  PREPARING  @map("preparing")
+  APPLIED    @map("applied")
+  IN_PROCESS @map("in_process")
+  OFFER      @map("offer")
+  HIRED      @map("hired")
+  REJECTED   @map("rejected")
+  WITHDRAWN  @map("withdrawn")
+}
+
+enum JobApplicationChannel {
+  EMAIL          @map("email")
+  PORTAL         @map("portal")
+  DIRECT_MESSAGE @map("direct_message")
+  REFERRAL       @map("referral")
+  OTHER          @map("other")
+}
+
+enum JobEventKind {
+  CREATED        @map("created")
+  STATUS_CHANGED @map("status_changed")
+  DOCUMENT_ADDED @map("document_added")
+  EMAIL_SENT     @map("email_sent")
+  MARKED_SENT    @map("marked_sent")
+  CV_VIEWED      @map("cv_viewed")
+  EMAIL_RECEIVED @map("email_received")
+  NOTE           @map("note")
+  FOLLOW_UP      @map("follow_up")
+}
+
+enum JobEventSource {
+  USER      @map("user")
+  SYSTEM    @map("system")
+  GMAIL     @map("gmail")
+  ASSISTANT @map("assistant")
+  MCP       @map("mcp")
+}
+
+enum MailboxStatus {
+  CONNECTED @map("connected")
+  ERROR     @map("error")
+}
+
+enum MailboxMessageStatus {
+  PENDING  @map("pending")
+  ACCEPTED @map("accepted")
+  IGNORED  @map("ignored")
+}
+
+enum AssistantRole {
+  USER      @map("user")
+  ASSISTANT @map("assistant")
+}
+
+// Single row with what the owner is looking for and what to share by default.
+model JobSearchProfile {
+  key                      String      @id @default("main")
+  roles                    String[] @default([])
+  keywords                 String[] @default([])
+  exclusions               String[] @default([])
+  locations                String[] @default([])
+  workMode                 JobWorkMode @default(ANY)
+  seniority                String?
+  minSalary                Int?
+  currency                 String?
+  locale                   Locale      @default(ES)
+  followUpDays             Int         @default(7)
+  autoApplyMailSuggestions Boolean     @default(false)
+  sharingDefaults          Json        @default("{}") @db.JsonB
+  updatedAt                DateTime    @default(now()) @db.Timestamptz(3)
+}
+
+model JobSource {
+  id            String           @id @default(uuid()) @db.Uuid
+  kind          JobSourceKind
+  label         String
+  // Board token, company slug or feed URL, depending on the kind.
+  identifier    String
+  enabled       Boolean          @default(true)
+  lastFetchedAt DateTime?        @db.Timestamptz(3)
+  lastError     String?
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  opportunities JobOpportunity[]
+
+  @@unique([kind, identifier])
+}
+
+model JobOpportunity {
+  id           String               @id @default(uuid()) @db.Uuid
+  sourceId     String?              @db.Uuid
+  dedupeKey    String               @unique
+  url          String?
+  portal       JobPortal            @default(OTHER)
+  company      String
+  title        String
+  location     String?
+  workMode     JobWorkMode          @default(ANY)
+  salaryText   String?
+  description  String               @db.Text
+  postedAt     DateTime?            @db.Timestamptz(3)
+  deadlineAt   DateTime?            @db.Timestamptz(3)
+  // What the posting asks for: documents, questions, formats, portfolio…
+  requirements Json?                @db.JsonB
+  status       JobOpportunityStatus @default(NEW)
+  // Fit score with reasons and gaps; matchHash invalidates it when inputs change.
+  match        Json?                @db.JsonB
+  matchHash    String?
+  origin       JobEventSource       @default(USER)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  source       JobSource?           @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  application  JobApplication?
+  threads      JobAssistantThread[]
+  attachments  JobAttachment[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([sourceId])
+}
+
+model JobApplicationEvent {
+  id            String         @id @default(uuid()) @db.Uuid
+  applicationId String         @db.Uuid
+  kind          JobEventKind
+  source        JobEventSource @default(USER)
+  occurredAt    DateTime       @default(now()) @db.Timestamptz(3)
+  data          Json?          @db.JsonB
+  application   JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, occurredAt(sort: Desc)])
+}
+
+// Private, expiring link to one document. Only the token hash is stored.
+model ShareLink {
+  id            String           @id @default(uuid()) @db.Uuid
+  tokenHash     String           @unique
+  artifactId    String           @db.Uuid
+  applicationId String?          @db.Uuid
+  expiresAt     DateTime         @db.Timestamptz(3)
+  revokedAt     DateTime?        @db.Timestamptz(3)
+  viewCount     Int              @default(0)
+  firstViewedAt DateTime?        @db.Timestamptz(3)
+  lastViewedAt  DateTime?        @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  artifact      DocumentArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  application   JobApplication?  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  views         ShareLinkView[]
+
+  @@index([applicationId])
+}
+
+model ShareLinkView {
+  linkId      String    @db.Uuid
+  visitorHash String
+  viewedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  link        ShareLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, visitorHash])
+}
+
+// Read-only Gmail connection. The refresh token is encrypted at rest.
+model MailboxConnection {
+  key            String        @id @default("main")
+  provider       String        @default("google")
+  email          String
+  refreshToken   String        @db.Text
+  scope          String
+  status         MailboxStatus @default(CONNECTED)
+  lastSyncedAt   DateTime?     @db.Timestamptz(3)
+  lastError      String?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+// Metadata and a short snippet only; the full body is never stored.
+model MailboxMessage {
+  id                String               @id @default(uuid()) @db.Uuid
+  providerMessageId String               @unique
+  threadId          String
+  fromAddress       String
+  subject           String
+  snippet           String
+  receivedAt        DateTime             @db.Timestamptz(3)
+  classification    Json?                @db.JsonB
+  applicationId     String?              @db.Uuid
+  status            MailboxMessageStatus @default(PENDING)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  application       JobApplication?      @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([status, receivedAt(sort: Desc)])
+}
+
+// Evidence of unconventional postings (screenshots), normalized to WebP.
+model JobAttachment {
+  id            String          @id @default(uuid()) @db.Uuid
+  opportunityId String?         @db.Uuid
+  threadId      String?         @db.Uuid
+  mimeType      String
+  bytes         Bytes
+  width         Int
+  height        Int
+  hash          String
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  opportunity   JobOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  thread        JobAssistantThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+}
+
+model JobAssistantThread {
+  id            String                @id @default(uuid()) @db.Uuid
+  title         String
+  applicationId String?               @db.Uuid
+  opportunityId String?               @db.Uuid
+  createdAt     DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  application   JobApplication?       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  opportunity   JobOpportunity?       @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  messages      JobAssistantMessage[]
+  attachments   JobAttachment[]
+
+  @@index([updatedAt(sort: Desc)])
+}
+
+model JobAssistantMessage {
+  id            String             @id @default(uuid()) @db.Uuid
+  threadId      String             @db.Uuid
+  role          AssistantRole
+  content       String             @db.Text
+  attachmentIds String[]           @default([]) @db.Uuid
+  // Proposed actions; applying one goes through a revalidating Server Action.
+  proposals     Json?              @db.JsonB
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+  thread        JobAssistantThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
+
+// Personal tokens for the MCP endpoint (Claude Code). Only hashes are stored.
+model AccessToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  tokenHash  String    @unique
+  expiresAt  DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 }

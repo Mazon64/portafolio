@@ -176,6 +176,40 @@ opcionales por propósito y se analizan sin guardar binarios en PostgreSQL.
 El webhook acelera los cambios, pero la reconciliación diaria también sincroniza
 repositorios sin webhook: el usuario solo necesita vincular `propietario/nombre`.
 
+### Búsqueda De Empleo
+
+`20261211100000_job_search` es expand-only: crea las tablas del módulo (oportunidades,
+fuentes, eventos de postulación, enlaces privados, Gmail, asistente y tokens de acceso),
+añade columnas con valores por defecto a `JobApplication` y convierte las solicitudes de
+Documentos existentes en postulaciones "Preparando". El código captura la tabla inexistente
+y muestra un aviso, así que puede publicarse antes o después de la migración. Todas las
+tablas tienen RLS y solo las usa el rol de la aplicación.
+
+Variables (todas en Production; en Preview quedan apagadas igual que el CMS):
+
+| Variable | Uso |
+| --- | --- |
+| `JOB_SEARCH_ENABLED` | Activa el módulo. Requiere `CMS_WRITES_ENABLED=true` y un proveedor de IA para extraer, puntuar y generar. |
+| `APPLICATION_FROM_EMAIL` | Remitente de los correos de postulación con `RESEND_API_KEY`; si falta usa `CONTACT_FROM_EMAIL`. El dominio debe estar verificado en Resend. Las respuestas van al correo del perfil. |
+| `GMAIL_SYNC_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Lectura de Gmail (`gmail.readonly`, solo remitente, asunto y extracto). Crea un cliente OAuth "Aplicación web" con la URI de redirección `<SITE_URL>/api/integrations/google/callback`. Publica la app en "Producción": en "Testing" Google caduca el token cada 7 días. Para uso propio no hace falta la verificación de Google; se muestra un aviso de app no verificada. |
+| `INTEGRATIONS_ENCRYPTION_KEY` | 32 bytes en base64 o hex; cifra con AES-256-GCM el token de Gmail. Cambiarla obliga a reconectar Gmail. |
+| `MCP_ENABLED` | Expone `/api/mcp` para Claude Code. Los tokens se crean y revocan en Admin → Configuración y se guardan solo como hash. |
+
+El cron de Vercel ejecuta `/api/cron/jobs` a las 13:30 UTC: lee las fuentes, puntúa
+hasta 20 ofertas nuevas, revisa Gmail y borra los enlaces caducados o revocados hace más de 30 días.
+Nunca envía nada: cada envío requiere revisar la vista previa y confirmar en el panel.
+
+Para conectar Claude Code (usa la suscripción Pro o Max, sin clave de API):
+
+```bash
+claude mcp add --transport http portafolio https://<tu-dominio>/api/mcp --header "Authorization: Bearer <token>"
+```
+
+Con el repositorio clonado, las skills de `.claude/skills/` (`buscar-ofertas`,
+`evaluar-oferta`, `preparar-postulacion`, `revisar-pipeline`) usan esas herramientas.
+El servidor no ofrece herramientas de envío ni de cambio de estado: Claude Code propone
+y el dueño aplica desde el panel.
+
 En GitHub usa únicamente el environment protegido `production` para migraciones:
 
 | Nombre | Tipo | Valor |

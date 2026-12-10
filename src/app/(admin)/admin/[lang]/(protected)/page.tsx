@@ -11,12 +11,16 @@ import {
   MessagesSquareIcon,
   PaletteIcon,
   Settings2Icon,
+  TargetIcon,
   UserRoundIcon,
 } from "lucide-react";
 import Link from "next/link";
 
 import { PageHeader, SectionCard } from "@/components/admin/ui";
+import { isJobSearchEnabled } from "@/config/env";
 import { getDashboardSummary } from "@/data/admin/dashboard";
+import { jobSearchOverview } from "@/data/jobs";
+import { applicationStatuses } from "@/lib/jobs/schemas";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
 
@@ -27,6 +31,7 @@ const modules = [
   { key: "skills", path: "/skills", icon: BracesIcon },
   { key: "projects", path: "/projects", icon: FolderKanbanIcon },
   { key: "appearance", path: "/site", icon: PaletteIcon },
+  { key: "jobs", path: "/jobs", icon: TargetIcon },
   { key: "documents", path: "/documents", icon: FilesIcon },
   { key: "conversations", path: "/conversations", icon: MessagesSquareIcon },
   { key: "settings", path: "/settings", icon: Settings2Icon },
@@ -37,7 +42,9 @@ export default async function AdminDashboardPage({ params }: { params: Promise<{
   if (!hasLocale(lang)) return null;
   const copy = adminCopy[lang];
   const dashboard = copy.dashboard;
-  const summary = await getDashboardSummary();
+  const jobsEnabled = isJobSearchEnabled();
+  const [summary, jobs] = await Promise.all([getDashboardSummary(), jobsEnabled ? jobSearchOverview() : Promise.resolve(null)]);
+  const jobsCopy = copy.jobs;
   const home = `/admin/${lang}`;
   const completed = summary.setup.filter((step) => step.done).length;
   const progress = Math.round((completed / summary.setup.length) * 100);
@@ -46,6 +53,9 @@ export default async function AdminDashboardPage({ params }: { params: Promise<{
     summary.attention.missingAi ? { text: dashboard.attention.missingAi, path: "/settings" } : null,
     summary.attention.staleDocuments ? { text: `${summary.attention.staleDocuments} ${dashboard.attention.staleDocuments}`, path: "/documents" } : null,
     summary.attention.syncErrors ? { text: `${summary.attention.syncErrors} ${dashboard.attention.syncErrors}`, path: "/projects" } : null,
+    jobs?.followUps ? { text: `${jobs.followUps} ${dashboard.attention.followUps}`, path: "/jobs/applications" } : null,
+    jobs?.pendingMail ? { text: `${jobs.pendingMail} ${dashboard.attention.pendingMail}`, path: "/jobs/inbox" } : null,
+    jobs?.newMatches ? { text: `${jobs.newMatches} ${dashboard.attention.newMatches}`, path: "/jobs?min=70" } : null,
   ].filter((item) => item !== null);
 
   return (
@@ -107,10 +117,27 @@ export default async function AdminDashboardPage({ params }: { params: Promise<{
         </SectionCard>
       </div>
 
+      {jobs?.available ? (
+        <SectionCard id="funnel" title={dashboard.funnelTitle}>
+          {Object.values(jobs.funnel).some(Boolean) ? (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+              {applicationStatuses.map((status) => (
+                <li key={status}>
+                  <Link href={`${home}/jobs/applications`} className="block rounded-xl border border-border p-3 hover:bg-muted">
+                    <p className="font-mono text-2xl font-semibold">{jobs.funnel[status] ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">{jobsCopy.applicationStatuses[status]}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">{dashboard.funnelEmpty}</p>}
+        </SectionCard>
+      ) : null}
+
       <section aria-labelledby="modules-title">
         <h2 id="modules-title" className="text-lg font-semibold tracking-[-0.02em]">{dashboard.modulesTitle}</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {modules.map((module) => {
+          {modules.filter((module) => module.key !== "jobs" || jobsEnabled).map((module) => {
             const Icon = module.icon;
             return (
               <Link

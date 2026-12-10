@@ -5,7 +5,8 @@ import type { ZodType } from "zod";
 import { DocumentGenerationError, generateStructuredDocument, structuredSystemInstruction } from "@/lib/documents/gemini";
 import { generateAnthropicStructured } from "./anthropic";
 import { generateCompatibleStructured, generateOpenAiStructured } from "./openai";
-import { generationSignature, resolveAiTask, type AiTask, type ResolvedAiTask } from "./settings";
+import { generationSignature, resolveAiTask, type ResolvedAiTask } from "./settings";
+import type { StructuredDomain } from "./tasks";
 
 export type StructuredImage = { label: string; mimeType: "image/webp"; data: string };
 
@@ -14,7 +15,7 @@ export type StructuredRequest<T> = {
   source: unknown;
   responseSchema: Record<string, unknown>;
   validator: ZodType<T>;
-  domain?: "documents" | "projects";
+  domain?: StructuredDomain;
   images?: StructuredImage[];
   projectOutputTokens?: 8_192 | 16_384;
   // A lighter Gemini model for bounded extraction work; other providers use their task model.
@@ -23,8 +24,8 @@ export type StructuredRequest<T> = {
   resolved?: ResolvedAiTask | null;
 };
 
-export async function resolveStructuredTask(domain: "documents" | "projects"): Promise<ResolvedAiTask | null> {
-  return resolveAiTask(domain satisfies AiTask);
+export async function resolveStructuredTask(domain: StructuredDomain): Promise<ResolvedAiTask | null> {
+  return resolveAiTask(domain);
 }
 
 // Provider-neutral structured generation. Every provider gets the same guardrails,
@@ -61,6 +62,6 @@ export async function generateStructured<T>(request: StructuredRequest<T>): Prom
 }
 
 // Cache key for work produced by the task's provider (image analysis, corpus hashes).
-export async function structuredSignature(domain: "documents" | "projects") {
+export async function structuredSignature(domain: StructuredDomain) {
   return generationSignature(await resolveStructuredTask(domain));
 }

@@ -3,7 +3,7 @@ import "server-only";
 import { isCmsWriteEnabled } from "@/config/env";
 import { anyAiProviderConfigured, geminiConfigured, providerVariables } from "@/lib/ai/providers";
 
-export type CapabilityKey = "cms" | "auth" | "site" | "ai" | "documents" | "projects" | "rag" | "chat" | "contact" | "cron";
+export type CapabilityKey = "cms" | "auth" | "site" | "ai" | "documents" | "projects" | "rag" | "chat" | "contact" | "jobs" | "gmail" | "mcp" | "cron";
 export type CapabilityState = "ready" | "partial" | "off";
 export type Capability = { key: CapabilityKey; state: CapabilityState; missing: string[]; flag?: string };
 
@@ -35,6 +35,9 @@ export function getCapabilities(): Capability[] {
     evaluate("rag", { flag: "PROJECT_RAG_ENABLED", extra: [[flagOn("PROJECT_INTEGRATION_ENABLED"), "PROJECT_INTEGRATION_ENABLED"], [geminiConfigured(), "GEMINI_API_KEYS"]] }),
     evaluate("chat", { flag: "CHAT_ENABLED", extra: [[cms, "CMS_WRITES_ENABLED"], [geminiConfigured(), "GEMINI_API_KEYS"]] }),
     evaluate("contact", { flag: "CONTACT_DELIVERY_ENABLED", required: ["RESEND_API_KEY", "CONTACT_FROM_EMAIL", "CONTACT_TO_EMAIL", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"] }),
+    evaluate("jobs", { flag: "JOB_SEARCH_ENABLED", extra: [[cms, "CMS_WRITES_ENABLED"], [anyAiProviderConfigured(), anyAi], [present("RESEND_API_KEY"), "RESEND_API_KEY"], [present("APPLICATION_FROM_EMAIL") || present("CONTACT_FROM_EMAIL"), "APPLICATION_FROM_EMAIL"]] }),
+    evaluate("gmail", { flag: "GMAIL_SYNC_ENABLED", required: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "INTEGRATIONS_ENCRYPTION_KEY"], extra: [[flagOn("JOB_SEARCH_ENABLED"), "JOB_SEARCH_ENABLED"]] }),
+    evaluate("mcp", { flag: "MCP_ENABLED", extra: [[flagOn("JOB_SEARCH_ENABLED"), "JOB_SEARCH_ENABLED"]] }),
     evaluate("cron", { required: ["CRON_SECRET"] }),
   ];
 }

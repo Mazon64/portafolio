@@ -1,0 +1,127 @@
+# Búsqueda De Empleo
+
+Módulo privado del panel (`/admin/[lang]/jobs`) para encontrar ofertas, preparar cada
+postulación y llevar su seguimiento. El principio rector es que **nada sale sin tu
+confirmación**: el sistema automatiza lo repetitivo (leer ofertas, puntuarlas, redactar
+borradores, detectar respuestas en el correo) y tú decides a quién se envía qué.
+
+## Recorrido
+
+1. **Búsqueda** — Define qué buscas: puestos, palabras clave, exclusiones, ubicaciones,
+   modalidad, seniority, salario mínimo, idioma y días hasta el seguimiento. También qué
+   datos compartes por defecto (correo, portafolio, redes) y la caducidad de los enlaces.
+   Añade fuentes: tableros de Greenhouse, Lever o Ashby (pega la URL del tablero) o
+   cualquier feed RSS, Atom o JSON Feed.
+2. **Oportunidades** — Llegan de las fuentes, de las alertas de Gmail, de Claude Code, del
+   asistente o de una URL o texto que importes. Un filtro determinista descarta lo que choca
+   con tus exclusiones, modalidad o ubicación; la IA puntúa el resto (0–100) con fortalezas
+   y brechas concretas. Guarda, descarta o pulsa **Preparar postulación**.
+3. **Postulación** — Reúne la vacante, los documentos y la línea de tiempo:
+   - CV ATS y carta adaptados (mismo flujo de revisión que Documentos).
+   - Mensajes para LinkedIn, Instagram, WhatsApp o correo, con el límite de caracteres de
+     cada canal, y documentos libres: respuestas de filtro, propuesta, carta de motivación,
+     one-pager o disponibilidad.
+   - Enlaces privados por documento, con caducidad, revocación y visitas únicas.
+4. **Enviar o registrar**
+   - **Por correo**: ves el correo exacto (destinatario, asunto, cuerpo, enlaces y firma),
+     marcas "Revisé el destinatario y el contenido" y se envía con Resend. Las respuestas
+     llegan al correo de tu perfil. Repetir el envío no duplica el correo.
+   - **Portal o mensaje directo**: lista guiada (abrir la oferta, descargar el PDF o crear
+     un enlace, copiar el mensaje) y "Registrar como enviada".
+   - En ambos casos se guarda una copia de lo que se compartió y se programa el seguimiento.
+5. **Seguimiento** — El tablero agrupa por estado (preparando, enviada, en proceso, oferta,
+   contratado, descartada, retirada). El inicio del panel avisa de seguimientos vencidos,
+   correos por revisar y ofertas nuevas con buena afinidad.
+
+## Ofertas poco convencionales: el asistente
+
+Para una captura de un post, un mensaje directo o una recomendación. Escribe o pega el
+texto y adjunta hasta cuatro imágenes (se reducen en el navegador y se normalizan a WebP).
+El asistente responde y **propone** tarjetas: una oportunidad (y opcionalmente la
+postulación), los requisitos que pide la oferta, borradores de mensajes o documentos y
+cambios de estado. Nada se guarda hasta que pulsas el botón de la tarjeta; la acción lee la
+propuesta desde la base de datos y la vuelve a validar. El texto y las imágenes de los
+anuncios se tratan como datos, nunca como instrucciones.
+
+Desde una postulación (**Pedir ayuda al asistente**) o una oportunidad (**Abrir en el asistente**) se abre la conversación
+vinculada a ella.
+
+## LinkedIn, Indeed y Computrabajo
+
+El sistema no recorre esos portales ni automatiza envíos dentro de ellos (lo prohíben sus
+condiciones y es frágil). Entran por tres vías legítimas:
+
+- **Alertas por correo**: con Gmail conectado, las alertas de empleo se leen y sus ofertas
+  se añaden como oportunidades.
+- **URL o texto**: importa el enlace; si la página publica JSON-LD `JobPosting` se usa
+  directamente, si no la IA extrae los datos, y si el portal bloquea la descarga se pide
+  pegar el texto.
+- **Confirmaciones**: los correos "recibimos tu postulación" se asocian a la postulación y
+  proponen el estado correspondiente.
+
+## Gmail (solo lectura)
+
+Conecta desde **Novedades**. El permiso es `gmail.readonly` y solo se guardan remitente,
+asunto, fecha y el extracto de Gmail, nunca el cuerpo. Se buscan correos de portales y ATS
+conocidos, de las empresas y contactos de tus postulaciones activas y con asuntos de
+postulación, desde la última sincronización. La IA los clasifica (confirmación, alerta,
+reclutador, entrevista, rechazo, oferta u otro) y los asocia a una postulación:
+
+- Los correos asociados siempre aparecen en la línea de tiempo.
+- Los cambios de estado esperan tu clic en **Aceptar**, salvo que actives "Aplicar
+  automáticamente los cambios de estado detectados en el correo" en Búsqueda.
+- **Desconectar** revoca el permiso en Google y borra el token.
+
+El token de actualización se guarda cifrado con AES-256-GCM (`INTEGRATIONS_ENCRYPTION_KEY`).
+
+## Claude Code (tu suscripción)
+
+Una app desplegada no puede usar una suscripción Pro o Max; Claude Code sí. El panel expone
+un servidor MCP en `/api/mcp`:
+
+1. Activa `MCP_ENABLED` y crea un token en **Configuración → Claude Code (MCP)**. Se muestra
+   una sola vez y se guarda como hash; puedes revocarlo.
+2. Conecta desde una terminal:
+
+   ```bash
+   claude mcp add --transport http portafolio https://<tu-dominio>/api/mcp --header "Authorization: Bearer <token>"
+   ```
+
+3. Con el repositorio clonado, usa las skills `buscar-ofertas`, `evaluar-oferta`,
+   `preparar-postulacion` y `revisar-pipeline` (en `.claude/skills/`).
+
+Herramientas disponibles: leer el perfil y el CV canónico, buscar y leer oportunidades y
+postulaciones, crear oportunidades, guardar puntuaciones, preparar postulaciones, guardar
+CV ATS y carta, mensajes y documentos libres, y añadir notas con un estado propuesto. **No
+hay herramientas para enviar ni para cambiar estados**: un estado propuesto aparece en la
+línea de tiempo con un botón **Aplicar**. Una puntuación guardada desde Claude Code se
+conserva hasta que pidas volver a puntuar.
+
+## Automatización diaria
+
+`/api/cron/jobs` (13:30 UTC en Vercel, autenticado con `CRON_SECRET`) lee las fuentes,
+puntúa hasta 20 ofertas nuevas, sincroniza Gmail y borra enlaces caducados o revocados hace
+más de 30 días. Nunca envía nada. **Buscar ahora** en Oportunidades hace lo mismo bajo
+demanda.
+
+## Privacidad Y Seguridad
+
+- Todo el módulo exige la sesión del administrador; las tablas tienen RLS.
+- Las descargas de ofertas solo aceptan HTTPS hacia hosts públicos, con un límite de
+  redirecciones, tiempo y tamaño (protección SSRF).
+- Los enlaces privados muestran un solo documento, llevan `noindex` y `no-referrer`, caducan
+  y se pueden revocar. El token solo existe en la URL; la base guarda su hash. Las visitas
+  únicas se cuentan con un hash de token, IP y navegador, sin contar bots, vistas previas de
+  enlaces ni al propio administrador.
+- Los tokens MCP se guardan como hash y registran su último uso.
+
+## Activación
+
+| Variable | Requisito |
+| --- | --- |
+| `JOB_SEARCH_ENABLED=true` | `CMS_WRITES_ENABLED=true`. Sin proveedor de IA se puede registrar e importar JSON-LD, pero no extraer, puntuar ni generar. |
+| `RESEND_API_KEY`, `APPLICATION_FROM_EMAIL` | Envío por correo (dominio verificado en Resend). Sin ellos queda el envío por portal. |
+| `GMAIL_SYNC_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `INTEGRATIONS_ENCRYPTION_KEY` | Gmail. Detalles del cliente OAuth en [deployment.md](deployment.md#búsqueda-de-empleo). |
+| `MCP_ENABLED=true` | Claude Code. |
+
+**Configuración** muestra qué falta para cada función, por nombre de variable.

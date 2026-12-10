@@ -1,12 +1,16 @@
 import { CheckCircle2Icon, CircleDashedIcon, CircleSlashIcon } from "lucide-react";
 
 import { Badge, FormStatus, PageHeader, SectionCard } from "@/components/admin/ui";
-import { isCmsWriteEnabled } from "@/config/env";
+import { Button } from "@/components/ui/button";
+import { getSiteUrl, isCmsWriteEnabled, isMcpEnabled } from "@/config/env";
+import { listAccessTokens } from "@/data/access-tokens";
 import { getAdminAiSettings } from "@/data/admin/ai-settings";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
 import { getCapabilities } from "@/lib/system/capabilities";
 import { AiSettingsForm } from "./ai-settings-form";
+import { revokeTokenAction } from "./token-actions";
+import { TokenForm } from "./token-form";
 
 const stateIcon = { ready: CheckCircle2Icon, partial: CircleDashedIcon, off: CircleSlashIcon } as const;
 const stateTone = { ready: "success", partial: "warning", off: "info" } as const;
@@ -16,7 +20,11 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   if (!hasLocale(lang)) return null;
   const copy = adminCopy[lang];
   const settings = copy.settings;
-  const [ai, capabilities] = await Promise.all([getAdminAiSettings(), Promise.resolve(getCapabilities())]);
+  const mcpEnabled = isMcpEnabled();
+  const [ai, capabilities, tokens] = await Promise.all([getAdminAiSettings(), Promise.resolve(getCapabilities()), mcpEnabled ? listAccessTokens() : Promise.resolve([])]);
+  const mcp = settings.mcp;
+  const endpoint = new URL("/api/mcp", getSiteUrl() ?? "http://localhost:3000").href;
+  const date = (value: string) => new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(value));
   const enabled = isCmsWriteEnabled() && ai.available;
 
   return (
@@ -59,6 +67,33 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
           <p className="text-sm font-semibold">{settings.claudeCodeTitle}</p>
           <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{settings.claudeCodeDescription}</p>
         </div>
+      </SectionCard>
+
+      <SectionCard id="mcp" title={mcp.title} description={mcp.description}>
+        {!mcpEnabled ? <FormStatus tone="info">{mcp.disabled}</FormStatus> : tokens === null ? <FormStatus tone="warning">{mcp.unavailable}</FormStatus> : (
+          <div className="space-y-6">
+            <TokenForm copy={mcp} endpoint={endpoint} />
+            <p className="text-sm text-muted-foreground">{mcp.skills}</p>
+            {tokens.length ? (
+              <ul className="divide-y divide-border">
+                {tokens.map((token) => (
+                  <li key={token.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                    <div>
+                      <p className="flex items-center gap-2 font-medium">{token.name}{token.revokedAt ? <Badge tone="info">{mcp.revoked}</Badge> : null}</p>
+                      <p className="text-xs text-muted-foreground">{mcp.lastUsed}: {token.lastUsedAt ? date(token.lastUsedAt) : mcp.never}{token.expiresAt ? ` · ${mcp.expires} ${date(token.expiresAt)}` : ""}</p>
+                    </div>
+                    {!token.revokedAt ? (
+                      <form action={revokeTokenAction}>
+                        <input type="hidden" name="id" value={token.id} />
+                        <Button type="submit" size="sm" variant="ghost">{mcp.revoke}</Button>
+                      </form>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted-foreground">{mcp.none}</p>}
+          </div>
+        )}
       </SectionCard>
     </div>
   );

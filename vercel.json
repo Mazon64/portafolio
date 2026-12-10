@@ -4,6 +4,7 @@
   "regions": ["sfo1"],
   "crons": [
     { "path": "/api/cron/project-sync", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/chat-cleanup", "schedule": "15 6 * * *" }
+    { "path": "/api/cron/chat-cleanup", "schedule": "15 6 * * *" },
+    { "path": "/api/cron/jobs", "schedule": "30 13 * * *" }
   ]
 }

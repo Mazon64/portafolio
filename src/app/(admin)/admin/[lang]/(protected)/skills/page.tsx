@@ -1,4 +1,7 @@
-import { PageHeader } from "@/components/admin/ui";
+import { BracesIcon } from "lucide-react";
+
+import { CreatePanel, RecordCard, RecordEmpty } from "@/components/admin/record-list";
+import { Badge, PageHeader, SectionCard } from "@/components/admin/ui";
 import { getAdminSkillCategories } from "@/data/admin/skills";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
@@ -9,5 +12,38 @@ export default async function SkillsPage({ params }: { params: Promise<{ lang: s
   if (!hasLocale(lang)) return null;
   const categories = await getAdminSkillCategories();
   const copy = adminCopy[lang].skills;
-  return <div><PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} /><div className="mt-12 space-y-8"><details open={categories.length === 0}><summary className="cursor-pointer font-mono text-sm font-medium">+ {copy.createCategory}</summary><div className="mt-4"><NewCategoryForm copy={copy} /></div></details>{categories.map((category) => <section key={category.id} className="space-y-4"><details><summary className="cursor-pointer py-3 text-xl font-semibold">{category.enTitle}</summary><CategoryForm category={category} copy={copy} /></details><div className="ml-4 space-y-3 border-l border-border pl-4"><details><summary className="cursor-pointer font-mono text-sm">+ {copy.createSkill}</summary><div className="mt-3"><NewSkillForm categoryId={category.id} copy={copy} /></div></details>{category.skills.map((skill) => <details key={skill.id}><summary className="cursor-pointer py-2">{skill.enName}</summary><SkillForm skill={skill} categoryId={category.id} copy={copy} /></details>)}</div></section>)}</div></div>;
+  const flags = (item: { showOnPortfolio: boolean; showOnCv: boolean }) => [...(!item.showOnPortfolio ? [copy.hiddenPortfolio] : []), ...(!item.showOnCv ? [copy.hiddenCv] : [])];
+
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+      {categories.length === 0 ? <RecordEmpty icon={<BracesIcon />} title={copy.emptyTitle} description={copy.emptyDescription} /> : null}
+      <CreatePanel label={copy.createCategory} open={categories.length === 0}>
+        <NewCategoryForm copy={copy} />
+      </CreatePanel>
+      {categories.map((category) => (
+        <SectionCard
+          key={category.id}
+          title={(lang === "es" ? category.esTitle : category.enTitle) || category.enTitle}
+          description={`${category.skills.length} ${category.skills.length === 1 ? copy.skillOne : copy.skillMany}`}
+          actions={flags(category).length ? <div className="flex flex-wrap gap-1.5">{flags(category).map((flag) => <Badge key={flag} tone="info">{flag}</Badge>)}</div> : null}
+        >
+          <div className="space-y-3">
+            <RecordCard title={copy.editCategory} className="bg-muted/30">
+              <CategoryForm category={category} copy={copy} />
+            </RecordCard>
+            {category.skills.length === 0 ? <p className="px-1 text-sm text-muted-foreground">{copy.noSkills}</p> : null}
+            {category.skills.map((skill) => (
+              <RecordCard key={skill.id} title={(lang === "es" ? skill.esName : skill.enName) || skill.enName} meta={skill.iconKey || undefined} flags={flags(skill)}>
+                <SkillForm skill={skill} categoryId={category.id} copy={copy} />
+              </RecordCard>
+            ))}
+            <CreatePanel label={copy.createSkill} open={false}>
+              <NewSkillForm categoryId={category.id} copy={copy} />
+            </CreatePanel>
+          </div>
+        </SectionCard>
+      ))}
+    </div>
+  );
 }

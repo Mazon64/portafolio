@@ -1,6 +1,6 @@
 # Portafolio
 
-Portafolio bilingüe desarrollado con Next.js (App Router), React, TypeScript y Tailwind CSS, conectado a PostgreSQL y Supabase para presentar perfil, habilidades, proyectos, experiencia, educación y datos de contacto de forma administrable.
+Plataforma de portafolio profesional bilingüe (ES/EN) con panel de administración: sitio público, CV imprimible, documentos con IA, proyectos sincronizados desde GitHub, chat para visitantes y un módulo de búsqueda de empleo con seguimiento de postulaciones. Todo se personaliza desde el panel y el proyecto está pensado para que cualquiera lo use con un fork.
 
 ## Tecnologías Principales
 
@@ -8,7 +8,27 @@ Portafolio bilingüe desarrollado con Next.js (App Router), React, TypeScript y 
 - **Estilos:** Tailwind CSS 4, shadcn/ui sobre Base UI, `next-themes`.
 - **Base de Datos y ORM:** PostgreSQL, Supabase (`pgvector`), Prisma 7.
 - **Autenticación:** NextAuth.js (GitHub OAuth con whitelist por ID estable).
-- **Servicios:** Resend (correo de contacto), Cloudflare Turnstile (protección de formulario), Google Gemini (documentos, RAG y chat contextual).
+- **Servicios:** Resend (contacto y postulaciones), Cloudflare Turnstile (protección de formulario), IA intercambiable por tarea (Google Gemini, Anthropic Claude, OpenAI o un endpoint compatible), Gmail de solo lectura y un servidor MCP para Claude Code.
+
+## Usa Este Proyecto
+
+1. Haz un fork, levanta la base local y entra al panel con tu cuenta de GitHub (pasos abajo).
+2. Completa la lista de **Inicio** en `/admin`: perfil, foto, redes, experiencia, proyectos,
+   apariencia y CV. No hace falta editar código para cambiar textos, imágenes ni marca.
+3. Elige tu motor de IA en **Configuración** y activa las funciones que quieras con sus flags.
+4. Despliega en Vercel (o cualquier proveedor OCI) con las variables mínimas.
+
+La guía completa está en [Personalización y forks](docs/customization.md); la búsqueda de
+empleo, en [Búsqueda de empleo](docs/job-search.md).
+
+| Flag | Activa |
+| --- | --- |
+| `CMS_WRITES_ENABLED` | Guardar cambios desde el panel (siempre bloqueado en Preview) |
+| `DOCUMENT_GENERATION_ENABLED` | CV público, CV ATS, cartas y otros documentos con IA |
+| `PROJECT_INTEGRATION_ENABLED` / `PROJECT_RAG_ENABLED` | Proyectos desde GitHub y preguntas sobre su código |
+| `CHAT_ENABLED` | Chat público para visitantes |
+| `CONTACT_DELIVERY_ENABLED` | Formulario de contacto |
+| `JOB_SEARCH_ENABLED` / `GMAIL_SYNC_ENABLED` / `MCP_ENABLED` | Búsqueda de empleo, lectura de Gmail y Claude Code |
 
 ## Requisitos
 
@@ -74,22 +94,15 @@ fuentes opcionales; las limitaciones y requisitos se explican en
 
 ### Identidad visual y correo
 
-La interfaz incorpora un imagotipo «David Aranda.» y un isotipo DA entrelazado,
-monocromático, con cortes alineados, alturas comunes y esquinas suaves. Se aplica
-en cabecera, menú móvil, pie y administración; el isotipo también genera los
-favicons y el icono de acceso directo móvil. Los recursos SVG y PNG se regeneran
-desde un maestro vectorial mediante `scripts/generate-brand.mjs`.
-
-La notificación de contacto ES/EN usa esa misma identidad con PNG y texto legible
-en clientes de correo. Los iconos de LinkedIn y GitHub del portafolio tienen
-exportaciones PNG para firmas de Gmail. El chat envía con Enter, conserva el salto
-de línea con Shift+Enter y muestra citas documentales sin enlaces de contexto
-interno redundantes. La ficha del proyecto indica su fecha de sincronización.
-
-Consulta [Identidad visual](docs/brand.md) e [Identidad de correo](docs/email-brand.md).
+La marca (nombre, iniciales, logo, foto y portada) se configura en **Apariencia**. Los
+favicons y los recursos de correo se regeneran desde un maestro vectorial con
+`scripts/generate-brand.mjs`. Consulta [Identidad visual](docs/brand.md) e
+[Identidad de correo](docs/email-brand.md).
 
 Toda la especificación e información operativa detallada se encuentra en el directorio `docs/`:
 
+- [Personalización y forks](docs/customization.md)
+- [Búsqueda de empleo](docs/job-search.md)
 - [Arquitectura](docs/architecture.md)
 - [Especificación de Requisitos (SRS)](docs/srs.md)
 - [Despliegue y Operación](docs/deployment.md)
