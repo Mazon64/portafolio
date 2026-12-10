@@ -17,6 +17,8 @@ import {
   saveOpportunityMatch,
 } from "@/data/jobs";
 import { agentTaskPrompt } from "@/lib/agents/prompt";
+import { notifyAgentTask } from "@/lib/notifications/instant";
+import { alertLater } from "@/lib/notifications/later";
 import { buildApplicationArtifacts, documentSource } from "@/lib/documents/generate";
 import { atsGenerationSchema, coverLetterGenerationSchema, customGenerationSchema, customPurposes, messageChannels, messageGenerationSchema } from "@/lib/documents/schemas";
 import { createSourceHash } from "@/lib/documents/source-hash";
@@ -267,7 +269,7 @@ export const tools = [
     description: "Marks a task from the admin panel as done, with a short summary for the owner: what you saved, your recommendation and anything to check before sending.",
     input: z.object({ taskId: uuid, summary: z.string().trim().min(1).max(4_000) }),
     readOnly: false,
-    run: async ({ taskId, summary }) => ((await finishAgentTask(taskId, { status: "done", summary })) ? { saved: true } : { error: "not_running" }),
+    run: async ({ taskId, summary }) => finished(taskId, await finishAgentTask(taskId, { status: "done", summary })),
   }),
   tool({
     name: "fail_agent_task",
@@ -275,9 +277,16 @@ export const tools = [
     description: "Marks a task from the admin panel as failed when it cannot be done, with the reason for the owner.",
     input: z.object({ taskId: uuid, reason: z.string().trim().min(1).max(1_000) }),
     readOnly: false,
-    run: async ({ taskId, reason }) => ((await finishAgentTask(taskId, { status: "failed", error: reason })) ? { saved: true } : { error: "not_running" }),
+    run: async ({ taskId, reason }) => finished(taskId, await finishAgentTask(taskId, { status: "failed", error: reason })),
   }),
 ];
+
+// A finished task tells the owner by email, if they asked for it, once the agent has its answer.
+function finished(taskId: string, saved: boolean) {
+  if (!saved) return { error: "not_running" };
+  alertLater(() => notifyAgentTask(taskId));
+  return { saved: true };
+}
 
 export function toolDescriptors() {
   return tools.filter((item) => !item.hidden).map((item) => {

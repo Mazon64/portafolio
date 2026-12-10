@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const { recordNotificationMock } = vi.hoisted(() => ({ recordNotificationMock: vi.fn(async () => undefined) }));
+
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({}) }));
+vi.mock("@/data/notifications", () => ({ recordNotification: recordNotificationMock }));
 vi.mock("@/data/site", () => ({
   getSiteIdentity: async () => ({ brandName: "Ada Lovelace", initials: "AL", siteUrl: "https://portfolio.example", domain: "portfolio.example", logo: null }),
 }));
@@ -153,6 +156,8 @@ describe("contact route", () => {
     const response = await POST(contactRequest(validMessage, "203.0.113.11"));
 
     expect(response.status).toBe(202);
+    // The history keeps that a message arrived, never its content.
+    expect(recordNotificationMock).toHaveBeenCalledWith(expect.stringMatching(/^contact:/), "contact", "email-id");
     expect(delivery).toHaveBeenCalledWith(
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
       expect.objectContaining({ method: "POST" }),

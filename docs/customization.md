@@ -13,7 +13,7 @@ pocas variables de arranque y lo poco que sigue en archivos.
 | **Experiencia, Educación, Habilidades, Proyectos** | El contenido del portafolio y del CV, en ambos idiomas, con visibilidad separada para portafolio y CV. |
 | **Documentos** | CV público generado, CV ATS, cartas, mensajes y documentos libres. |
 | **Empleo** | Búsqueda de ofertas y postulaciones ([job-search.md](job-search.md)). |
-| **Configuración** | Módulos (interruptores con su estado y lo que les falta), claves de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento), el motor de IA por tarea y la conexión con tus asistentes (Claude, Claude Code o Codex). |
+| **Configuración** | Módulos (interruptores con su estado y lo que les falta), claves de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento), el motor de IA por tarea, los avisos por correo que quieres recibir y la conexión con tus asistentes (Claude, Claude Code o Codex). |
 
 El **Inicio** del panel muestra una lista de configuración inicial con lo que falta.
 
@@ -33,7 +33,7 @@ algo, enlaza al campo que hay que completar.
 | Grupo | Qué guardas |
 | --- | --- |
 | **Proveedores de IA** | Claves y modelos de Gemini (varias claves en rotación), Claude, OpenAI y servidores compatibles con OpenAI (Ollama, LM Studio, OpenRouter) |
-| **Correo** | Clave de Resend, remitente y destinatario del formulario, remitente de postulaciones y las claves de Turnstile |
+| **Correo** | Clave de Resend, tu correo, el remitente de avisos (formulario y avisos), el remitente de postulaciones, el secreto opcional del webhook de Resend y las claves de Turnstile. Cómo preparar el dominio en [deployment.md](deployment.md#correo-y-protección-del-formulario). |
 | **Google** | Cliente OAuth para leer Gmail en modo solo lectura |
 | **GitHub** | GitHub App (ID, slug, clave privada y secreto del webhook) o un token personal |
 | **Almacenamiento** | Bucket privado de Supabase Storage para medios de proyectos privados |

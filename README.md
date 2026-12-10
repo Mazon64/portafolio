@@ -8,7 +8,7 @@ Plataforma de portafolio profesional bilingüe (ES/EN) con panel de administraci
 - **Estilos:** Tailwind CSS 4, shadcn/ui sobre Base UI, `next-themes`.
 - **Base de Datos y ORM:** PostgreSQL, Supabase (`pgvector`), Prisma 7.
 - **Autenticación:** NextAuth.js (GitHub OAuth con whitelist por ID estable).
-- **Servicios:** Resend (contacto y postulaciones), Cloudflare Turnstile (protección de formulario), IA intercambiable por tarea (Google Gemini, Anthropic Claude, OpenAI o un endpoint compatible), Gmail de solo lectura y un servidor MCP para Claude, Claude Code o Codex, que además resuelven en tu computadora las tareas que encargas desde el panel.
+- **Servicios:** Resend (contacto, avisos por correo y postulaciones), Cloudflare Turnstile (protección de formulario), IA intercambiable por tarea (Google Gemini, Anthropic Claude, OpenAI o un endpoint compatible), Gmail de solo lectura y un servidor MCP para Claude, Claude Code o Codex, que además resuelven en tu computadora las tareas que encargas desde el panel.
 
 ## Usa Este Proyecto
 

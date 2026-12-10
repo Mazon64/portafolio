@@ -102,6 +102,16 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-33: Asistentes Conectados.** Un servidor MCP autenticado con tokens personales revocables debe ofrecer lectura del perfil y del pipeline, creación de oportunidades, puntuaciones, borradores y notas con estado propuesto, sin herramientas de envío ni de cambio de estado.
 * **RF-33.1: Tareas Para Tu Asistente.** Desde una oportunidad o una postulación, el propietario debe poder encargar una evaluación a fondo o la preparación de una postulación a Claude Code o Codex en su computadora. Un programa local reclama la tarea por MCP y el agente guarda solo borradores, puntuaciones y notas. El panel debe mostrar el estado, el progreso, el resumen y si el equipo está conectado, y permitir cancelar, reintentar y quitar tareas. Las credenciales de la suscripción nunca llegan al servidor.
 * **RF-34: Automatización Diaria.** Una tarea programada lee fuentes, puntúa ofertas nuevas, sincroniza Gmail y depura enlaces vencidos.
+* **RF-35: Avisos Por Correo.** Con su módulo activo, el sistema debe avisar por correo solo al propietario de lo que ocurre en el sitio. Configuración permite elegir, por cada aviso, recibirlo al momento, en un resumen diario o no recibirlo, además de la puntuación mínima de las ofertas y el idioma.
+  * **Al momento:** CV abierto, tarea del asistente terminada o fallida, y correo de postulación rebotado o marcado como spam.
+  * **Solo en el resumen:** ofertas nuevas, seguimientos pendientes, correo importante de Gmail (solo asunto y resumen) y problemas del sistema.
+  * **Garantías:**
+    * cada aviso se envía una sola vez aunque se repita el evento;
+    * el resumen no se envía si no hay nada nuevo;
+    * el panel muestra los últimos avisos y su estado, y permite enviar pruebas y el resumen bajo demanda;
+    * los mensajes del formulario de contacto siguen llegando siempre al momento;
+    * los avisos nunca escriben a terceros.
+* **RF-35.1: Entrega De Postulaciones.** Con un webhook firmado de Resend, la línea de tiempo de cada postulación debe registrar si el correo se entregó, se retrasó, rebotó, se marcó como spam o fue suprimido, sin duplicar eventos reintentados.
 
 ---
 
@@ -109,6 +119,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 
 ### 3.1 Seguridad
 * **RNF-01:** El webhook de GitHub debe validar la firma `X-Hub-Signature-256`.
+* **RNF-01.1:** El webhook de Resend debe validar la firma Standard Webhooks (`svix-*`) sobre el cuerpo sin modificar y acotar su tamaño; sin secreto configurado no procesa nada.
 * **RNF-02:** Las API keys de Supabase y Gemini deben permanecer exclusivamente en el servidor.
 * **RNF-02.1:** Las claves de Gemini deben operar como un pool con distribución round-robin y failover acotado entre credenciales, sin exponer valores ni multiplicar errores de solicitud no recuperables.
 * **RNF-03:** Las cookies de sesión deben utilizar `HttpOnly`, `Secure` y `SameSite=Lax`.
