@@ -529,6 +529,7 @@ model JobApplication {
   shareLinks     ShareLink[]
   threads        JobAssistantThread[]
   mailMessages   MailboxMessage[]
+  agentTasks     AgentTask[]
 
   @@index([createdAt(sort: Desc)])
   @@index([company, role])
@@ -711,6 +712,7 @@ model JobOpportunity {
   application  JobApplication?
   threads      JobAssistantThread[]
   attachments  JobAttachment[]
+  agentTasks   AgentTask[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([sourceId])
@@ -843,4 +845,59 @@ model AccessToken {
   revokedAt  DateTime? @db.Timestamptz(3)
   lastUsedAt DateTime? @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+enum AgentTaskKind {
+  EVALUATE_OPPORTUNITY @map("evaluate_opportunity")
+  PREPARE_APPLICATION  @map("prepare_application")
+}
+
+enum AgentEngine {
+  CLAUDE @map("claude")
+  CODEX  @map("codex")
+}
+
+enum AgentTaskStatus {
+  PENDING   @map("pending")
+  RUNNING   @map("running")
+  DONE      @map("done")
+  FAILED    @map("failed")
+  CANCELLED @map("cancelled")
+}
+
+// Work the owner hands to Claude Code or Codex on their own computer. The runner
+// claims a task through the MCP endpoint and the agent saves drafts with the same
+// tools; nothing here can send anything.
+model AgentTask {
+  id            String          @id @default(uuid()) @db.Uuid
+  kind          AgentTaskKind
+  engine        AgentEngine
+  status        AgentTaskStatus @default(PENDING)
+  opportunityId String?         @db.Uuid
+  applicationId String?         @db.Uuid
+  instructions  String?         @db.Text
+  // [{ at, text }] reported by the agent while it works.
+  progress      Json            @default("[]") @db.JsonB
+  summary       String?         @db.Text
+  error         String?
+  runner        String?
+  claimedAt     DateTime?       @db.Timestamptz(3)
+  heartbeatAt   DateTime?       @db.Timestamptz(3)
+  finishedAt    DateTime?       @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  opportunity   JobOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  application   JobApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([opportunityId])
+  @@index([applicationId])
+}
+
+// The owner's computers that run tasks, as last reported by the runner.
+model AgentRunner {
+  name       String   @id
+  engines    String[] @default([])
+  version    String?
+  lastSeenAt DateTime @db.Timestamptz(3)
 }

@@ -193,6 +193,13 @@ las skills de `.claude/skills/` (`buscar-ofertas`, `evaluar-oferta`,
 ofrece herramientas de envío ni de cambio de estado: el asistente propone y el dueño
 aplica desde el panel.
 
+`20261213100000_agent_tasks` es expand-only: crea `AgentTask` y `AgentRunner` (RLS, sin
+acceso para `anon` ni `authenticated`) para las tareas que el panel encarga al programa de
+tareas en la computadora del dueño. Hasta que se aplique, el botón **Enviar a mi asistente**
+avisa de que falta la migración y el resto del panel no cambia. El programa no necesita
+nada del hosting: usa el mismo endpoint MCP y un token de **Configuración → Asistentes**
+([job-search.md](job-search.md#tareas-desde-el-panel)).
+
 ### Ajustes Desde El Panel
 
 `20261212100000_platform_settings` es expand-only: crea `PlatformSetting` (RLS, sin acceso
