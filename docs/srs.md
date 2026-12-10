@@ -19,7 +19,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 4. **Continuidad de Experiencia:** Rastreo de sesiones para retomar conversaciones previas.
 5. **Experiencia Bilingüe:** Contenido e interfaz disponibles en español e inglés mediante rutas localizadas.
 6. **Plataforma Personalizable:** Marca, imágenes, textos públicos y motor de IA configurables desde el panel, de modo que cualquier persona pueda desplegar un fork con sus propias cuentas.
-7. **Búsqueda De Empleo:** Descubrimiento y evaluación de ofertas, preparación y envío aprobado de postulaciones, y seguimiento con correo y Claude Code.
+7. **Búsqueda De Empleo:** Descubrimiento y evaluación de ofertas, preparación y envío aprobado de postulaciones, y seguimiento con correo y con el asistente que el dueño conecte (Claude, Claude Code o Codex).
 
 ---
 
@@ -83,8 +83,8 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-21.1: Imágenes Propias.** Las imágenes se normalizan en el servidor (WebP; SVG saneado para el logo), se guardan en PostgreSQL y se sirven con un identificador nuevo por subida y caché inmutable, sin requerir almacenamiento externo.
 * **RF-21.2: Redes Administrables.** El perfil debe permitir crear, ordenar, ocultar y eliminar redes y enlaces.
 * **RF-21.3: Valores Neutros.** Sin base de datos disponible, el sitio debe usar valores neutros de los diccionarios y `SITE_URL`; el código no debe contener datos personales del propietario.
-* **RF-22: Estado Del Sistema.** Configuración debe mostrar el estado de cada función y lo que le falta (un ajuste del panel, enlazado a su campo, o el nombre de una variable de despliegue), nunca sus valores.
-* **RF-22.1: Módulos Y Credenciales Desde El Panel.** Configuración debe permitir activar cada módulo y guardar las credenciales de los servicios (proveedores de IA, Resend, Turnstile, Google, GitHub y almacenamiento) sin volver a desplegar. Las credenciales se cifran en reposo, nunca vuelven al navegador y se pueden reemplazar o quitar. Un valor del panel tiene prioridad sobre la variable del mismo nombre, que sigue funcionando como respaldo. En el hosting solo quedan las variables necesarias antes de entrar al panel o que deben diferir por entorno.
+* **RF-22: Estado Del Sistema.** Configuración debe mostrar el estado de cada función y lo que le falta (un ajuste del panel, enlazado a su campo), nunca sus valores.
+* **RF-22.1: Módulos Y Credenciales Desde El Panel.** Configuración debe permitir activar cada módulo y guardar las credenciales de los servicios (proveedores de IA, Resend, Turnstile, Google, GitHub y almacenamiento) sin volver a desplegar. Las credenciales se cifran en reposo, nunca vuelven al navegador y se pueden reemplazar o quitar. El panel es la única fuente de esos ajustes: en el hosting solo quedan las variables necesarias para arrancar y entrar al panel. Un despliegue que aún tenga esas claves como variables las copia una sola vez al panel.
 * **RF-23: Proveedor De IA Por Tarea.** Documentos, fichas de proyectos, análisis de ofertas y asistente de empleo deben poder usar Gemini, Claude, OpenAI o un endpoint compatible con OpenAI. Solo se ofrecen proveedores con credenciales; si una desaparece, la tarea vuelve al primer proveedor disponible. Todas las salidas estructuradas se validan con el mismo esquema sin importar el proveedor.
 * **RF-24: Inicio Orientado A Tareas.** El inicio del panel debe mostrar la configuración pendiente, los avisos que requieren atención y el embudo de postulaciones.
 
@@ -99,7 +99,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-30: Enlaces Privados.** Cada enlace muestra un solo documento, caduca, puede revocarse, no se indexa y cuenta visitas únicas sin bots ni al administrador.
 * **RF-31: Asistente.** Una conversación con texto e imágenes debe proponer oportunidades, requisitos, borradores y cambios de estado que solo se aplican con una acción del propietario que revalida la propuesta.
 * **RF-32: Gmail.** Con autorización de solo lectura, el sistema guarda metadatos y extracto de correos de empleo, los clasifica, los asocia a postulaciones y propone cambios de estado; aplicarlos automáticamente es opcional. Desconectar revoca y borra el token.
-* **RF-33: Claude Code.** Un servidor MCP autenticado con tokens personales revocables debe ofrecer lectura del perfil y del pipeline, creación de oportunidades, puntuaciones, borradores y notas con estado propuesto, sin herramientas de envío ni de cambio de estado.
+* **RF-33: Asistentes Conectados.** Un servidor MCP autenticado con tokens personales revocables debe ofrecer lectura del perfil y del pipeline, creación de oportunidades, puntuaciones, borradores y notas con estado propuesto, sin herramientas de envío ni de cambio de estado.
 * **RF-34: Automatización Diaria.** Una tarea programada lee fuentes, puntúa ofertas nuevas, sincroniza Gmail y depura enlaces vencidos.
 
 ---

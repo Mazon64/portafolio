@@ -11,18 +11,17 @@ import { cn } from "@/lib/utils";
 import { savePlatformSettingsAction } from "./platform-actions";
 import type { PlatformFormState } from "./platform-form-state";
 
-export type Requirement = { name: string; label: string; href: string | null };
+export type Requirement = { name: string; label: string; href: string };
 export type ModuleView = {
   key: PlatformFlag;
   checked: boolean;
-  source: "panel" | "env" | "none";
   state: "ready" | "partial" | "off";
   missing: Requirement[];
 };
 export type FieldView = {
   key: PlatformKey;
   format: string;
-  source: "panel" | "env" | "none";
+  configured: boolean;
   secret: boolean;
   value: string | null;
   unreadable: boolean;
@@ -30,7 +29,6 @@ export type FieldView = {
 
 const stateIcon = { ready: CheckCircle2Icon, partial: CircleDashedIcon, off: CircleSlashIcon } as const;
 const stateTone = { ready: "success", partial: "warning", off: "info" } as const;
-const sourceTone = { panel: "success", env: "info", none: "warning" } as const;
 
 function usePlatformForm() {
   return useActionState(savePlatformSettingsAction, { status: "idle" } as PlatformFormState);
@@ -57,7 +55,7 @@ export function RequirementList({ items, label }: { items: Requirement[]; label:
       {items.map((item, index) => (
         <span key={item.name}>
           {index ? ", " : ""}
-          {item.href ? <a className="underline underline-offset-2 hover:text-foreground" href={item.href}>{item.label}</a> : <code className="font-mono">{item.label}</code>}
+          <a className="underline underline-offset-2 hover:text-foreground" href={item.href}>{item.label}</a>
         </span>
       ))}
     </p>
@@ -85,10 +83,7 @@ export function ModulesForm({ modules, statusLabels, copy, enabled }: { modules:
                   <span className="mt-1 block text-sm leading-6 text-muted-foreground">{field.help}</span>
                 </span>
               </label>
-              <div className="pl-7">
-                {module.checked ? <RequirementList items={module.missing} label={copy.modules.requires} /> : null}
-                {module.source === "env" ? <p className="mt-2 text-xs text-muted-foreground">{copy.modules.fromEnv}</p> : null}
-              </div>
+              {module.checked ? <div className="pl-7"><RequirementList items={module.missing} label={copy.modules.requires} /></div> : null}
             </li>
           );
         })}
@@ -120,14 +115,11 @@ function Field({ field, copy, enabled, invalid }: { field: FieldView; copy: Plat
   const text = copy.fields[field.key];
   const id = `setting-${field.key}`;
   const multiline = field.format === "pem" || field.format === "keys";
-  const placeholder = field.secret
-    ? copy.secretPlaceholder[field.source]
-    : field.source === "env" && field.value ? `${copy.envPlaceholder} ${field.value}` : "";
   const common = {
     id,
     name: field.key,
     disabled: !enabled,
-    placeholder,
+    placeholder: field.secret && field.configured ? copy.savedSecret : undefined,
     autoComplete: "off",
     spellCheck: false,
     "aria-invalid": invalid || undefined,
@@ -139,7 +131,7 @@ function Field({ field, copy, enabled, invalid }: { field: FieldView; copy: Plat
     <div className={cn("space-y-1.5", multiline && "md:col-span-2")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={id} className="text-sm font-medium">{text.label}</label>
-        <Badge tone={sourceTone[field.source]}>{copy.source[field.source]}</Badge>
+        {field.configured ? <Badge tone="success">{copy.configured}</Badge> : null}
       </div>
       {multiline ? (
         <textarea {...common} rows={field.format === "pem" ? 6 : 3} maxLength={8_000} />
@@ -147,13 +139,13 @@ function Field({ field, copy, enabled, invalid }: { field: FieldView; copy: Plat
         <input
           {...common}
           type={field.secret ? "password" : field.format === "email" ? "email" : field.format === "url" ? "url" : "text"}
-          defaultValue={field.secret || field.source !== "panel" ? undefined : field.value ?? undefined}
+          defaultValue={field.secret ? undefined : field.value ?? undefined}
           maxLength={field.secret ? 2_000 : 500}
         />
       )}
       {text.help ? <p id={`${id}-help`} className="text-xs leading-5 text-muted-foreground">{text.help}</p> : null}
       {field.unreadable ? <p className="text-xs leading-5 text-amber-600 dark:text-amber-400">{copy.unreadable}</p> : null}
-      {field.source === "panel" ? (
+      {field.configured ? (
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" name={`${field.key}:clear`} disabled={!enabled} className="accent-foreground" />
           {copy.clear}

@@ -1,6 +1,5 @@
-// Settings an administrator can manage from the panel instead of hosting variables.
-// Each key keeps the name of its historical environment variable, which still works
-// as a fallback, so existing deployments keep their configuration.
+// Settings an administrator manages from the panel. Keys keep the names of the hosting
+// variables older releases used, so a production deployment can import them once.
 export const platformGroups = ["modules", "ai", "email", "google", "github", "storage"] as const;
 export type PlatformGroup = (typeof platformGroups)[number];
 
@@ -8,7 +7,6 @@ type FieldFormat = "flag" | "secret" | "keys" | "model" | "url" | "email" | "sen
 type FieldDefinition = { group: PlatformGroup; format: FieldFormat };
 
 export const platformFields = {
-  // Modules: an explicit choice in the panel wins over the variable.
   DOCUMENT_GENERATION_ENABLED: { group: "modules", format: "flag" },
   JOB_SEARCH_ENABLED: { group: "modules", format: "flag" },
   GMAIL_SYNC_ENABLED: { group: "modules", format: "flag" },
@@ -119,15 +117,3 @@ export const platformSections = {
 
 export type CredentialGroup = keyof typeof platformSections;
 export type PlatformSectionId = (typeof platformSections)[CredentialGroup][number]["id"];
-
-// Module switch → the capability it enables in the status overview.
-export const moduleCapability = {
-  DOCUMENT_GENERATION_ENABLED: "documents",
-  JOB_SEARCH_ENABLED: "jobs",
-  GMAIL_SYNC_ENABLED: "gmail",
-  MCP_ENABLED: "mcp",
-  PROJECT_INTEGRATION_ENABLED: "projects",
-  PROJECT_RAG_ENABLED: "rag",
-  CHAT_ENABLED: "chat",
-  CONTACT_DELIVERY_ENABLED: "contact",
-} as const satisfies Record<PlatformFlag, string>;

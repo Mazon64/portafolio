@@ -11,18 +11,19 @@
 3. Integrar y revisar la aplicación en `develop` después de aplicar la migración.
    El nuevo cliente Prisma usa las columnas añadidas incluso en consultas que
    seleccionan todos los campos: **no desplegar esta aplicación antes del DDL**.
-4. Configurar `PROJECT_GOVERNANCE_ENABLED=true` en Production y Preview. Mantener
-   `CMS_WRITES_ENABLED=false`, integración, contacto e IA deshabilitados en Preview.
+4. Las políticas se aplican siempre (el interruptor temporal de entrega se retiró).
+   Preview es de solo lectura e ignora los ajustes del panel, así que integración,
+   contacto e IA quedan apagados allí.
 5. Revisar casos completos, selectivos, anónimos, internos y excluidos en Preview;
    aprobar manualmente antes de promover el código a Production.
 6. Configurar conectores exclusivamente en Production, verificarlos con un
    repositorio autorizado y confirmar las revocaciones. No se añade automáticamente
    ningún repositorio nuevo durante la entrega.
 
-Una vez guardadas políticas, **no desactivar `PROJECT_GOVERNANCE_ENABLED` ni volver
-a una versión anterior que no aplique políticas**. Para detener procesamiento,
-deshabilitar los flags de integración/IA; para retirar datos, usar INTERNAL/EXCLUDED.
-La proyección se lee sin caché cuando la gobernanza está activa.
+Una vez guardadas políticas, **no volver a una versión anterior que no las aplique**.
+Para detener procesamiento, apagar los módulos de integración o IA en
+**Configuración → Módulos**; para retirar datos, usar INTERNAL/EXCLUDED. La
+proyección pública se lee sin caché.
 
 ## GitHub App
 
@@ -32,9 +33,8 @@ Metadata, Contents, Issues y Pull requests. Una instalación aprobada solo con
 Metadata y Contents sigue funcionando: se leen documentación y código, y se omiten
 issues, releases y contribuciones hasta aceptar los permisos nuevos en GitHub.
 
-Variables: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` (PEM, acepta `\\n`),
-`GITHUB_APP_WEBHOOK_SECRET` y, opcional, `GITHUB_APP_SLUG` para el enlace de
-instalación del CMS. Webhook: `https://davidaranda.dev/api/webhooks/github-app`,
+En **Configuración → GitHub** se guardan el ID de la App, su clave privada (PEM), el
+secreto del webhook y, opcional, el slug para el enlace de instalación del CMS. Webhook: `https://davidaranda.dev/api/webhooks/github-app`,
 eventos `installation`, `installation_repositories`, `push`, `repository`, `issues`,
 `milestone` y `release`. Los pushes se agrupan por commit, por lo que el webhook de
 repositorio y el de la App pueden coexistir sin sincronizar dos veces.
@@ -47,7 +47,7 @@ la App distinto de "no instalada" reintenta la sincronización en lugar de retir
 
 ### Vinculación Unificada
 
-El CMS lista los repositorios con la App instalada y, con `PROJECT_GITHUB_TOKEN`,
+El CMS lista los repositorios con la App instalada y, con el token personal de GitHub,
 los propios, los de organizaciones y aquellos en los que el propietario contribuyó
 (commits, PRs, issues y revisiones). Los privados sin la App instalada se muestran
 como pendientes de instalación. Se vincula por ID estable, nombre o URL.
@@ -81,11 +81,9 @@ y pone la ficha afectada en INTERNAL hasta revisar su autorización.
 ## Imágenes Y Logos
 
 Crear un bucket **privado** de Supabase Storage. No crear políticas de lectura
-pública. Configurar únicamente en Production:
-
-- `PROJECT_MEDIA_STORAGE_URL`: origen HTTPS del proyecto Supabase.
-- `PROJECT_MEDIA_STORAGE_KEY`: credencial server-only con acceso al bucket.
-- `PROJECT_MEDIA_STORAGE_BUCKET`: nombre del bucket.
+pública. En **Configuración → Almacenamiento** de Production se guardan el origen
+HTTPS del proyecto Supabase, una credencial server-only con acceso al bucket y el
+nombre del bucket.
 
 El CMS acepta PNG/JPEG/WebP hasta 3 MB, limita píxeles, normaliza con Sharp a WebP y
 elimina EXIF, metadatos y nombres originales. Los binarios permanecen en Storage;

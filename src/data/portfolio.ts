@@ -1,6 +1,5 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 
 import { Locale } from "@/generated/prisma/client";
@@ -8,7 +7,7 @@ import type { Locale as AppLocale } from "@/i18n/config";
 import { getPrisma } from "@/lib/prisma";
 import { normalizePortfolio } from "./normalize-portfolio";
 import type { PortfolioDto, RawPortfolioData } from "./portfolio.types";
-import { applyProjectDisclosure, disclosurePolicies, governanceEnabled, publicationVersion } from "./project-disclosure";
+import { applyProjectDisclosure, disclosurePolicies, publicationVersion } from "./project-disclosure";
 
 const databaseLocale: Record<AppLocale, Locale> = {
   es: Locale.ES,
@@ -22,7 +21,7 @@ async function queryPortfolioContent(
   surface: ContentSurface,
 ): Promise<PortfolioDto> {
   const prisma = getPrisma();
-  const version = governanceEnabled() ? await publicationVersion() : undefined;
+  const version = await publicationVersion();
   const selectedLocale = databaseLocale[locale];
   const visibility =
     surface !== "portfolio" ? { showOnCv: true } : { showOnPortfolio: true };
@@ -145,34 +144,21 @@ async function queryPortfolioContent(
     projects,
     skillCategories,
   } satisfies RawPortfolioData);
-  if (!version) return normalized;
   const projected = await applyProjectDisclosure(normalized, locale, surface, new Map(projects.map((project) => [project.slug, project.id])));
   if (version !== await publicationVersion()) throw new Error("Publication changed");
   return projected;
 }
 
-const getCachedPortfolioContent = unstable_cache(
-  (locale: AppLocale) => queryPortfolioContent(locale, "portfolio"),
-  ["portfolio"],
-  { tags: ["portfolio"], revalidate: 300 },
-);
-
-const getCachedCvContent = unstable_cache(
-  (locale: AppLocale) => queryPortfolioContent(locale, "cv"),
-  ["cv"],
-  { tags: ["portfolio"], revalidate: 300 },
-);
-
 export async function getPortfolioContent(
   locale: AppLocale,
 ): Promise<PortfolioDto> {
   await connection();
-  return governanceEnabled() ? queryPortfolioContent(locale, "portfolio") : getCachedPortfolioContent(locale);
+  return queryPortfolioContent(locale, "portfolio");
 }
 
 export async function getCvContent(locale: AppLocale): Promise<PortfolioDto> {
   await connection();
-  return governanceEnabled() ? queryPortfolioContent(locale, "cv") : getCachedCvContent(locale);
+  return queryPortfolioContent(locale, "cv");
 }
 
 export type { PortfolioDto } from "./portfolio.types";

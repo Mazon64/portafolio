@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import type { AdminCopy } from "@/i18n/admin";
 import { createTokenAction, type TokenState } from "./token-actions";
 
-function Copy({ value, copy }: { value: string; copy: AdminCopy["settings"]["mcp"] }) {
+type McpCopy = AdminCopy["settings"]["mcp"];
+
+function Copy({ value, copy }: { value: string; copy: McpCopy }) {
   const [done, setDone] = useState(false);
   return (
     <Button type="button" size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(value).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }}>
@@ -17,9 +19,46 @@ function Copy({ value, copy }: { value: string; copy: AdminCopy["settings"]["mcp
   );
 }
 
-export function TokenForm({ copy, endpoint }: { copy: AdminCopy["settings"]["mcp"]; endpoint: string }) {
+function Snippet({ value, copy, label }: { value: string; copy: McpCopy; label?: string }) {
+  return (
+    <div className="space-y-1.5">
+      {label ? <span className="block text-xs font-medium text-muted-foreground">{label}</span> : null}
+      <code className="block rounded-lg bg-background p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap">{value}</code>
+      <div className="flex justify-end"><Copy value={value} copy={copy} /></div>
+    </div>
+  );
+}
+
+// The same token works with every client: each one only needs the address and the token
+// sent as "Authorization: Bearer".
+function Connections({ token, endpoint, copy }: { token: string; endpoint: string; copy: McpCopy }) {
+  const clients = copy.clients;
+  const claudeCode = `claude mcp add --transport http portafolio ${endpoint} --header "Authorization: Bearer ${token}"`;
+  const codex = `[mcp_servers.portafolio]\nurl = "${endpoint}"\nhttp_headers = { "Authorization" = "Bearer ${token}" }`;
+  return (
+    <div className="grid gap-3 xl:grid-cols-3">
+      <section className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
+        <h4 className="text-sm font-semibold">{clients.claude.title}</h4>
+        <p className="text-xs leading-5 text-muted-foreground">{clients.claude.steps}</p>
+        <Snippet value={endpoint} copy={copy} label={copy.address} />
+        <Snippet value={token} copy={copy} label={copy.token} />
+      </section>
+      <section className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
+        <h4 className="text-sm font-semibold">{clients.claudeCode.title}</h4>
+        <p className="text-xs leading-5 text-muted-foreground">{clients.claudeCode.steps}</p>
+        <Snippet value={claudeCode} copy={copy} />
+      </section>
+      <section className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
+        <h4 className="text-sm font-semibold">{clients.codex.title}</h4>
+        <p className="text-xs leading-5 text-muted-foreground">{clients.codex.steps}</p>
+        <Snippet value={codex} copy={copy} />
+      </section>
+    </div>
+  );
+}
+
+export function TokenForm({ copy, endpoint }: { copy: McpCopy; endpoint: string }) {
   const [state, action, pending] = useActionState<TokenState, FormData>(createTokenAction, { status: "idle" });
-  const command = state.token ? `claude mcp add --transport http portafolio ${endpoint} --header "Authorization: Bearer ${state.token}"` : "";
   return (
     <div className="space-y-4">
       <form action={action} className="flex flex-wrap items-end gap-3">
@@ -33,11 +72,9 @@ export function TokenForm({ copy, endpoint }: { copy: AdminCopy["settings"]["mcp
         <Button type="submit" disabled={pending}>{pending ? <LoaderCircleIcon className="animate-spin" /> : <KeyRoundIcon />}{pending ? copy.creating : copy.create}</Button>
       </form>
       {state.status === "created" && state.token ? (
-        <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+        <div className="space-y-4 rounded-xl border border-border bg-muted/40 p-4 text-sm">
           <FormStatus tone="warning">{copy.created}</FormStatus>
-          <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 font-mono break-all">{state.token}</code><Copy value={state.token} copy={copy} /></div>
-          <p className="text-muted-foreground">{copy.command}</p>
-          <div className="flex flex-wrap items-start gap-2"><code className="min-w-0 flex-1 rounded-lg bg-background p-3 font-mono text-xs break-all">{command}</code><Copy value={command} copy={copy} /></div>
+          <Connections token={state.token} endpoint={endpoint} copy={copy} />
         </div>
       ) : null}
       {state.status === "invalid" || state.status === "disabled" || state.status === "error" ? <FormStatus tone="error">{copy.status[state.status]}</FormStatus> : null}

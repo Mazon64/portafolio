@@ -12,7 +12,7 @@ borradores, detectar respuestas en el correo) y tú decides a quién se envía q
    datos compartes por defecto (correo, portafolio, redes) y la caducidad de los enlaces.
    Añade fuentes: tableros de Greenhouse, Lever o Ashby (pega la URL del tablero) o
    cualquier feed RSS, Atom o JSON Feed.
-2. **Oportunidades** — Llegan de las fuentes, de las alertas de Gmail, de Claude Code, del
+2. **Oportunidades** — Llegan de las fuentes, de las alertas de Gmail, de tu asistente conectado, del
    asistente o de una URL o texto que importes. Un filtro determinista descarta lo que choca
    con tus exclusiones, modalidad o ubicación; la IA puntúa el resto (0–100) con fortalezas
    y brechas concretas. Guarda, descarta o pulsa **Preparar postulación**.
@@ -75,28 +75,42 @@ reclutador, entrevista, rechazo, oferta u otro) y los asocia a una postulación:
 El token de actualización se guarda cifrado con AES-256-GCM, con la misma clave que las
 credenciales del panel (derivada de `AUTH_SECRET`).
 
-## Claude Code (tu suscripción)
+## Asistentes con tu suscripción
 
-Una app desplegada no puede usar una suscripción Pro o Max; Claude Code sí. El panel expone
-un servidor MCP en `/api/mcp`:
+Las claves de API se facturan por uso, aparte de los planes de claude.ai y ChatGPT. Para
+trabajar con tu suscripción, el panel expone un servidor MCP en `/api/mcp` al que se
+conecta tu asistente:
 
-1. Activa **Conexión con Claude Code** en **Configuración → Módulos** y crea un token en
-   **Configuración → Claude Code (MCP)**. Se muestra
-   una sola vez y se guarda como hash; puedes revocarlo.
-2. Conecta desde una terminal:
+1. Activa **Asistentes con tu suscripción** en **Configuración → Módulos** y crea un token en
+   **Configuración → Asistentes**. Se muestra una sola vez, se guarda como hash y puedes
+   revocarlo. El panel muestra los pasos ya completados con tu dirección y tu token:
+   - **Claude** (web, escritorio y móvil; Pro o Max): Personalizar → Conectores → Añadir
+     conector personalizado, con la dirección `https://<tu-dominio>/api/mcp` y el token como
+     clave de API (`Authorization: Bearer`).
+   - **Claude Code**:
 
-   ```bash
-   claude mcp add --transport http portafolio https://<tu-dominio>/api/mcp --header "Authorization: Bearer <token>"
-   ```
+     ```bash
+     claude mcp add --transport http portafolio https://<tu-dominio>/api/mcp --header "Authorization: Bearer <token>"
+     ```
 
-3. Con el repositorio clonado, usa las skills `buscar-ofertas`, `evaluar-oferta`,
-   `preparar-postulacion` y `revisar-pipeline` (en `.claude/skills/`).
+   - **Codex** (con tu cuenta de ChatGPT), en `~/.codex/config.toml`:
+
+     ```toml
+     [mcp_servers.portafolio]
+     url = "https://<tu-dominio>/api/mcp"
+     http_headers = { "Authorization" = "Bearer <token>" }
+     ```
+
+   La app web de ChatGPT exige OAuth para conectores propios, que este servidor todavía no
+   ofrece; Codex sí funciona con tu plan de ChatGPT.
+2. Con el repositorio clonado, Claude Code también tiene las skills `buscar-ofertas`,
+   `evaluar-oferta`, `preparar-postulacion` y `revisar-pipeline` (en `.claude/skills/`).
 
 Herramientas disponibles: leer el perfil y el CV canónico, buscar y leer oportunidades y
 postulaciones, crear oportunidades, guardar puntuaciones, preparar postulaciones, guardar
 CV ATS y carta, mensajes y documentos libres, y añadir notas con un estado propuesto. **No
 hay herramientas para enviar ni para cambiar estados**: un estado propuesto aparece en la
-línea de tiempo con un botón **Aplicar**. Una puntuación guardada desde Claude Code se
+línea de tiempo con un botón **Aplicar**. Una puntuación guardada desde un asistente se
 conserva hasta que pidas volver a puntuar.
 
 ## Automatización diaria
@@ -119,7 +133,7 @@ demanda.
 
 ## Activación
 
-Todo se hace en **Configuración**, sin tocar el hosting (requiere `CMS_WRITES_ENABLED=true`):
+Todo se hace en **Configuración**, sin tocar el hosting:
 
 | Dónde | Qué |
 | --- | --- |
@@ -127,6 +141,6 @@ Todo se hace en **Configuración**, sin tocar el hosting (requiere `CMS_WRITES_E
 | **Proveedores de IA** | La clave de al menos un proveedor. |
 | **Correo** | Clave de Resend y remitente de postulaciones (dominio verificado en Resend). Sin ellos queda el envío por portal. |
 | **Google** y **Módulos → Gmail** | Tu cliente OAuth de Google. Cómo crearlo en [deployment.md](deployment.md#búsqueda-de-empleo). |
-| **Módulos → Conexión con Claude Code** | El servidor MCP y sus tokens. |
+| **Módulos → Asistentes con tu suscripción** y **Asistentes** | El servidor MCP y sus tokens. |
 
 Cada módulo indica qué le falta y enlaza al campo correspondiente.

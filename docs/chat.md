@@ -117,7 +117,7 @@ pestañas obsoletas. La navegación funciona también en móvil.
 La migración `20260915100000_contextual_chat` se aplicó mediante el workflow
 protegido `35418556074`; las tres tablas pertenecen al rol servidor `prisma`,
 tienen RLS habilitado y acceso de lectura verificado. La aplicación se activó en
-Production con el PR #61 y `CHAT_ENABLED=true` (Preview permanece en `false`).
+Production con el PR #61 (hoy el módulo se activa desde **Configuración → Módulos**).
 
 La verificación real con Gemini y navegador a 2560×1440 confirmó una solicitud
 combinada de CV, LinkedIn y repositorio; intención personal con un proyecto abierto;
@@ -141,10 +141,11 @@ diseño sin ejecutar migraciones en Preview.
    protegido desde `main`. La migración es expand-only, sin datos de prueba. La
    promoción del esquema usa el snapshot revisado de `develop` que contiene solo
    la migración, antes de promover la aplicación dependiente a Production.
-2. Desplegar la aplicación y configurar `CHAT_ENABLED=true` en Production junto
-   con `CMS_WRITES_ENABLED=true` y Gemini. Preview debe mantener `CHAT_ENABLED=false`;
-   el código bloquea allí sesiones, cookies nuevas, mensajes y limpieza.
-3. `PROJECT_RAG_ENABLED` controla la recuperación vectorial de fuentes de proyectos.
+2. Desplegar la aplicación, guardar la clave de Gemini y activar **Chat** en
+   **Configuración → Módulos** de Production. Preview ignora esos ajustes; el código
+   bloquea allí sesiones, cookies nuevas, mensajes y limpieza.
+3. El módulo **Preguntas sobre proyectos** controla la recuperación vectorial de
+   fuentes de proyectos.
    El chat personal y la política de retención son independientes de la sincronización.
 4. `Chat Retention` reutiliza el secret de GitHub `PROJECT_SYNC_CRON_SECRET`, cuyo
    valor coincide con `CRON_SECRET` de Vercel. La limpieza no requiere Gemini ni el

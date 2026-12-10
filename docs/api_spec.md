@@ -16,7 +16,7 @@ Entrega al navegador únicamente la configuración pública necesaria para prese
 }
 ```
 
-La respuesta usa `Cache-Control: no-store`. Cuando `CONTACT_DELIVERY_ENABLED` no vale exactamente `true` o falta cualquier credencial requerida, devuelve `null` y no expone información parcial.
+La respuesta usa `Cache-Control: no-store`. Cuando el módulo de contacto está apagado en Configuración o falta cualquier credencial requerida, devuelve `null` y no expone información parcial.
 
 ### 1.2 `POST /api/contact`
 
@@ -63,7 +63,7 @@ Cada origen utiliza una aplicación OAuth independiente.
 
 ## 3. Mutaciones Del CMS
 
-Las mutaciones administrativas se implementan como Server Actions y no como una API pública versionada. Deben tratarse como endpoints expuestos: vuelven a autorizar la sesión, verifican `CMS_WRITES_ENABLED`, rechazan siempre `VERCEL_ENV=preview`, validan con Zod y escriben mediante transacciones Prisma.
+Las mutaciones administrativas se implementan como Server Actions y no como una API pública versionada. Deben tratarse como endpoints expuestos: vuelven a autorizar la sesión, verifican que las escrituras estén habilitadas, rechazan siempre `VERCEL_ENV=preview`, validan con Zod y escriben mediante transacciones Prisma.
 
 El CMS ofrece CRUD de perfil, experiencia, educación, categorías de habilidades, habilidades y proyectos. Cada escritura localizable de estas entidades conserva `ES` y `EN` dentro de la misma transacción. Sus formularios envían `updatedAt` como versión optimista y reciben `conflict` si el registro cambió desde su lectura; las categorías también cambian de versión cuando se crea, mueve, edita o elimina una habilidad hija. Las URLs públicas de proyectos solo aceptan los protocolos HTTP y HTTPS.
 

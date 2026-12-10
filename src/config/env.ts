@@ -1,35 +1,30 @@
 import { hkdfSync } from "node:crypto";
 
+// Public address of the site. On Vercel it is the project's production domain, so a
+// fork needs no variable; elsewhere SITE_URL declares it.
 export function getSiteUrl(): URL | undefined {
   const value = process.env.SITE_URL?.trim();
 
-  if (!value) return undefined;
-
-  try {
-    return new URL(value);
-  } catch {
-    throw new Error("SITE_URL must be an absolute URL");
+  if (value) {
+    try {
+      return new URL(value);
+    } catch {
+      throw new Error("SITE_URL must be an absolute URL");
+    }
   }
+
+  const production = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return production ? new URL(`https://${production}`) : undefined;
 }
 
-function originOf(value: string | undefined) {
-  try {
-    return value?.trim() ? new URL(value.trim()).origin : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
+// Canonical origin for the admin and sign-in routes. Production defaults to the site
+// address; Preview and local development keep whatever host they were reached on.
 export function getNextAuthUrl(): URL | undefined {
   const value = process.env.NEXTAUTH_URL?.trim();
   const vercelEnvironment = process.env.VERCEL_ENV?.trim();
+  const site = getSiteUrl();
 
-  if (!value) {
-    if (vercelEnvironment === "production" || vercelEnvironment === "preview") {
-      throw new Error("NEXTAUTH_URL is required on Vercel");
-    }
-    return undefined;
-  }
+  if (!value) return vercelEnvironment === "production" && site ? new URL(site.origin) : undefined;
 
   let url: URL;
   try {
@@ -46,15 +41,8 @@ export function getNextAuthUrl(): URL | undefined {
     throw new Error("NEXTAUTH_URL must contain only an origin");
   }
 
-  // Each deployment declares its own canonical origin, so forks need no code changes.
-  const expectedVercelOrigin =
-    vercelEnvironment === "production"
-      ? originOf(process.env.SITE_URL)
-      : vercelEnvironment === "preview"
-        ? originOf(process.env.PREVIEW_SITE_URL)
-        : undefined;
-  if (expectedVercelOrigin && url.origin !== expectedVercelOrigin) {
-    throw new Error(`NEXTAUTH_URL must be ${expectedVercelOrigin} on ${vercelEnvironment}`);
+  if (vercelEnvironment === "production" && site && url.origin !== site.origin) {
+    throw new Error(`NEXTAUTH_URL must be ${site.origin} on production`);
   }
 
   return new URL(url.origin);
@@ -72,23 +60,22 @@ export function getAdminGithubId(): string | undefined {
   return value;
 }
 
+// Production deployments can save changes; Preview never can, whatever the shared
+// database or a variable says. Local development opts in with CMS_WRITES_ENABLED=true,
+// and CMS_WRITES_ENABLED=false turns any deployment read-only.
 export function isCmsWriteEnabled(): boolean {
-  if (process.env.CMS_WRITES_ENABLED?.trim() !== "true") return false;
-
   const vercelEnvironment = process.env.VERCEL_ENV?.trim();
-  return !vercelEnvironment || vercelEnvironment === "production";
+  if (vercelEnvironment && vercelEnvironment !== "production") return false;
+
+  const flag = process.env.CMS_WRITES_ENABLED?.trim();
+  if (flag) return flag === "true";
+  return vercelEnvironment === "production" || process.env.NODE_ENV === "production";
 }
 
-// 32-byte key that encrypts integration secrets stored in the database (Gmail tokens,
-// service credentials saved from Settings). INTEGRATIONS_ENCRYPTION_KEY (base64 or hex)
-// wins; otherwise it is derived from AUTH_SECRET, which differs per environment, so a
-// Preview deployment can never decrypt what Production stored.
+// 32-byte key that encrypts secrets stored in the database (Gmail tokens, service
+// credentials saved from Settings), derived from AUTH_SECRET. That secret differs per
+// environment, so a Preview deployment can never decrypt what Production stored.
 export function integrationKey(): Buffer | null {
-  const value = process.env.INTEGRATIONS_ENCRYPTION_KEY?.trim();
-  if (value) {
-    const key = /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : Buffer.from(value, "base64");
-    return key.length === 32 ? key : null;
-  }
   const secret = process.env.AUTH_SECRET?.trim();
   if (!secret || secret.length < 16) return null;
   return Buffer.from(hkdfSync("sha256", secret, "portafolio", "integration-secrets-v1", 32));
