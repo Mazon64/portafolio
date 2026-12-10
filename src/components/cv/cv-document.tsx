@@ -1,21 +1,24 @@
 import type { Dictionary } from "../../i18n/dictionaries";
 import type { Locale } from "../../i18n/config";
 import type { PortfolioDto } from "../../data/portfolio.types";
-import { siteConfig } from "../../config/site";
+import type { CvLanguage } from "../../lib/site/identity";
 import { formatDateRange } from "../../lib/format-date-range";
 import { DocumentPaper, DocumentSection } from "../documents/document-paper";
 import { disclosureLabels } from "@/i18n/project-disclosure";
 
 type CvCopy = Dictionary["cv"];
+export type CvSite = { url: string | null; domain: string | null; languages: CvLanguage[] };
 
 export function CvDocument({
   portfolio,
   locale,
   copy,
+  site,
 }: {
   portfolio: PortfolioDto;
   locale: Locale;
   copy: CvCopy;
+  site: CvSite;
 }) {
   const { profile, experience, education, projects, skillCategories } =
     portfolio;
@@ -43,12 +46,14 @@ export function CvDocument({
               </a>
             </p>
           )}
-          <p>
-            <a href={siteConfig.url} className="cv-link">
-              <span className="sr-only">{copy.website}: </span>
-              {siteConfig.domain}
-            </a>
-          </p>
+          {site.url && site.domain && (
+            <p>
+              <a href={site.url} className="cv-link">
+                <span className="sr-only">{copy.website}: </span>
+                {site.domain}
+              </a>
+            </p>
+          )}
           {profile.socialLinks.map((link) => (
             <p key={link.slug}>
               <a
@@ -186,18 +191,20 @@ export function CvDocument({
             </DocumentSection>
           )}
 
-          <DocumentSection title={copy.languages}>
-            <dl className="space-y-3">
-              {copy.languageItems.map((language) => (
-                <div key={language.name} className="cv-compact-entry">
-                  <dt className="text-sm font-semibold">{language.name}</dt>
-                  <dd className="mt-1 text-[0.8rem] leading-5 text-neutral-700">
-                    {language.proficiency}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </DocumentSection>
+          {site.languages.length > 0 && (
+            <DocumentSection title={copy.languages}>
+              <dl className="space-y-3">
+                {site.languages.map((language) => (
+                  <div key={language.name} className="cv-compact-entry">
+                    <dt className="text-sm font-semibold">{language.name}</dt>
+                    <dd className="mt-1 text-[0.8rem] leading-5 text-neutral-700">
+                      {language.proficiency}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </DocumentSection>
+          )}
         </aside>
       </div>
     </DocumentPaper>

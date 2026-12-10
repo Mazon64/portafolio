@@ -13,7 +13,8 @@ import { analyzeRepositoryImages } from "./media";
 import { resolveMilestones } from "./milestones";
 import { EMBEDDING_MODEL, milestoneProgress, narrativeText, projectSnapshotSchema, MAX_CHUNKS, MAX_SOURCE_BYTES } from "./schemas";
 import { disclosurePolicies, governanceEnabled } from "@/data/project-disclosure";
-import { getDocumentGenerationModel } from "@/lib/documents/gemini";
+import { resolveStructuredTask } from "@/lib/ai/structured";
+import { generationSignature } from "@/lib/ai/settings";
 import { contributionSources } from "./contributions";
 import { canPublishPrivateRepository, defaultDisclosure, disclosureSchema } from "./disclosure";
 
@@ -23,9 +24,9 @@ const GENERATION_POLICY = "narrative-v2";
 
 // Depends only on content hashes, never on the commit, so a push that leaves the
 // sampled sources unchanged (or a daily reconcile) reuses the published snapshot.
-export function corpusFingerprint(chunks: Array<{ path: string; ordinal: number; sourceHash: string }>, model: string) {
+export function corpusFingerprint(chunks: Array<{ path: string; ordinal: number; sourceHash: string }>, model: string, digestModelName: string) {
   const parts = chunks.map((chunk) => `${chunk.path}\u0000${chunk.ordinal}\u0000${chunk.sourceHash}`).sort();
-  return createHash("sha256").update(JSON.stringify([GENERATION_POLICY, DIGEST_POLICY, model, digestModel(), EMBEDDING_MODEL, parts])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([GENERATION_POLICY, DIGEST_POLICY, model, digestModelName, EMBEDDING_MODEL, parts])).digest("hex");
 }
 const MAX_ATTEMPTS = 5;
 
@@ -149,7 +150,8 @@ export async function processProjectSync(projectId?: string) {
       return { path: asset.sourcePath, ordinal: 0, content, sourceHash: createHash("sha256").update(`${asset.blobSha}:${content}`).digest("hex"), sourceUrl: `https://github.com/${repository.full_name}/blob/${sha}/${asset.sourcePath.split("/").map(encodeURIComponent).join("/")}` };
     })];
     if (chunks.length > MAX_CHUNKS || chunks.reduce((size, chunk) => size + Buffer.byteLength(chunk.content), 0) > MAX_SOURCE_BYTES) throw new Error("Corpus exceeds source budget");
-    const corpusHash = corpusFingerprint(chunks, getDocumentGenerationModel());
+    const generation = await resolveStructuredTask("projects");
+    const corpusHash = corpusFingerprint(chunks, generationSignature(generation), await digestModel(generation));
     if (cachedSnapshot.success && cachedSnapshot.data.metadata.corpusHash === corpusHash && cachedSnapshot.data.metadata.repositoryId === String(repository.id)) {
       failure = "PERSISTENCE_FAILED";
       const owned = await getPrisma().projectSyncJob.updateMany({

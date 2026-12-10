@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 const { generate, attempts } = vi.hoisted(() => ({ generate: vi.fn(), attempts: vi.fn(() => ["test-key-a", "test-key-b"]) }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/documents/gemini", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/documents/gemini")>(), generateStructuredDocument: generate, getApiKeyAttempts: attempts }));
+vi.mock("@/lib/documents/gemini", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/documents/gemini")>(), getApiKeyAttempts: attempts }));
+vi.mock("@/lib/ai/structured", () => ({ generateStructured: generate, resolveStructuredTask: async () => ({ provider: "gemini", model: "gemini-3-flash-preview", effort: "medium" }) }));
 import { answerProjectQuestion, digestSources, embedTexts, generateProjectNarrative, synthesisSources, vectorLiteral } from "./ai";
 import { resolveMilestones } from "./milestones";
 afterEach(() => { vi.unstubAllGlobals(); generate.mockReset(); });

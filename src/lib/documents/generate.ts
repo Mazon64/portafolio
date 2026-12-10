@@ -11,7 +11,7 @@ import {
 } from "@/data/admin/documents";
 import { formatDateRange } from "@/lib/format-date-range";
 import { createDocumentDraftProof, verifyDocumentDraftProof } from "./draft-proof";
-import { generateStructuredDocument } from "./gemini";
+import { generateStructured as generateStructuredDocument } from "@/lib/ai/structured";
 import {
   atsArtifactSchema,
   atsGenerationSchema,

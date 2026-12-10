@@ -39,6 +39,7 @@ describe("SiteHeader", () => {
     const html = renderToStaticMarkup(
       <SiteHeader
         locale="en"
+        brand={{ brandName: "Ada Lovelace", initials: "AL", logo: null }}
         labels={labels}
         navigation={[
           { href: "#about", label: "About" },

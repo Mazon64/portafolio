@@ -41,7 +41,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 describe("site-wide chat experience", () => {
   it("sends with Enter while preserving Shift+Enter and IME composition", async () => {
     started = true;
-    await act(async () => root.render(<SiteChatProvider locale="en"><section id="about">About</section></SiteChatProvider>));
+    await act(async () => root.render(<SiteChatProvider locale="en" ownerName="Ada"><section id="about">About</section></SiteChatProvider>));
     await click("Open chat");
     const input = document.querySelector("textarea")!;
     await act(async () => {
@@ -63,7 +63,7 @@ describe("site-wide chat experience", () => {
   });
   it("shows the consent and navigation context in read-only Preview without starting a session", async () => {
     fetchMock.mockResolvedValue(Response.json({ enabled: false, preview: true, conversation: null, turns: [], nextCursor: null }));
-    await act(async () => root.render(<SiteChatProvider locale="en"><section id="projects"><ProjectDialogCard project={project} locale="en" copy={copy} /></section></SiteChatProvider>));
+    await act(async () => root.render(<SiteChatProvider locale="en" ownerName="Ada"><section id="projects"><ProjectDialogCard project={project} locale="en" copy={copy} /></section></SiteChatProvider>));
     await click("View details of Portfolio"); await click("Open chat");
     expect(document.body.textContent).toContain("No cookies are created or messages stored here.");
     expect(document.body.textContent).toContain("This site stores messages for 3 days.");
@@ -72,7 +72,7 @@ describe("site-wide chat experience", () => {
     expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   });
   it("explains continuity and retention before starting, then resumes stored messages on reopening", async () => {
-    await act(async () => root.render(<SiteChatProvider locale="en"><section id="about">About</section></SiteChatProvider>));
+    await act(async () => root.render(<SiteChatProvider locale="en" ownerName="Ada"><section id="about">About</section></SiteChatProvider>));
     expect(fetchMock).not.toHaveBeenCalled();
     await click("Open chat");
     expect(document.querySelector('[aria-label="Portfolio assistant"] header button[aria-label="Close chat"]')).toBeNull();
@@ -95,7 +95,7 @@ describe("site-wide chat experience", () => {
   });
   it("remains usable while viewing a project and sends that context without forcing the topic", async () => {
     started = true;
-    await act(async () => root.render(<SiteChatProvider locale="en"><section id="projects"><ProjectDialogCard project={project} locale="en" copy={copy} /></section></SiteChatProvider>));
+    await act(async () => root.render(<SiteChatProvider locale="en" ownerName="Ada"><section id="projects"><ProjectDialogCard project={project} locale="en" copy={copy} /></section></SiteChatProvider>));
     await click("View details of Portfolio"); await click("Open chat");
     const modal = document.querySelector('[role="dialog"]')!;
     expect(modal.querySelector('[aria-label="Portfolio assistant"]')).not.toBeNull();

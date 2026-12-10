@@ -118,6 +118,17 @@ export async function retryProjectSync(projectId: string, jobId: string) {
   });
 }
 
+// The repository this deployment was built from (set PORTFOLIO_REPOSITORY outside Vercel).
+export function portfolioRepository() {
+  const explicit = process.env.PORTFOLIO_REPOSITORY?.trim();
+  if (explicit) return explicit;
+  const owner = process.env.VERCEL_GIT_REPO_OWNER?.trim();
+  const slug = process.env.VERCEL_GIT_REPO_SLUG?.trim();
+  return owner && slug ? `${owner}/${slug}` : null;
+}
+
 export async function initializePortfolioPilot() {
-  return connectProjectRepository("Mazon64/portafolio");
+  const repository = portfolioRepository();
+  if (!repository) throw new Error("PORTFOLIO_REPOSITORY is not configured");
+  return connectProjectRepository(repository);
 }

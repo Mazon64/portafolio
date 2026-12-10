@@ -9,6 +9,8 @@ import { PrintButton } from "@/components/cv/print-button";
 import { getSiteUrl } from "@/config/env";
 import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { getSiteIdentity } from "@/data/site";
+import { fillTemplate } from "@/lib/site/identity";
 
 type CvPageProps = {
   params: Promise<{ lang: string }>;
@@ -20,11 +22,12 @@ export async function generateMetadata({
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
 
-  const { cv } = await getDictionary(lang);
+  const [{ cv }, identity] = await Promise.all([getDictionary(lang), getSiteIdentity(lang)]);
   const siteUrl = getSiteUrl();
 
   return {
-    ...cv.metadata,
+    title: fillTemplate(cv.metadata.title, { name: identity.fullName }),
+    description: fillTemplate(cv.metadata.description, { name: identity.fullName }),
     ...(siteUrl && {
       metadataBase: siteUrl,
       alternates: {

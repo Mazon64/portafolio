@@ -1,7 +1,13 @@
+import { FormStatus, PageHeader, SectionCard } from "@/components/admin/ui";
+import { isCmsWriteEnabled } from "@/config/env";
+import { getAdminProfile } from "@/data/admin/profile";
+import { getAdminSiteSettings } from "@/data/admin/site";
+import { getAdminSocialLinks } from "@/data/admin/social-links";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
-import { getAdminProfile } from "@/data/admin/profile";
+import { MediaField } from "../site/media-field";
 import { ProfileForm } from "./profile-form";
+import { SocialLinksEditor } from "./social-links-editor";
 
 export default async function AdminProfilePage({
   params,
@@ -11,19 +17,29 @@ export default async function AdminProfilePage({
   const { lang } = await params;
   if (!hasLocale(lang)) return null;
 
-  const [profile] = await Promise.all([getAdminProfile()]);
-  const copy = adminCopy[lang].profile;
+  const [profile, socialLinks, site] = await Promise.all([getAdminProfile(), getAdminSocialLinks(), getAdminSiteSettings()]);
+  const copy = adminCopy[lang];
+  const enabled = isCmsWriteEnabled();
 
   return (
-    <div>
-      <p className="font-mono text-xs tracking-[0.2em] text-muted-foreground">{copy.eyebrow}</p>
-      <h1 className="mt-4 max-w-3xl text-5xl leading-none font-semibold tracking-[-0.05em] sm:text-7xl">
-        {copy.title}
-      </h1>
-      <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-        {copy.description}
-      </p>
-      <ProfileForm profile={profile} locale={lang} copy={copy} />
+    <div className="space-y-8">
+      <PageHeader eyebrow={copy.profile.eyebrow} title={copy.profile.title} description={copy.profile.description} />
+      {!enabled ? <FormStatus tone="info">{copy.common.readOnly}</FormStatus> : null}
+
+      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <SectionCard id="photo" title={copy.photo.title} description={copy.photo.description}>
+          {site.available ? (
+            <MediaField kind="photo" title={copy.photo.title} image={site.photo} copy={copy.media} enabled={enabled} shape="portrait" />
+          ) : (
+            <FormStatus tone="warning">{copy.media.status.unavailable}</FormStatus>
+          )}
+        </SectionCard>
+        <ProfileForm profile={profile} locale={lang} copy={copy.profile} enabled={enabled} />
+      </div>
+
+      <SectionCard id="links" title={copy.socialLinks.title} description={copy.socialLinks.description}>
+        <SocialLinksEditor links={socialLinks} copy={copy.socialLinks} enabled={enabled} />
+      </SectionCard>
     </div>
   );
 }

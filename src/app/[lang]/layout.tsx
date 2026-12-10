@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
+import { brandOf } from "@/components/brand";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteChatProvider } from "@/components/chat/site-chat-context";
 import { getSiteUrl } from "@/config/env";
 import { hasLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { getSiteIdentity } from "@/data/site";
+import { firstName } from "@/lib/site/identity";
 import "../globals.css";
 
 const geistSans = Geist({
@@ -35,11 +38,19 @@ export async function generateMetadata({
 
   if (!hasLocale(lang)) notFound();
 
-  const { metadata } = await getDictionary(lang);
+  const identity = await getSiteIdentity(lang);
   const siteUrl = getSiteUrl();
 
   return {
-    ...metadata,
+    title: identity.metaTitle,
+    description: identity.metaDescription,
+    openGraph: {
+      title: identity.metaTitle,
+      description: identity.metaDescription,
+      type: "website",
+      locale: lang === "es" ? "es_MX" : "en_US",
+      ...(identity.hero ? { images: [{ url: identity.hero.url, width: identity.hero.width, height: identity.hero.height }] } : {}),
+    },
     ...(siteUrl && {
       metadataBase: siteUrl,
       alternates: {
@@ -65,7 +76,7 @@ export default async function RootLayout({
 
   if (!hasLocale(lang)) notFound();
 
-  const { navigation, preferences } = await getDictionary(lang);
+  const [{ navigation, preferences }, identity] = await Promise.all([getDictionary(lang), getSiteIdentity(lang)]);
   const navigationItems = [
     { href: "#about", label: navigation.about },
     { href: "#skills", label: navigation.skills },
@@ -82,14 +93,14 @@ export default async function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col overflow-x-clip">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
         >
-          <SiteChatProvider locale={lang}><div className="min-h-screen bg-background text-foreground">
+          <SiteChatProvider locale={lang} ownerName={firstName(identity)}><div className="min-h-screen bg-background text-foreground">
             <a
               href="#main-content"
               data-print-hidden
@@ -99,6 +110,7 @@ export default async function RootLayout({
             </a>
             <SiteHeader
               locale={lang}
+              brand={brandOf(identity)}
               navigation={navigationItems}
               labels={{
                 menu: navigation.menu,

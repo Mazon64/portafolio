@@ -14,7 +14,7 @@ const Context = createContext({
 });
 export const useSiteChat = () => useContext(Context);
 
-export function SiteChatProvider({ children, locale }: { children: React.ReactNode; locale: Locale }) {
+export function SiteChatProvider({ children, locale, ownerName }: { children: React.ReactNode; locale: Locale; ownerName: string }) {
   const pathname = usePathname();
   const [section, setSection] = useState<ChatContext["section"]>("hero");
   const [viewed, setViewed] = useState<{ path: string; slug: string } | null>(null);
@@ -48,6 +48,6 @@ export function SiteChatProvider({ children, locale }: { children: React.ReactNo
     projectSlug: viewed?.path === pathname ? viewed.slug : null,
   }), [pathname, locale, section, viewed]);
   return <Context.Provider value={{ location, open, setOpen, setProject, dock, setDock: setChatDock }}>
-    {children}<ChatWidget locale={locale} />
+    {children}<ChatWidget locale={locale} ownerName={ownerName} />
   </Context.Provider>;
 }

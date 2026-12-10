@@ -51,6 +51,10 @@ Configura estas variables en **Settings > Environment Variables**:
 | `DOCUMENT_GENERATION_ENABLED` | Production | `true` únicamente después de aplicar la migración y verificar el módulo |
 | `GEMINI_API_KEYS` | Production | Claves server-only restringidas, separadas por comas o saltos de línea |
 | `GEMINI_MODEL` | Production | `gemini-3-flash-preview`; permite cambiar de modelo sin modificar código |
+| `PREVIEW_SITE_URL` | Preview | Opcional: `https://preview.davidaranda.dev`; si existe, Preview solo acepta solicitudes de ese origen |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Production | Opcional: Claude como proveedor (clave de la Consola de Claude) |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Production | Opcional: OpenAI como proveedor |
+| `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL` | Production | Opcional: cualquier endpoint compatible con OpenAI (Ollama, LM Studio, OpenRouter) |
 | `CONTACT_DELIVERY_ENABLED` | Production | `true` |
 | `CONTACT_DELIVERY_ENABLED` | Preview | `false` |
 | `RESEND_API_KEY` | Production | API key de Resend con permiso de envío |
@@ -66,6 +70,8 @@ Preview y Production comparten `DATABASE_URL`, pero Preview debe mantener `CMS_W
 Los cambios de variables en Vercel solo se aplican a deployments nuevos. Después de editar una variable de Production, crea un Redeploy del último deployment de `main` o promueve un nuevo commit verificado; volver a ejecutar únicamente GitHub Actions no actualiza el runtime. Confirma siempre el target **Production** y deja Preview con sus valores propios.
 
 `GEMINI_API_KEYS` debe almacenarse como Secret y contener al menos una clave. El servidor descarta entradas vacías y duplicadas, reparte solicitudes por round-robin dentro de cada instancia activa y prueba las claves restantes ante `401`, `403`, `408`, `425`, `429`, errores `5xx`, fallos de red o una respuesta estructural inválida. También prueba la siguiente clave ante un `400` que identifique explícitamente una API key inválida o caducada; los demás errores `4xx` detienen el intento. Al agregar, revocar o rotar claves, reemplaza el valor completo y vuelve a desplegar Production. No configures este pool en Preview.
+
+Basta con un proveedor de IA. En **Admin → Configuración → IA** se elige el proveedor, el modelo y el esfuerzo de cada tarea (documentos y fichas de proyectos); solo se ofrecen los proveedores con credenciales. El chat público y la búsqueda semántica de proyectos (embeddings) siguen en Gemini. Una suscripción de claude.ai no sirve como clave de API: la API de Claude se factura aparte.
 
 `GEMINI_MODEL` no es secreto, pero solo se necesita en Production. La aplicación usa `gemini-3-flash-preview` cuando falta; configúralo explícitamente para poder cambiar de modelo con un redeploy si Google retira una versión.
 
@@ -145,7 +151,8 @@ comprobaciones y el contrato de cookie se describen en [chat.md](chat.md).
 
 ### Integración De Proyectos
 
-El rollout de las cinco etapas y del piloto `Mazon64/portafolio` está descrito en
+El rollout de las cinco etapas y del piloto (el repositorio del propio despliegue, tomado de
+`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG` o de `PORTFOLIO_REPOSITORY`) está descrito en
 [project-integration.md](project-integration.md). Promueve y aplica primero
 `20260909220000_project_integration` por el workflow protegido, antes del código
 dependiente. `extensions.vector` ya debe existir; la migración no instala extensiones.
@@ -157,7 +164,9 @@ opcional y de solo lectura. Estas credenciales no se incorporan a builds.
 El cron de Vercel ejecuta `/api/cron/project-sync` diariamente a las 06:00 UTC.
 El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`;
 su secret de repositorio `PROJECT_SYNC_CRON_SECRET` debe coincidir con `CRON_SECRET`
-de Vercel. No accede a la base ni ejecuta migraciones. El webhook inicia trabajo
+de Vercel. Este workflow y `Chat Retention` solo corren cuando el repositorio define las
+variables de Actions `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL` (por ejemplo
+`https://davidaranda.dev`), así un fork no llama a un dominio ajeno. No accede a la base ni ejecuta migraciones. El webhook inicia trabajo
 con `after()` y debe escuchar `push`, `repository`, `milestone`, `issues` y `release`.
 Vincular un repositorio inicia publicación automática; no hay paso manual de
 publicación del corpus. Los hitos se generan por IA y se guardan con evidencia en
