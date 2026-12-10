@@ -2,7 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 
 import { cookies } from "next/headers";
 
-import { getSiteUrl, isGmailSyncEnabled } from "@/config/env";
+import { getSiteUrl } from "@/config/env";
+import { isGmailSyncEnabled } from "@/lib/platform/features";
 import { getAdminIdentity } from "@/lib/auth/authorization";
 import { exchangeGmailCode } from "@/lib/jobs/gmail";
 import { saveMailbox, syncMailbox } from "@/lib/jobs/mailbox";
@@ -19,7 +20,7 @@ function same(a: string, b: string) {
 
 export async function GET(request: Request) {
   if (!(await getAdminIdentity())) return new Response(null, { status: 401 });
-  if (!isGmailSyncEnabled()) return new Response(null, { status: 404 });
+  if (!(await isGmailSyncEnabled())) return new Response(null, { status: 404 });
   const url = new URL(request.url);
   const jar = await cookies();
   const expected = jar.get(stateCookie)?.value ?? "";

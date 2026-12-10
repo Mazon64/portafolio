@@ -2,7 +2,7 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
-import { createSecretToken, hashSecretToken } from "@/lib/jobs/secrets";
+import { createSecretToken, hashSecretToken } from "@/lib/security/secrets";
 
 // Personal access tokens for the MCP endpoint. Shown once, stored as hashes.
 export const tokenPrefix = "pfm_";

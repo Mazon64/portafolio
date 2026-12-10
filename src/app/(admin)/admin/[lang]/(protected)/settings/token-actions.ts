@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { isMcpEnabled } from "@/config/env";
+import { isMcpEnabled } from "@/lib/platform/features";
 import { createAccessToken, revokeAccessToken } from "@/data/access-tokens";
 import { requireAdmin } from "@/lib/auth/authorization";
 

@@ -1,4 +1,4 @@
-import { isMcpEnabled } from "@/config/env";
+import { isMcpEnabled } from "@/lib/platform/features";
 import { verifyAccessToken } from "@/data/access-tokens";
 import { JobSearchUnavailableError } from "@/data/jobs";
 import { callTool, ToolInputError, toolDescriptors } from "@/lib/mcp/tools";
@@ -54,7 +54,7 @@ function unauthorized() {
 }
 
 export async function POST(request: Request) {
-  if (!isMcpEnabled()) return new Response(null, { status: 404 });
+  if (!(await isMcpEnabled())) return new Response(null, { status: 404 });
   // Browsers must not reach this endpoint from other sites.
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return new Response(null, { status: 403 });

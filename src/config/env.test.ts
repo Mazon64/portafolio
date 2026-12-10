@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getNextAuthUrl,
+  integrationKey,
   isCmsWriteEnabled,
-  isDocumentGenerationEnabled,
 } from "./env";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -23,39 +23,18 @@ describe("CMS write environment", () => {
     expect(isCmsWriteEnabled()).toBe(false);
   });
 
-  it("requires writes, an explicit generation flag, and AI provider credentials", () => {
-    vi.stubEnv("CMS_WRITES_ENABLED", "true");
-    vi.stubEnv("DOCUMENT_GENERATION_ENABLED", "true");
-    vi.stubEnv("GEMINI_API_KEYS", "secret-a, secret-b");
-    vi.stubEnv("VERCEL_ENV", "production");
-    expect(isDocumentGenerationEnabled()).toBe(true);
-
-    vi.stubEnv("VERCEL_ENV", "preview");
-    expect(isDocumentGenerationEnabled()).toBe(false);
-  });
-
-  it("rejects an empty Gemini key pool", () => {
-    vi.stubEnv("CMS_WRITES_ENABLED", "true");
-    vi.stubEnv("DOCUMENT_GENERATION_ENABLED", "true");
-    vi.stubEnv("GEMINI_API_KEYS", " ,\n");
-    vi.stubEnv("VERCEL_ENV", "production");
-
-    expect(isDocumentGenerationEnabled()).toBe(false);
-  });
-
-  it("accepts any configured AI provider, not only Gemini", () => {
-    vi.stubEnv("CMS_WRITES_ENABLED", "true");
-    vi.stubEnv("DOCUMENT_GENERATION_ENABLED", "true");
-    vi.stubEnv("GEMINI_API_KEYS", "");
-    vi.stubEnv("VERCEL_ENV", "production");
-    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
-    expect(isDocumentGenerationEnabled()).toBe(true);
-
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:11434/v1");
-    expect(isDocumentGenerationEnabled()).toBe(false);
-    vi.stubEnv("OPENAI_COMPATIBLE_MODEL", "llama3.3");
-    expect(isDocumentGenerationEnabled()).toBe(true);
+  it("derives a per-environment encryption key from AUTH_SECRET", () => {
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
+    vi.stubEnv("AUTH_SECRET", "production-auth-secret");
+    const production = integrationKey();
+    vi.stubEnv("AUTH_SECRET", "preview-auth-secret-x");
+    expect(integrationKey()?.length).toBe(32);
+    expect(integrationKey()?.equals(production!)).toBe(false);
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 9).toString("base64"));
+    expect(integrationKey()?.equals(Buffer.alloc(32, 9))).toBe(true);
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
+    vi.stubEnv("AUTH_SECRET", "");
+    expect(integrationKey()).toBeNull();
   });
 });
 

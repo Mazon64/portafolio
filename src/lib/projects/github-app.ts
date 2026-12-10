@@ -2,21 +2,29 @@ import "server-only";
 import { createSign } from "node:crypto";
 import { z } from "zod";
 import { boundedBody } from "./http";
+import { platformValues } from "@/lib/platform/settings";
 import { assertRepositorySuffix, repositorySchema, type RepositorySource } from "./github";
 
 const id = z.string().regex(/^[1-9]\d{0,19}$/);
-export function githubAppConfigured() {
-  return process.env.VERCEL_ENV !== "preview" && Boolean(process.env.GITHUB_APP_ID && process.env.GITHUB_APP_PRIVATE_KEY);
+// App ID and private key come from Settings → Integrations (or their variables).
+async function appCredentials() {
+  if (process.env.VERCEL_ENV === "preview") return null;
+  const values = await platformValues(["GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY"]);
+  return values.GITHUB_APP_ID && values.GITHUB_APP_PRIVATE_KEY ? { id: values.GITHUB_APP_ID, privateKey: values.GITHUB_APP_PRIVATE_KEY } : null;
+}
+export async function githubAppConfigured(): Promise<boolean> {
+  return Boolean(await appCredentials());
 }
 export class GithubAppError extends Error {
   constructor(readonly status: number) { super(`GitHub App HTTP ${status}`); this.name = "GithubAppError"; }
 }
-function appJwt() {
-  if (!githubAppConfigured()) throw new Error("GitHub App unavailable");
+async function appJwt() {
+  const credentials = await appCredentials();
+  if (!credentials) throw new Error("GitHub App unavailable");
   const now = Math.floor(Date.now() / 1000);
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const payload = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 60, exp: now + 540, iss: id.parse(process.env.GITHUB_APP_ID) })}`;
-  const signature = createSign("RSA-SHA256").update(payload).sign(process.env.GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n"), "base64url");
+  const payload = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 60, exp: now + 540, iss: id.parse(credentials.id) })}`;
+  const signature = createSign("RSA-SHA256").update(payload).sign(credentials.privateKey.replace(/\\n/g, "\n"), "base64url");
   return `${payload}.${signature}`;
 }
 async function api(path: string, token: string, init: RequestInit = {}, bytes = 300_000) {
@@ -28,7 +36,7 @@ export async function installationReader(installationId: string, repositoryId: s
   id.parse(installationId); id.parse(repositoryId);
   const numericId = Number(repositoryId);
   if (!Number.isSafeInteger(numericId)) throw new Error("Invalid repository ID");
-  const grant = z.object({ token: z.string().min(1), expires_at: z.iso.datetime() }).parse(await api(`/app/installations/${installationId}/access_tokens`, appJwt(), {
+  const grant = z.object({ token: z.string().min(1), expires_at: z.iso.datetime() }).parse(await api(`/app/installations/${installationId}/access_tokens`, await appJwt(), {
     method: "POST", body: JSON.stringify({ repository_ids: [numericId], permissions: { contents: "read", metadata: "read" } }),
   }));
   const metadata = z.object({ id: z.number().int(), full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/), private: z.boolean(), visibility: z.enum(["public", "private", "internal"]), default_branch: z.string() }).parse(await api(`/repositories/${repositoryId}`, grant.token));
@@ -48,13 +56,13 @@ const installationsSchema = z.array(z.object({ id: z.number().int().positive(), 
 
 async function grant(installationId: string, permissions: Record<string, string>, repositoryIds?: number[]) {
   id.parse(installationId);
-  return grantSchema.parse(await api(`/app/installations/${installationId}/access_tokens`, appJwt(), {
+  return grantSchema.parse(await api(`/app/installations/${installationId}/access_tokens`, await appJwt(), {
     method: "POST", body: JSON.stringify({ ...(repositoryIds ? { repository_ids: repositoryIds } : {}), permissions }),
   }));
 }
 
 async function installations() {
-  return installationsSchema.parse(await api("/app/installations?per_page=100", appJwt())).slice(0, 20);
+  return installationsSchema.parse(await api("/app/installations?per_page=100", await appJwt())).slice(0, 20);
 }
 
 // Resolves the installation that covers a repository by its stable ID. The name is
@@ -63,7 +71,7 @@ export async function findInstallation(repositoryId: string, fullNameHint?: stri
   id.parse(repositoryId);
   if (fullNameHint && /^[\w.-]+\/[\w.-]+$/.test(fullNameHint)) {
     try {
-      const found = z.object({ id: z.number().int().positive() }).parse(await api(`/repos/${fullNameHint}/installation`, appJwt()));
+      const found = z.object({ id: z.number().int().positive() }).parse(await api(`/repos/${fullNameHint}/installation`, await appJwt()));
       await grant(String(found.id), MINIMAL_PERMISSIONS, [Number(repositoryId)]);
       return String(found.id);
     } catch (error) {
@@ -102,7 +110,7 @@ export async function installationSource(installationId: string, repositoryId: s
 
 export type InstallationRepository = { id: string; fullName: string; private: boolean; fork: boolean; archived: boolean; installationId: string };
 export async function listInstallationRepositories(): Promise<InstallationRepository[]> {
-  if (!githubAppConfigured()) return [];
+  if (!(await githubAppConfigured())) return [];
   const page = z.object({ total_count: z.number().int(), repositories: z.array(z.object({ id: z.number().int().positive(), full_name: z.string(), private: z.boolean(), fork: z.boolean().default(false), archived: z.boolean().default(false) })) });
   const result: InstallationRepository[] = [];
   for (const installation of await installations()) {
@@ -119,9 +127,9 @@ export async function listInstallationRepositories(): Promise<InstallationReposi
 // Resolves a private or organization repository name to its stable ID through the
 // installation that covers it; returns null when the App is not installed there.
 export async function resolveInstalledRepository(fullName: string): Promise<string | null> {
-  if (!githubAppConfigured() || !/^[\w.-]+\/[\w.-]+$/.test(fullName)) return null;
+  if (!(await githubAppConfigured()) || !/^[\w.-]+\/[\w.-]+$/.test(fullName)) return null;
   try {
-    const installation = z.object({ id: z.number().int().positive() }).parse(await api(`/repos/${fullName}/installation`, appJwt()));
+    const installation = z.object({ id: z.number().int().positive() }).parse(await api(`/repos/${fullName}/installation`, await appJwt()));
     const access = await grant(String(installation.id), { metadata: "read" });
     return String(z.object({ id: z.number().int().positive() }).parse(await api(`/repos/${fullName}`, access.token)).id);
   } catch (error) {

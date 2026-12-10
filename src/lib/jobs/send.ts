@@ -8,15 +8,10 @@ import { getCvContent } from "@/data/portfolio";
 import { getSiteIdentity } from "@/data/site";
 import { ApplicationEmail, applicationEmailText } from "@/emails/application-email";
 import type { Locale } from "@/i18n/config";
+import { applicationSender } from "@/lib/platform/features";
 
 // Sending is always an explicit owner action: the admin shows the exact email,
 // asks for confirmation and only then calls this module.
-
-export function applicationSender() {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.APPLICATION_FROM_EMAIL?.trim() || process.env.CONTACT_FROM_EMAIL?.trim();
-  return apiKey && from ? { apiKey, from } : null;
-}
 
 export async function shareUrl(locale: Locale, token: string) {
   const identity = await getSiteIdentity(locale);
@@ -48,7 +43,7 @@ export type SendRequest = {
 export type SendResult = "sent" | "duplicate" | "conflict" | "not-found" | "unconfigured" | "invalid-document" | "failed";
 
 export async function sendApplicationEmail(request: SendRequest): Promise<SendResult> {
-  const sender = applicationSender();
+  const sender = await applicationSender();
   if (!sender) return "unconfigured";
   const application = await getApplication(request.applicationId);
   if (!application) return "not-found";

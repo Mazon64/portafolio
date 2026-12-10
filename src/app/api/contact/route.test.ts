@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({}) }));
 vi.mock("@/data/site", () => ({
   getSiteIdentity: async () => ({ brandName: "Ada Lovelace", initials: "AL", siteUrl: "https://portfolio.example", domain: "portfolio.example", logo: null }),
 }));
@@ -59,13 +61,13 @@ describe("contact route", () => {
   it("only exposes the Turnstile site key when contact is configured", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
 
-    expect(await GET().json()).toEqual({
+    expect(await (await GET()).json()).toEqual({
       turnstileSiteKey: null,
     });
 
     stubContactEnvironment();
 
-    expect(await GET().json()).toEqual({
+    expect(await (await GET()).json()).toEqual({
       turnstileSiteKey: "test-site-key",
     });
   });
@@ -76,7 +78,7 @@ describe("contact route", () => {
     const externalRequest = vi.fn();
     vi.stubGlobal("fetch", externalRequest);
 
-    expect(await GET().json()).toEqual({ turnstileSiteKey: null });
+    expect(await (await GET()).json()).toEqual({ turnstileSiteKey: null });
 
     const response = await POST(
       contactRequest(validMessage, "203.0.113.14"),

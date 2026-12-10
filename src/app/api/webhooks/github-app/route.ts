@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { revalidateTag } from "next/cache";
+import { platformValue } from "@/lib/platform/settings";
 import { projectIntegrationEnabled } from "@/lib/projects/configuration";
 import { governanceEnabled } from "@/data/project-disclosure";
 import { validGithubSignature, boundedBody } from "@/lib/projects/http";
@@ -11,8 +12,8 @@ import { handleRepositoryEvent, REPOSITORY_EVENTS } from "@/lib/projects/webhook
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export async function POST(request: Request) {
-  const secret = process.env.GITHUB_APP_WEBHOOK_SECRET;
-  if (!secret || !governanceEnabled() || !projectIntegrationEnabled()) return Response.json({ status: "disabled" }, { status: 503 });
+  const secret = await platformValue("GITHUB_APP_WEBHOOK_SECRET");
+  if (!secret || !governanceEnabled() || !(await projectIntegrationEnabled())) return Response.json({ status: "disabled" }, { status: 503 });
   let body;
   try { body = await boundedBody(request, 1_000_000); } catch { return Response.json({ status: "invalid" }, { status: 413 }); }
   if (!validGithubSignature(body, request.headers.get("x-hub-signature-256"), secret)) return Response.json({ status: "forbidden" }, { status: 403 });

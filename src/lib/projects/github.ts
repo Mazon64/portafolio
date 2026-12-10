@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { platformValue } from "@/lib/platform/settings";
 import { boundedBody } from "./http";
 import { MAX_CHUNKS, MAX_SOURCE_BYTES, sourcePathSchema } from "./schemas";
 
@@ -39,7 +40,7 @@ export function publicSource(repository: GithubRepository): RepositorySource {
 export type SourceChunk = { path: string; ordinal: number; content: string; sourceHash: string; sourceUrl: string; contributorId?: string };
 
 export async function githubJson(path: string, maxBytes = 300_000): Promise<unknown> {
-  const token = process.env.PROJECT_GITHUB_TOKEN?.trim();
+  const token = await platformValue("PROJECT_GITHUB_TOKEN");
   const response = await fetch(`https://api.github.com${path}`, {
     headers: {
       accept: "application/vnd.github+json",

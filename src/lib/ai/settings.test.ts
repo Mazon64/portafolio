@@ -8,18 +8,18 @@ import { aiTaskSettingsSchema, generationSignature, readAiTaskSettings, resolveT
 describe("AI task settings", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("keeps a configured choice and falls back when its credentials are missing", () => {
+  it("keeps a configured choice and falls back when its credentials are missing", async () => {
     vi.stubEnv("GEMINI_API_KEYS", "key");
     vi.stubEnv("GEMINI_MODEL", "gemini-test");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
-    expect(resolveTaskSetting({ provider: "anthropic", model: "claude-x", effort: "high" })).toEqual({ provider: "gemini", model: "gemini-test", effort: "medium" });
+    expect(await resolveTaskSetting({ provider: "anthropic", model: "claude-x", effort: "high" })).toEqual({ provider: "gemini", model: "gemini-test", effort: "medium" });
     vi.stubEnv("ANTHROPIC_API_KEY", "key");
-    expect(resolveTaskSetting({ provider: "anthropic", model: "claude-x", effort: "high" })).toEqual({ provider: "anthropic", model: "claude-x", effort: "high" });
+    expect(await resolveTaskSetting({ provider: "anthropic", model: "claude-x", effort: "high" })).toEqual({ provider: "anthropic", model: "claude-x", effort: "high" });
   });
 
-  it("returns null without any provider and signs Gemini with the bare model", () => {
+  it("returns null without any provider and signs Gemini with the bare model", async () => {
     for (const name of ["GEMINI_API_KEYS", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_COMPATIBLE_BASE_URL"]) vi.stubEnv(name, "");
-    expect(resolveTaskSetting(undefined)).toBeNull();
+    expect(await resolveTaskSetting(undefined)).toBeNull();
     expect(generationSignature(null)).toBe("unconfigured");
     expect(generationSignature({ provider: "gemini", model: "g", effort: "medium" })).toBe("g");
     expect(generationSignature({ provider: "openai", model: "o", effort: "medium" })).toBe("openai:o");

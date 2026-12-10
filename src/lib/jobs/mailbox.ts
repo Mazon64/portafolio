@@ -9,7 +9,7 @@ import { getPrisma } from "@/lib/prisma";
 import { GmailAuthError, gmailAccessToken, gmailQuery, listGmailMessages, revokeGmailToken, type GmailMessage } from "./gmail";
 import { normalizeJobUrl, portalFromUrl, type JobListing } from "./normalize";
 import { applicationStatuses, type ApplicationStatusName } from "./schemas";
-import { decryptSecret, encryptSecret } from "./secrets";
+import { decryptSecret, encryptSecret } from "@/lib/security/secrets";
 
 export const mailCategories = ["confirmation", "alert", "recruiter", "interview", "rejection", "offer", "other"] as const;
 export type MailCategory = (typeof mailCategories)[number];

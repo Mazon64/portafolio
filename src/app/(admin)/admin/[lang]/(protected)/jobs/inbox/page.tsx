@@ -4,7 +4,7 @@ import { formatDate } from "@/components/admin/jobs/job-ui";
 import { MailboxSyncButton } from "@/components/admin/jobs/mailbox-sync";
 import { Badge, EmptyState, FormStatus, SectionCard, fieldClassName } from "@/components/admin/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { isGmailSyncEnabled } from "@/config/env";
+import { isGmailSyncEnabled } from "@/lib/platform/features";
 import { listApplications } from "@/data/jobs";
 import { adminCopy, type AdminCopy } from "@/i18n/admin";
 import { hasLocale, type Locale } from "@/i18n/config";
@@ -17,7 +17,7 @@ export default async function InboxPage({ params, searchParams }: { params: Prom
   if (!hasLocale(lang)) return null;
   const copy = adminCopy[lang].jobs;
   const i = copy.inbox;
-  const enabled = isGmailSyncEnabled();
+  const enabled = await isGmailSyncEnabled();
   const [mailbox, messages, applications] = await Promise.all([readMailbox(), listInbox(), listApplications({ statuses: activeApplicationStatuses })]);
   const pending = messages.filter((message) => message.status === "pending");
   const recent = messages.filter((message) => message.status !== "pending");

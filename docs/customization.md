@@ -1,8 +1,8 @@
 # Personalización Y Forks
 
 El proyecto está pensado para que cualquier persona lo despliegue con sus propias cuentas y
-lo adapte desde el panel, sin tocar código. Esta guía cubre qué se cambia en el panel, qué
-se configura en el entorno y lo poco que sigue en archivos.
+lo adapte desde el panel, sin tocar código. Esta guía cubre qué se cambia en el panel, las
+pocas variables que siguen en el hosting y lo poco que sigue en archivos.
 
 ## 1. Desde El Panel
 
@@ -13,7 +13,7 @@ se configura en el entorno y lo poco que sigue en archivos.
 | **Experiencia, Educación, Habilidades, Proyectos** | El contenido del portafolio y del CV, en ambos idiomas, con visibilidad separada para portafolio y CV. |
 | **Documentos** | CV público generado, CV ATS, cartas, mensajes y documentos libres. |
 | **Empleo** | Búsqueda de ofertas y postulaciones ([job-search.md](job-search.md)). |
-| **Configuración** | Estado de cada función (qué variable falta, nunca su valor), el proveedor y modelo de IA por tarea y los tokens de Claude Code. |
+| **Configuración** | Módulos (interruptores con su estado y lo que les falta), claves de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento), el motor de IA por tarea y los tokens de Claude Code. |
 
 El **Inicio** del panel muestra una lista de configuración inicial con lo que falta.
 
@@ -24,22 +24,43 @@ saneado), así que un fork no necesita configurar almacenamiento. Se sirven desd
 Si la base no responde (por ejemplo durante el build), el sitio usa valores neutros de los
 diccionarios y `SITE_URL` en lugar de fallar.
 
-## 2. Motor De IA
+## 2. Módulos Y Claves De Servicios
+
+En **Configuración** activas cada función con un interruptor y guardas las claves de los
+servicios que usa. Cada módulo muestra si está activo, parcial o inactivo y, si le falta
+algo, enlaza al campo que hay que completar.
+
+| Grupo | Qué guardas |
+| --- | --- |
+| **Proveedores de IA** | Claves y modelos de Gemini (varias claves en rotación), Claude, OpenAI y servidores compatibles con OpenAI (Ollama, LM Studio, OpenRouter) |
+| **Correo** | Clave de Resend, remitente y destinatario del formulario, remitente de postulaciones y las claves de Turnstile |
+| **Google** | Cliente OAuth para leer Gmail en modo solo lectura |
+| **GitHub** | GitHub App (ID, slug, clave privada y secreto del webhook) o un token personal |
+| **Almacenamiento** | Bucket privado de Supabase Storage para medios de proyectos privados |
+
+Cómo funciona:
+
+- Las claves se cifran con AES-256-GCM antes de guardarse en `PlatformSetting`. La clave de
+  cifrado se deriva de `AUTH_SECRET` (o de `INTEGRATIONS_ENCRYPTION_KEY`, si la defines) y
+  nunca está en la base. Como `AUTH_SECRET` es distinto en cada entorno, Preview no puede
+  descifrar lo que guarda Production, y además ignora esta tabla.
+- El panel nunca vuelve a mostrar una clave guardada: indica si viene del panel o de una
+  variable, y puedes reemplazarla o quitarla.
+- Un valor del panel tiene prioridad sobre la variable antigua del mismo nombre
+  (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…), que sigue sirviendo de respaldo. Un interruptor
+  apagado en el panel apaga el módulo aunque la variable diga `true`.
+- Los cambios se aplican en segundos, sin volver a desplegar (cada instancia relee los
+  ajustes cada 30 segundos).
+- Si cambias `AUTH_SECRET`, las claves guardadas dejan de poder descifrarse: el panel lo
+  indica y basta con volver a escribirlas.
+
+### Motor De IA Por Tarea
 
 Cada tarea (documentos, fichas de proyectos, análisis de ofertas y asistente de empleo)
-puede usar un proveedor distinto. En **Configuración → IA** solo aparecen los proveedores
-con credenciales:
-
-| Proveedor | Variables |
-| --- | --- |
-| Google Gemini | `GEMINI_API_KEYS` (varias claves en rotación), `GEMINI_MODEL` |
-| Anthropic Claude | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (por defecto `claude-opus-5-5`) |
-| OpenAI | `OPENAI_API_KEY`, `OPENAI_MODEL` |
-| Compatible con OpenAI | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL` (Ollama, LM Studio, OpenRouter…) |
-
-Si se retira una credencial, la tarea vuelve al primer proveedor disponible. El chat
-público y la búsqueda semántica de proyectos usan Gemini: sus embeddings
-(`gemini-embedding-001`, 768 dimensiones) obligarían a reindexar todo si cambiaran.
+puede usar un proveedor distinto. Solo aparecen los proveedores con clave; si se retira
+una, la tarea vuelve al primer proveedor disponible. El chat público y la búsqueda
+semántica de proyectos usan Gemini: sus embeddings (`gemini-embedding-001`, 768
+dimensiones) obligarían a reindexar todo si cambiaran.
 
 La API de Claude se factura aparte de los planes de claude.ai. Para aprovechar una
 suscripción Pro o Max, conecta Claude Code al panel por MCP ([job-search.md](job-search.md#claude-code-tu-suscripción)).
@@ -69,8 +90,8 @@ suscripción Pro o Max, conecta Claude Code al panel por MCP ([job-search.md](jo
 3. **Base de datos alojada** — Un proyecto de Supabase (o cualquier PostgreSQL 17 con
    pgvector). Habilita `vector` en el esquema `extensions` antes de migrar.
 
-4. **Despliegue** — Vercel u otro proveedor compatible con OCI (hay `Dockerfile`). Variables
-   mínimas:
+4. **Despliegue** — Vercel u otro proveedor compatible con OCI (hay `Dockerfile`). Solo
+   necesitas estas variables:
 
    | Variable | Valor |
    | --- | --- |
@@ -79,24 +100,16 @@ suscripción Pro o Max, conecta Claude Code al panel por MCP ([job-search.md](jo
    | `DATABASE_URL`, `DIRECT_URL` | Conexión agrupada y de sesión |
    | `AUTH_*`, `ADMIN_GITHUB_ID` | Paso 2 (con una OAuth App por origen) |
    | `CMS_WRITES_ENABLED` | `true` en Production, `false` en Preview |
-   | Un proveedor de IA | Sección 2 |
    | `CRON_SECRET` | Cadena aleatoria para las tareas programadas |
 
    Las migraciones se aplican con el workflow manual **Database Migrations** desde `main`
    (environment `production` con `DIRECT_URL`); Vercel nunca migra durante el build.
    Detalles en [deployment.md](deployment.md).
 
-5. **Funciones opcionales** — Cada una tiene su flag y se ve en Configuración:
-
-   | Flag | Activa |
-   | --- | --- |
-   | `DOCUMENT_GENERATION_ENABLED` | CV público, CV ATS y cartas con IA |
-   | `PROJECT_INTEGRATION_ENABLED`, `PROJECT_RAG_ENABLED` | Proyectos desde GitHub y preguntas sobre ellos ([project-integration.md](project-integration.md)) |
-   | `CHAT_ENABLED` | Chat público para visitantes ([chat.md](chat.md)) |
-   | `CONTACT_DELIVERY_ENABLED` | Formulario de contacto con Resend y Turnstile |
-   | `JOB_SEARCH_ENABLED`, `GMAIL_SYNC_ENABLED`, `MCP_ENABLED` | Búsqueda de empleo, Gmail y Claude Code ([job-search.md](job-search.md)) |
-
-   Todos los flags quedan bloqueados en Preview (`VERCEL_ENV=preview`) aunque se configuren.
+5. **Módulos y servicios** — Entra al panel desplegado y, en **Configuración**, guarda las
+   claves de tus servicios y activa los módulos (sección 2). Las guías de cada función:
+   [project-integration.md](project-integration.md), [chat.md](chat.md) y
+   [job-search.md](job-search.md). En Preview todo queda bloqueado aunque se configure.
 
 6. **Tareas programadas desde GitHub Actions** (opcional) — Los workflows de recuperación de
    proyectos y retención del chat solo corren si defines las variables de repositorio

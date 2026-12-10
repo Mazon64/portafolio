@@ -18,10 +18,11 @@ export async function requestChatFunctions(instruction: string, contents: Functi
     toolConfig: { functionCallingConfig: { mode: "ANY", ...(finalOnly ? { allowedFunctionNames: ["respond"] } : {}) } },
     generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
   });
-  for (const key of getApiKeyAttempts()) {
+  const model = await getDocumentGenerationModel();
+  for (const key of await getApiKeyAttempts()) {
     let response: Response;
     try {
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getDocumentGenerationModel()}:generateContent`, {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body, signal: AbortSignal.timeout(40_000),
       });
     } catch { failures.push("TIMEOUT"); continue; }

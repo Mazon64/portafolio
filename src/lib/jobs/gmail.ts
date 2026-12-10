@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { platformValues } from "@/lib/platform/settings";
+
 // Read-only Gmail access with the owner's own Google OAuth client. Only message
 // metadata (sender, subject, date) and Gmail's snippet are read.
 
@@ -14,17 +16,18 @@ export class GmailAuthError extends Error {
   }
 }
 
-function client() {
-  const id = process.env.GOOGLE_CLIENT_ID?.trim();
-  const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+async function client() {
+  const values = await platformValues(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
+  const id = values.GOOGLE_CLIENT_ID;
+  const secret = values.GOOGLE_CLIENT_SECRET;
   if (!id || !secret) throw new GmailAuthError("Google OAuth client is not configured");
   return { id, secret };
 }
 
-export function gmailAuthorizationUrl(state: string, redirectUri: string) {
+export async function gmailAuthorizationUrl(state: string, redirectUri: string) {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
-    client_id: client().id,
+    client_id: (await client()).id,
     redirect_uri: redirectUri,
     response_type: "code",
     scope: `openid email ${gmailScope}`,
@@ -39,7 +42,7 @@ export function gmailAuthorizationUrl(state: string, redirectUri: string) {
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string().optional(), scope: z.string().default(""), expires_in: z.number().optional() });
 
 async function tokenRequest(body: Record<string, string>) {
-  const { id, secret } = client();
+  const { id, secret } = await client();
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { isJobSearchEnabled } from "@/config/env";
+import { isJobSearchEnabled } from "@/lib/platform/features";
 import { deleteAssistantThread, findOrCreateThread, getAssistantProposal, linkThread, markProposalApplied } from "@/data/assistant";
 import { createApplication, getApplication, readJobSearchProfile, saveOpportunity, setOpportunityRequirements, updateApplication } from "@/data/jobs";
 import { hasLocale, type Locale } from "@/i18n/config";

@@ -104,6 +104,14 @@ model AiSettings {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
+// Service credentials and module switches saved from Settings; secrets are encrypted.
+model PlatformSetting {
+  key       String   @id @db.VarChar(80)
+  value     String
+  secret    Boolean  @default(false)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 model Profile {
   id           String               @id @default(uuid()) @db.Uuid
   slug         String               @unique

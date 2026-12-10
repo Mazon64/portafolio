@@ -5,14 +5,15 @@ import { transformJSONSchema } from "@anthropic-ai/sdk/lib/transform-json-schema
 import type { ZodType } from "zod";
 
 import { DocumentGenerationError } from "@/lib/documents/gemini";
+import { platformValue } from "@/lib/platform/settings";
 import type { AiEffort } from "./settings";
 import type { StructuredImage } from "./structured";
 
 // Models that accept the server-side refusal fallback ("default" routes by category).
 const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
-function client() {
-  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim(), maxRetries: 2, timeout: 180_000 });
+async function client() {
+  return new Anthropic({ apiKey: await platformValue("ANTHROPIC_API_KEY"), maxRetries: 2, timeout: 180_000 });
 }
 
 function failure(error: unknown): DocumentGenerationError {
@@ -51,7 +52,7 @@ export async function generateAnthropicStructured<T>({
     { type: "text", text: JSON.stringify(source) },
   ];
   try {
-    const stream = client().beta.messages.stream({
+    const stream = (await client()).beta.messages.stream({
       model,
       max_tokens: maxTokens,
       system,

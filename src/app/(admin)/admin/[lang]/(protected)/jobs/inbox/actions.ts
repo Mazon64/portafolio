@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { isGmailSyncEnabled, isJobSearchEnabled } from "@/config/env";
+import { isGmailSyncEnabled, isJobSearchEnabled } from "@/lib/platform/features";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { disconnectMailbox, resolveInboxMessage, syncMailbox, type SyncResult } from "@/lib/jobs/mailbox";
@@ -27,7 +27,7 @@ function refresh(formData: FormData) {
 export type SyncState = { status: "idle" | "disabled" | SyncResult["status"]; fetched?: number };
 
 export async function syncMailboxAction(_state: SyncState, formData: FormData): Promise<SyncState> {
-  if (!(await allowed()) || !isGmailSyncEnabled()) return { status: "disabled" };
+  if (!(await allowed()) || !(await isGmailSyncEnabled())) return { status: "disabled" };
   const result = await syncMailbox();
   refresh(formData);
   return result;

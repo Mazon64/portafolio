@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DocumentGenerationError, getApiKeyAttempts, providerRejectionCode, canRetryWithAnotherKey } from "@/lib/documents/gemini";
 import { generateStructured as generateStructuredDocument, resolveStructuredTask } from "@/lib/ai/structured";
 import { generationSignature, type ResolvedAiTask } from "@/lib/ai/settings";
+import { platformValue } from "@/lib/platform/settings";
 import { boundedBody } from "./http";
 import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, narrativeSchema, type ProjectAssets, type ProjectMilestones, type SourceDigest } from "./schemas";
 import type { SourceChunk } from "./github";
@@ -41,7 +42,7 @@ export async function embedTexts(texts: string[], taskType: "RETRIEVAL_DOCUMENT"
     outputDimensionality: EMBEDDING_DIMENSIONS,
   })) });
   const failures: string[] = [];
-  for (const key of getApiKeyAttempts()) {
+  for (const key of await getApiKeyAttempts()) {
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${EMBEDDING_MODEL}:batchEmbedContents`, {
         method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -74,7 +75,7 @@ const isManifest = (path: string) => /(^|\/)(package\.json|pyproject\.toml|requi
 // Gemini can use a lighter digest model; other providers digest with their task model.
 export async function digestModel(resolved?: ResolvedAiTask | null) {
   const task = resolved === undefined ? await resolveStructuredTask("projects") : resolved;
-  if (task?.provider === "gemini") return process.env.GEMINI_DIGEST_MODEL?.trim() || task.model;
+  if (task?.provider === "gemini") return (await platformValue("GEMINI_DIGEST_MODEL")) || task.model;
   return generationSignature(task);
 }
 

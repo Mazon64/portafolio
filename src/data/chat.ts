@@ -16,7 +16,7 @@ export async function findVisitorConversation(tokenHash: string | null) {
   return getPrisma().chatConversation.findFirst({ where: { tokenHash, expiresAt: { gt: new Date() } } });
 }
 export async function createVisitorConversation(tokenHash: string, locale: "es" | "en", restart = false) {
-  if (!chatEnabled()) throw new ChatStateError("expired");
+  if (!(await chatEnabled())) throw new ChatStateError("expired");
   return serializable(async (tx) => {
     const previous = await tx.chatConversation.findUnique({ where: { tokenHash } });
     if (previous && previous.expiresAt.getTime() > Date.now() && !restart) return previous;
@@ -77,7 +77,7 @@ export async function inspectChatRequest(conversation: VisitorConversation, inpu
 }
 
 export async function beginChatTurn(conversation: VisitorConversation, input: ChatInput) {
-  if (!chatEnabled()) throw new ChatStateError("expired");
+  if (!(await chatEnabled())) throw new ChatStateError("expired");
   if (input.conversationId !== conversation.id) throw new ChatStateError("conflict");
   return serializable(async (tx) => {
     const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT id FROM "ChatConversation"
@@ -122,7 +122,7 @@ export async function recentChatHistory(conversation: VisitorConversation, exclu
 }
 
 export async function finishChatTurn(claim: { turnId: string; conversationId: string; lockToken: string }, answer: string, sources: ChatSource[], scope: ChatScope, observedPublicationVersion?: string) {
-  if (!chatEnabled()) throw new ChatStateError("expired");
+  if (!(await chatEnabled())) throw new ChatStateError("expired");
   return serializable(async (tx) => {
     if (governanceEnabled() && observedPublicationVersion !== await publicationVersion(tx)) throw new ChatStateError("conflict");
     const owned = await tx.chatConversation.updateMany({ where: { id: claim.conversationId, lockToken: claim.lockToken, lockUntil: { gt: new Date() }, expiresAt: { gt: new Date() } },
@@ -134,7 +134,7 @@ export async function finishChatTurn(claim: { turnId: string; conversationId: st
 }
 
 export async function failChatTurn(claim: { turnId: string; conversationId: string; lockToken: string }, code: string) {
-  if (!chatEnabled()) return;
+  if (!(await chatEnabled())) return;
   await serializable(async (tx) => {
     const owned = await tx.chatConversation.updateMany({ where: { id: claim.conversationId, lockToken: claim.lockToken }, data: { lockToken: null, lockUntil: null } });
     if (owned.count) await tx.chatTurn.updateMany({ where: { id: claim.turnId, status: "PENDING" }, data: { status: "FAILED", failureCode: code.slice(0, 180) } });

@@ -8,6 +8,7 @@ import { deleteProjectAction } from "./actions";
 import Link from "next/link";
 import { projectIntegrationCopy } from "@/i18n/project-integration";
 import { projectIntegrationEnabled } from "@/lib/projects/configuration";
+import { platformValue } from "@/lib/platform/settings";
 import { Suspense } from "react";
 import { listRepositoryCandidates } from "@/data/admin/project-integration";
 import { PortfolioPilot, RepositoryCandidateList } from "./integration-panel";
@@ -16,9 +17,9 @@ import type { Locale } from "@/i18n/config";
 async function Candidates({ locale }: { locale: Locale }) {
   let data;
   try { data = await listRepositoryCandidates(); } catch { data = { candidates: [], warnings: ["UNAVAILABLE"] }; }
-  const slug = process.env.GITHUB_APP_SLUG?.trim();
+  const slug = await platformValue("GITHUB_APP_SLUG");
   const installUrl = slug && /^[a-z0-9-]{1,100}$/.test(slug) ? `https://github.com/apps/${slug}/installations/new` : null;
-  return <RepositoryCandidateList locale={locale} copy={projectIntegrationCopy[locale]} enabled={projectIntegrationEnabled()} data={data} installUrl={installUrl} />;
+  return <RepositoryCandidateList locale={locale} copy={projectIntegrationCopy[locale]} enabled={await projectIntegrationEnabled()} data={data} installUrl={installUrl} />;
 }
 
 export default async function ProjectsPage({ params }: { params: Promise<{ lang: string }> }) {
@@ -28,7 +29,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ lang:
   const copy = adminCopy[lang].projects;
   return <div>
     <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
-    <PortfolioPilot locale={lang} copy={projectIntegrationCopy[lang]} enabled={projectIntegrationEnabled()} />
+    <PortfolioPilot locale={lang} copy={projectIntegrationCopy[lang]} enabled={await projectIntegrationEnabled()} />
     <Suspense fallback={<p className="my-6 text-sm text-muted-foreground">{projectIntegrationCopy[lang].working}</p>}><Candidates locale={lang} /></Suspense>
     <div className="mt-12 space-y-6">
       {projects.map((project) => <details key={project.id}>

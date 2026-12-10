@@ -58,7 +58,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       staleDocuments,
       syncErrors: latestJobs.filter((job) => job.status === "FAILED").length,
       readOnly: !isCmsWriteEnabled(),
-      missingAi: !anyAiProviderConfigured(),
+      missingAi: !(await anyAiProviderConfigured()),
     },
   };
 }

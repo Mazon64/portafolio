@@ -83,7 +83,8 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-21.1: Imágenes Propias.** Las imágenes se normalizan en el servidor (WebP; SVG saneado para el logo), se guardan en PostgreSQL y se sirven con un identificador nuevo por subida y caché inmutable, sin requerir almacenamiento externo.
 * **RF-21.2: Redes Administrables.** El perfil debe permitir crear, ordenar, ocultar y eliminar redes y enlaces.
 * **RF-21.3: Valores Neutros.** Sin base de datos disponible, el sitio debe usar valores neutros de los diccionarios y `SITE_URL`; el código no debe contener datos personales del propietario.
-* **RF-22: Estado Del Sistema.** Configuración debe mostrar el estado de cada función y el nombre de las variables o flags que faltan, nunca sus valores.
+* **RF-22: Estado Del Sistema.** Configuración debe mostrar el estado de cada función y lo que le falta (un ajuste del panel, enlazado a su campo, o el nombre de una variable de despliegue), nunca sus valores.
+* **RF-22.1: Módulos Y Credenciales Desde El Panel.** Configuración debe permitir activar cada módulo y guardar las credenciales de los servicios (proveedores de IA, Resend, Turnstile, Google, GitHub y almacenamiento) sin volver a desplegar. Las credenciales se cifran en reposo, nunca vuelven al navegador y se pueden reemplazar o quitar. Un valor del panel tiene prioridad sobre la variable del mismo nombre, que sigue funcionando como respaldo. En el hosting solo quedan las variables necesarias antes de entrar al panel o que deben diferir por entorno.
 * **RF-23: Proveedor De IA Por Tarea.** Documentos, fichas de proyectos, análisis de ofertas y asistente de empleo deben poder usar Gemini, Claude, OpenAI o un endpoint compatible con OpenAI. Solo se ofrecen proveedores con credenciales; si una desaparece, la tarea vuelve al primer proveedor disponible. Todas las salidas estructuradas se validan con el mismo esquema sin importar el proveedor.
 * **RF-24: Inicio Orientado A Tareas.** El inicio del panel debe mostrar la configuración pendiente, los avisos que requieren atención y el embudo de postulaciones.
 
@@ -111,8 +112,9 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RNF-02.1:** Las claves de Gemini deben operar como un pool con distribución round-robin y failover acotado entre credenciales, sin exponer valores ni multiplicar errores de solicitud no recuperables.
 * **RNF-03:** Las cookies de sesión deben utilizar `HttpOnly`, `Secure` y `SameSite=Lax`.
 * **RNF-03.1:** Las descargas de URLs externas deben limitarse a HTTPS hacia direcciones públicas, con resolución DNS verificada, redirecciones, tiempo y tamaño acotados.
-* **RNF-03.2:** Los tokens de enlaces privados y de acceso MCP se guardan solo como hash; los tokens de integraciones (Gmail) se cifran con AES-256-GCM.
+* **RNF-03.2:** Los tokens de enlaces privados y de acceso MCP se guardan solo como hash; los tokens de integraciones (Gmail) y las credenciales de servicios guardadas en el panel se cifran con AES-256-GCM.
 * **RNF-03.3:** El contenido de ofertas, correos e imágenes se trata como datos no confiables en todas las instrucciones de IA.
+* **RNF-03.4:** Las credenciales guardadas desde el panel se cifran con una clave que nunca se almacena en la base y que difiere por entorno; Preview no lee ni descifra esos ajustes.
 
 ### 3.2 Rendimiento
 * **RNF-04:** El webhook futuro debe responder en menos de 2000 ms y delegar el procesamiento semántico prolongado.
