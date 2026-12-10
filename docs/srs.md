@@ -100,6 +100,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-31: Asistente.** Una conversación con texto e imágenes debe proponer oportunidades, requisitos, borradores y cambios de estado que solo se aplican con una acción del propietario que revalida la propuesta.
 * **RF-32: Gmail.** Con autorización de solo lectura, el sistema guarda metadatos y extracto de correos de empleo, los clasifica, los asocia a postulaciones y propone cambios de estado; aplicarlos automáticamente es opcional. Desconectar revoca y borra el token.
 * **RF-33: Asistentes Conectados.** Un servidor MCP autenticado con tokens personales revocables debe ofrecer lectura del perfil y del pipeline, creación de oportunidades, puntuaciones, borradores y notas con estado propuesto, sin herramientas de envío ni de cambio de estado.
+* **RF-33.1: Tareas Para Tu Asistente.** Desde una oportunidad o una postulación, el propietario debe poder encargar una evaluación a fondo o la preparación de una postulación a Claude Code o Codex en su computadora. Un programa local reclama la tarea por MCP y el agente guarda solo borradores, puntuaciones y notas. El panel debe mostrar el estado, el progreso, el resumen y si el equipo está conectado, y permitir cancelar, reintentar y quitar tareas. Las credenciales de la suscripción nunca llegan al servidor.
 * **RF-34: Automatización Diaria.** Una tarea programada lee fuentes, puntúa ofertas nuevas, sincroniza Gmail y depura enlaces vencidos.
 
 ---

@@ -68,7 +68,9 @@ Las claves de API de Claude (Claude Console) y de OpenAI (platform.openai.com) s
 por uso, aparte de los planes de claude.ai y ChatGPT. **Modelo local u otro servicio** sirve
 para Ollama, LM Studio u OpenRouter: un modelo local solo es alcanzable si el sitio corre en
 la misma red. Para trabajar con tu suscripción, conecta tu asistente en
-**Configuración → Asistentes** ([job-search.md](job-search.md#asistentes-con-tu-suscripción)).
+**Configuración → Asistentes** ([job-search.md](job-search.md#asistentes-con-tu-suscripción))
+y, para encargar tareas desde el panel, abre el programa de tareas en tu computadora
+([job-search.md](job-search.md#tareas-desde-el-panel)).
 
 ## 3. Hacer Un Fork
 
