@@ -2,6 +2,7 @@ import type { Locale } from "../config";
 
 import { contentCopy } from "./content";
 import { documentsCopy } from "./documents";
+import { jobsCopy } from "./jobs";
 import { shellCopy } from "./shell";
 import { siteCopy } from "./site";
 import { systemCopy } from "./system";
@@ -11,6 +12,7 @@ function compose<L extends Locale>(locale: L) {
     ...shellCopy[locale],
     ...contentCopy[locale],
     ...documentsCopy[locale],
+    ...jobsCopy[locale],
     ...siteCopy[locale],
     ...systemCopy[locale],
   };

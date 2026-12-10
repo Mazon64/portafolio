@@ -369,7 +369,7 @@ export class ApplicationNotFoundError extends Error {
 }
 
 // The ATS CV takes the draft identifier, so saving the same draft twice is a no-op.
-async function attachApplicationArtifacts(input: Parameters<typeof createApplicationArtifacts>[0] & { applicationId: string }) {
+export async function attachApplicationArtifacts(input: Parameters<typeof createApplicationArtifacts>[0] & { applicationId: string; source?: "USER" | "MCP" }) {
   try {
     return await withSerializationRetry(() => getPrisma().$transaction(async (tx) => {
       if (governanceEnabled() && input.publicationVersion !== await publicationVersion(tx)) throw new Error("Publication changed");
@@ -382,7 +382,7 @@ async function attachApplicationArtifacts(input: Parameters<typeof createApplica
         data: { applicationId: application.id, kind: DocumentKind.COVER_LETTER, publicationVersion: input.publicationVersion, locale: input.locale, title: input.coverTitle, content: input.coverContent, sourceHash: input.sourceHash, model: input.model },
       });
       await tx.jobApplicationEvent.create({
-        data: { applicationId: application.id, kind: "DOCUMENT_ADDED", source: "USER", data: { documents: [input.atsTitle, input.coverTitle] } },
+        data: { applicationId: application.id, kind: "DOCUMENT_ADDED", source: input.source ?? "USER", data: { documents: [input.atsTitle, input.coverTitle] } },
       });
       await tx.jobApplication.update({ where: { id: application.id }, data: { updatedAt: new Date() } });
       return application;

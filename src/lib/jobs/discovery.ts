@@ -56,6 +56,8 @@ type Scorable = { id: string; title: string; company: string; description: strin
 
 async function scoreOne(row: Scorable, context: ScoringContext): Promise<boolean> {
   const listing = { ...row, workMode: row.workMode.toLowerCase() as JobWorkModeName };
+  // A score saved from Claude Code is kept until the owner asks to score again.
+  if (row.matchHash?.startsWith("mcp:")) return false;
   const hash = matchHash(listing, context.criteria, context.candidate, context.signature);
   if (row.matchHash === hash) return false;
   const generated = await generateStructured({

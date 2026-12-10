@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { jobPortals, jobWorkModes } from "./normalize";
+import { jobPortals, jobWorkModes } from "./vocabulary";
 
 // Client-safe schemas shared by extraction, the assistant, MCP and the admin forms.
 

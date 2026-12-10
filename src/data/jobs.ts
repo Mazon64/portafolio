@@ -631,7 +631,7 @@ export type SharedDocument = { artifactId: string; kind: DocumentKind; locale: A
 
 // Resolves a link for the public page. Each distinct visitor counts once; the
 // first visit adds a "CV viewed" event to the application's timeline.
-export async function openShareLink(token: string, visitorHash: string): Promise<SharedDocument | null> {
+export async function openShareLink(token: string, visitorHash: string | null): Promise<SharedDocument | null> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) return null;
   const hash = hashSecretToken(token);
   try {
@@ -641,7 +641,7 @@ export async function openShareLink(token: string, visitorHash: string): Promise
         include: { artifact: { select: { id: true, kind: true, locale: true, title: true, content: true } } },
       });
       if (!link || link.revokedAt || link.expiresAt.getTime() <= Date.now()) return null;
-      const view = await tx.shareLinkView.createMany({ data: [{ linkId: link.id, visitorHash }], skipDuplicates: true });
+      const view = visitorHash ? await tx.shareLinkView.createMany({ data: [{ linkId: link.id, visitorHash }], skipDuplicates: true }) : { count: 0 };
       if (view.count === 1) {
         const now = new Date();
         await tx.shareLink.update({ where: { id: link.id }, data: { viewCount: { increment: 1 }, lastViewedAt: now, firstViewedAt: link.firstViewedAt ?? now } });
@@ -673,7 +673,7 @@ export async function jobSearchOverview(now = new Date()) {
   try {
     const prisma = getPrisma();
     const [byStatus, newMatches, followUps, pendingMail] = await Promise.all([
-      prisma.jobApplication.groupBy({ by: ["status"], _count: { _all: true }, where: { OR: [{ opportunityId: { not: null } }, { events: { some: {} } }] } }),
+      prisma.jobApplication.groupBy({ by: ["status"], _count: { _all: true } }),
       prisma.jobOpportunity.count({ where: { status: JobOpportunityStatus.NEW, match: { path: ["score"], gte: 70 } } }),
       prisma.jobApplication.count({ where: { nextFollowUpAt: { lte: now }, status: { in: [JobApplicationStatus.APPLIED, JobApplicationStatus.IN_PROCESS] } } }),
       prisma.mailboxMessage.count({ where: { status: "PENDING" } }),
@@ -684,4 +684,19 @@ export async function jobSearchOverview(now = new Date()) {
     if (isJobSchemaMissing(error)) return { available: false as const, funnel: {}, newMatches: 0, followUps: 0, pendingMail: 0 };
     throw error;
   }
+}
+
+// Saved messages of an application, as plain text for the send panel.
+export async function applicationMessages(applicationId: string) {
+  const rows = await guard(() => getPrisma().documentArtifact.findMany({
+    where: { applicationId, kind: DocumentKind.MESSAGE },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, title: true, content: true },
+  }));
+  return rows.flatMap((row) => {
+    const content = row.content as Record<string, unknown> | null;
+    if (!content || typeof content.body !== "string") return [];
+    const parts = [content.greeting, content.body, [content.closing, content.name].filter(Boolean).join("\n")].filter((part) => typeof part === "string" && part);
+    return [{ id: row.id, title: row.title, channel: String(content.channel ?? "other"), subject: typeof content.subject === "string" ? content.subject : "", text: parts.join("\n\n") }];
+  });
 }
