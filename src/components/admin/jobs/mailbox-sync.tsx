@@ -5,10 +5,11 @@ import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { syncMailboxAction, type SyncState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/inbox/actions";
-import type { AdminCopy } from "@/i18n/admin";
+import { jobsCopy } from "@/i18n/admin/jobs";
 import type { Locale } from "@/i18n/config";
 
-export function MailboxSyncButton({ locale, copy }: { locale: Locale; copy: AdminCopy["jobs"] }) {
+export function MailboxSyncButton({ locale }: { locale: Locale }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<SyncState, FormData>(syncMailboxAction, { status: "idle" });
   const i = copy.inbox;
   return (

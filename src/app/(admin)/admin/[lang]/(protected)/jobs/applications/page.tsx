@@ -3,7 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { EmptyState, SectionCard, fieldClassName } from "@/components/admin/ui";
-import { formatDate, Meta, ScoreBadge } from "@/components/admin/jobs/job-ui";
+import { formatDate, Meta, requestTime, ScoreBadge } from "@/components/admin/jobs/job-ui";
 import { ManualApplicationForm } from "@/components/admin/jobs/manual-application-form";
 import { Button } from "@/components/ui/button";
 import { listApplications, type ApplicationSummary } from "@/data/jobs";
@@ -18,7 +18,7 @@ export default async function ApplicationsPage({ params, searchParams }: { param
   const q = z.string().trim().max(120).catch("").parse(query.q ?? "");
   const applications = await listApplications({ query: q || undefined });
   const closed = applications.filter((item) => !activeApplicationStatuses.includes(item.status));
-  const now = Date.now();
+  const now = requestTime();
 
   return (
     <div className="grid items-start gap-8 2xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -62,7 +62,7 @@ export default async function ApplicationsPage({ params, searchParams }: { param
         )}
       </div>
       <SectionCard title={copy.applications.newTitle} description={copy.applications.newDescription}>
-        <ManualApplicationForm locale={lang} copy={copy} />
+        <ManualApplicationForm locale={lang} />
       </SectionCard>
     </div>
   );

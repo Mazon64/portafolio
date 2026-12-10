@@ -7,10 +7,11 @@ import { useActionState, useEffect } from "react";
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { importOpportunityAction, runDiscoveryAction, type DiscoveryState, type ImportState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/actions";
-import type { AdminCopy } from "@/i18n/admin";
+import { jobsCopy } from "@/i18n/admin/jobs";
 import type { Locale } from "@/i18n/config";
 
-export function ImportOpportunityForm({ locale, copy }: { locale: Locale; copy: AdminCopy["jobs"] }) {
+export function ImportOpportunityForm({ locale }: { locale: Locale }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<ImportState, FormData>(importOpportunityAction, { status: "idle" });
   const router = useRouter();
   useEffect(() => {
@@ -48,7 +49,8 @@ export function ImportOpportunityForm({ locale, copy }: { locale: Locale; copy: 
   );
 }
 
-export function RunDiscoveryForm({ locale, copy }: { locale: Locale; copy: AdminCopy["jobs"] }) {
+export function RunDiscoveryForm({ locale }: { locale: Locale }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<DiscoveryState, FormData>(runDiscoveryAction, { status: "idle" });
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">

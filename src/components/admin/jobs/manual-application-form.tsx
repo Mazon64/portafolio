@@ -6,11 +6,12 @@ import { useActionState } from "react";
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { createApplicationAction, type FormState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/actions";
-import type { AdminCopy } from "@/i18n/admin";
+import { jobsCopy } from "@/i18n/admin/jobs";
 import type { Locale } from "@/i18n/config";
 import { applicationChannels } from "@/lib/jobs/schemas";
 
-export function ManualApplicationForm({ locale, copy }: { locale: Locale; copy: AdminCopy["jobs"] }) {
+export function ManualApplicationForm({ locale }: { locale: Locale }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<FormState, FormData>(createApplicationAction, { status: "idle" });
   const a = copy.applications;
   return (

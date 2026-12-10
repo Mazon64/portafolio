@@ -13,7 +13,7 @@ import {
   TextDocumentPanel,
   type SendContext,
 } from "@/components/admin/jobs/application-panels";
-import { formatDate, Meta, ScoreBadge } from "@/components/admin/jobs/job-ui";
+import { formatDate, Meta, requestTime, ScoreBadge } from "@/components/admin/jobs/job-ui";
 import { Badge, SectionCard } from "@/components/admin/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { isDocumentGenerationEnabled } from "@/config/env";
@@ -60,7 +60,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
     signature: { email: portfolio.profile.email, portfolio: identity.domain ?? identity.siteUrl, social: portfolio.profile.socialLinks.map((link) => `${link.label}: ${link.url}`) },
     sharing: profile.sharing,
   };
-  const now = Date.now();
+  const now = requestTime();
 
   return (
     <div className="space-y-6">
@@ -106,22 +106,22 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
               <div>
                 <h3 className="font-semibold">{d.generateTitle}</h3>
                 <p className="mt-1 mb-4 text-sm leading-6 text-muted-foreground">{d.generateDescription}</p>
-                <GenerateDocumentsPanel locale={lang} copy={copy} documentsCopy={all.documents} applicationId={application.id} defaultLocale={application.locale} enabled={generationEnabled} />
+                <GenerateDocumentsPanel locale={lang} documentsCopy={all.documents} applicationId={application.id} defaultLocale={application.locale} enabled={generationEnabled} />
               </div>
               <div>
                 <h3 className="font-semibold">{d.textTitle}</h3>
                 <p className="mt-1 mb-4 text-sm leading-6 text-muted-foreground">{d.textDescription}</p>
-                <TextDocumentPanel locale={lang} copy={copy} applicationId={application.id} defaultLocale={application.locale} enabled={generationEnabled} />
+                <TextDocumentPanel locale={lang} applicationId={application.id} defaultLocale={application.locale} enabled={generationEnabled} />
               </div>
             </div>
           </SectionCard>
 
           <SectionCard id="send" title={d.sendTitle} description={d.sendDescription}>
-            <SendPanel locale={lang} copy={copy} context={sendContext} />
+            <SendPanel locale={lang} context={sendContext} />
           </SectionCard>
 
           <SectionCard id="timeline" title={d.timelineTitle}>
-            <NoteForm locale={lang} copy={copy} applicationId={application.id} />
+            <NoteForm locale={lang} applicationId={application.id} />
             <ol className="mt-6 space-y-4 border-l border-border pl-5">
               {application.events.map((event) => <TimelineItem key={event.id} event={event} application={application} locale={lang} copy={copy} />)}
             </ol>
@@ -130,7 +130,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
 
         <aside className="space-y-6">
           <SectionCard title={d.overview}>
-            <OverviewForm key={application.updatedAt} locale={lang} copy={copy} application={application} />
+            <OverviewForm key={application.updatedAt} locale={lang} application={application} />
           </SectionCard>
 
           <SectionCard title={d.sharedTitle}>
@@ -164,7 +164,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
                 })}
               </ul>
             ) : <p className="mb-5 text-sm text-muted-foreground">{d.noLinks}</p>}
-            <ShareLinkCreator locale={lang} copy={copy} applicationId={application.id} artifacts={artifacts} defaultDays={profile.sharing.linkExpiryDays} />
+            <ShareLinkCreator locale={lang} applicationId={application.id} artifacts={artifacts} defaultDays={profile.sharing.linkExpiryDays} />
           </SectionCard>
 
           {application.opportunity?.requirements.length ? (

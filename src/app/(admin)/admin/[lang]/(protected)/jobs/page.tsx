@@ -70,10 +70,10 @@ export default async function OpportunitiesPage({ params, searchParams }: { para
 
       <aside className="space-y-6 xl:sticky xl:top-6">
         <SectionCard title={copy.opportunities.importTitle} description={copy.opportunities.importDescription}>
-          <ImportOpportunityForm locale={lang} copy={copy} />
+          <ImportOpportunityForm locale={lang} />
         </SectionCard>
         <SectionCard title={copy.opportunities.runTitle} description={copy.search.sourcesDescription}>
-          <RunDiscoveryForm locale={lang} copy={copy} />
+          <RunDiscoveryForm locale={lang} />
         </SectionCard>
       </aside>
     </div>

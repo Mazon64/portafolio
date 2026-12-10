@@ -2,7 +2,7 @@
 
 import { CheckIcon, CopyIcon, LinkIcon, LoaderCircleIcon, MailIcon, SaveIcon, SendIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
 } from "@/app/(admin)/admin/[lang]/(protected)/jobs/actions";
 import { ApplicationDraftEditor, GenerationStatus } from "@/app/(admin)/admin/[lang]/(protected)/documents/document-workspace";
 import type { AdminCopy } from "@/i18n/admin";
+import { jobsCopy } from "@/i18n/admin/jobs";
 import type { Locale } from "@/i18n/config";
 import { customPurposes, messageChannels, messageLimits, type MessageChannel } from "@/lib/documents/schemas";
 import { jobPortals } from "@/lib/jobs/vocabulary";
@@ -62,11 +63,11 @@ export function CopyButton({ value, copy }: { value: string; copy: Pick<JobsCopy
 
 // ---------------------------------------------------------------------------
 
-export function OverviewForm({ locale, copy, application }: {
+export function OverviewForm({ locale, application }: {
   locale: Locale;
-  copy: JobsCopy;
   application: { id: string; updatedAt: string; status: ApplicationStatusName; channel: ApplicationChannelName | null; portal: JobPortalName | null; contactName: string | null; contactEmail: string | null; nextFollowUpAt: string | null };
 }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<FormState, FormData>(updateApplicationAction, { status: "idle" });
   useRefreshOn(["success"], state.status);
   const d = copy.detail;
@@ -111,14 +112,16 @@ export function OverviewForm({ locale, copy, application }: {
   );
 }
 
-export function NoteForm({ locale, copy, applicationId }: { locale: Locale; copy: JobsCopy; applicationId: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(addNoteAction, { status: "idle" });
-  const [key, setKey] = useState(0);
-  useEffect(() => {
-    if (state.status === "success") setKey((value) => value + 1);
-  }, [state]);
+export function NoteForm({ locale, applicationId }: { locale: Locale; applicationId: string }) {
+  const copy = jobsCopy[locale].jobs;
+  const form = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState<FormState, FormData>(async (previous, formData) => {
+    const result = await addNoteAction(previous, formData);
+    if (result.status === "success") form.current?.reset();
+    return result;
+  }, { status: "idle" });
   return (
-    <form key={key} action={action} className="space-y-3">
+    <form ref={form} action={action} className="space-y-3">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="id" value={applicationId} />
       <label className="block text-sm font-medium">
@@ -131,7 +134,8 @@ export function NoteForm({ locale, copy, applicationId }: { locale: Locale; copy
   );
 }
 
-export function ShareLinkCreator({ locale, copy, applicationId, artifacts, defaultDays }: { locale: Locale; copy: JobsCopy; applicationId: string; artifacts: ArtifactOption[]; defaultDays: number }) {
+export function ShareLinkCreator({ locale, applicationId, artifacts, defaultDays }: { locale: Locale; applicationId: string; artifacts: ArtifactOption[]; defaultDays: number }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<ShareState, FormData>(createShareLinkAction, { status: "idle" });
   const d = copy.detail;
   if (!artifacts.length) return null;
@@ -168,7 +172,8 @@ export function ShareLinkCreator({ locale, copy, applicationId, artifacts, defau
 // ---------------------------------------------------------------------------
 // Documents
 
-export function GenerateDocumentsPanel({ locale, copy, documentsCopy, applicationId, defaultLocale, enabled }: { locale: Locale; copy: JobsCopy; documentsCopy: AdminCopy["documents"]; applicationId: string; defaultLocale: Locale; enabled: boolean }) {
+export function GenerateDocumentsPanel({ locale, documentsCopy, applicationId, defaultLocale, enabled }: { locale: Locale; documentsCopy: AdminCopy["documents"]; applicationId: string; defaultLocale: Locale; enabled: boolean }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<ApplicationDocumentsState, FormData>(generateApplicationDocumentsAction, { status: "idle" });
   const d = copy.detail;
   return (
@@ -194,7 +199,8 @@ export function GenerateDocumentsPanel({ locale, copy, documentsCopy, applicatio
   );
 }
 
-export function TextDocumentPanel({ locale, copy, applicationId, defaultLocale, enabled }: { locale: Locale; copy: JobsCopy; applicationId: string; defaultLocale: Locale; enabled: boolean }) {
+export function TextDocumentPanel({ locale, applicationId, defaultLocale, enabled }: { locale: Locale; applicationId: string; defaultLocale: Locale; enabled: boolean }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<TextDocumentState, FormData>(generateTextDocumentAction, { status: "idle" });
   const [kind, setKind] = useState<"message" | "custom">("message");
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -333,7 +339,8 @@ export type SendContext = {
   sharing: { email: boolean; portfolioUrl: boolean; socialLinks: boolean; linkExpiryDays: number };
 };
 
-export function SendPanel({ locale, copy, context }: { locale: Locale; copy: JobsCopy; context: SendContext }) {
+export function SendPanel({ locale, context }: { locale: Locale; context: SendContext }) {
+  const copy = jobsCopy[locale].jobs;
   const [mode, setMode] = useState<"email" | "manual">(context.defaultChannel === "email" || (context.contactEmail && !context.defaultChannel) ? "email" : "manual");
   const d = copy.detail;
   return (

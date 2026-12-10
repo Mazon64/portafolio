@@ -14,8 +14,9 @@ export async function saveAiSettingsAction(state: AiSettingsState, formData: For
   }
   if (!isCmsWriteEnabled()) return { ...state, status: "disabled" };
 
+  // A task missing from the form keeps its default provider.
   const raw = Object.fromEntries(
-    aiTasks.map((task) => [
+    aiTasks.filter((task) => formData.has(`${task}Provider`)).map((task) => [
       task,
       {
         provider: formData.get(`${task}Provider`),

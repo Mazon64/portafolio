@@ -90,7 +90,7 @@ export default async function AssistantPage({ params, searchParams }: { params: 
             <EmptyState icon={<SparklesIcon />} title={a.emptyTitle} description={a.emptyDescription} />
           )}
         </SectionCard>
-        <AssistantComposer locale={lang} copy={copy} threadId={active?.id ?? null} applicationId={active ? null : application?.id ?? null} opportunityId={active ? null : opportunity?.id ?? null} />
+        <AssistantComposer locale={lang} threadId={active?.id ?? null} applicationId={active ? null : application?.id ?? null} opportunityId={active ? null : opportunity?.id ?? null} />
       </div>
     </div>
   );

@@ -233,7 +233,8 @@ export const tools = [
 
 export function toolDescriptors() {
   return tools.map((item) => {
-    const { $schema: _schema, ...inputSchema } = z.toJSONSchema(item.input, { io: "input" }) as Record<string, unknown>;
+    const inputSchema = z.toJSONSchema(item.input, { io: "input" }) as Record<string, unknown>;
+    delete inputSchema.$schema;
     return {
       name: item.name,
       title: item.title,

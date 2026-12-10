@@ -18,7 +18,7 @@ export default async function JobSearchSettingsPage({ params }: { params: Promis
   return (
     <div className="space-y-6">
       <SectionCard id="profile" title={s.profileTitle} description={s.profileDescription}>
-        <SearchProfileForm locale={lang} copy={copy} profile={profile} />
+        <SearchProfileForm locale={lang} profile={profile} />
       </SectionCard>
       <SectionCard id="sources" title={s.sourcesTitle} description={s.sourcesDescription}>
         {sources.length ? (
@@ -47,7 +47,7 @@ export default async function JobSearchSettingsPage({ params }: { params: Promis
             ))}
           </ul>
         ) : <p className="mb-6 text-sm text-muted-foreground">{s.noSources}</p>}
-        <SourceForm locale={lang} copy={copy} />
+        <SourceForm locale={lang} />
       </SectionCard>
       <SectionCard title={s.mcpTitle} description={s.mcpDescription}>
         <Link href={`/admin/${lang}/settings#mcp`} className={buttonVariants({ variant: "outline" })}>{s.mcpLink}</Link>

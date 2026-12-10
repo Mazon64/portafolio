@@ -7,13 +7,14 @@ import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { createSourceAction, saveSearchProfileAction, type FormState, type SourceState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/actions";
 import type { JobSearchProfileData } from "@/data/jobs";
-import type { AdminCopy } from "@/i18n/admin";
+import { jobsCopy } from "@/i18n/admin/jobs";
 import type { Locale } from "@/i18n/config";
 import { jobWorkModes } from "@/lib/jobs/vocabulary";
 
 const sourceKinds = ["greenhouse", "lever", "ashby", "feed"] as const;
 
-export function SearchProfileForm({ locale, copy, profile }: { locale: Locale; copy: AdminCopy["jobs"]; profile: JobSearchProfileData }) {
+export function SearchProfileForm({ locale, profile }: { locale: Locale; profile: JobSearchProfileData }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<FormState, FormData>(saveSearchProfileAction, { status: "idle" });
   const s = copy.search;
   const d = copy.detail;
@@ -59,7 +60,8 @@ export function SearchProfileForm({ locale, copy, profile }: { locale: Locale; c
   );
 }
 
-export function SourceForm({ locale, copy }: { locale: Locale; copy: AdminCopy["jobs"] }) {
+export function SourceForm({ locale }: { locale: Locale }) {
+  const copy = jobsCopy[locale].jobs;
   const [state, action, pending] = useActionState<SourceState, FormData>(createSourceAction, { status: "idle" });
   const [kind, setKind] = useState<(typeof sourceKinds)[number]>("greenhouse");
   const s = copy.search;

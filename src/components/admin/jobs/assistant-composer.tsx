@@ -7,7 +7,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { sendAssistantMessageAction, type AssistantState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/assistant/actions";
-import type { AdminCopy } from "@/i18n/admin";
+import { jobsCopy } from "@/i18n/admin/jobs";
 import type { Locale } from "@/i18n/config";
 
 const maxImages = 4;
@@ -26,10 +26,18 @@ async function shrink(file: File): Promise<File> {
   return blob ? new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }) : file;
 }
 
-export function AssistantComposer({ locale, copy, threadId, applicationId, opportunityId }: { locale: Locale; copy: AdminCopy["jobs"]; threadId: string | null; applicationId: string | null; opportunityId: string | null }) {
-  const [state, action, pending] = useActionState<AssistantState, FormData>(sendAssistantMessageAction, { status: "idle" });
+export function AssistantComposer({ locale, threadId, applicationId, opportunityId }: { locale: Locale; threadId: string | null; applicationId: string | null; opportunityId: string | null }) {
+  const copy = jobsCopy[locale].jobs;
   const [text, setText] = useState("");
   const [images, setImages] = useState<File[]>([]);
+  const [state, action, pending] = useActionState<AssistantState, FormData>(async (previous, formData) => {
+    const result = await sendAssistantMessageAction(previous, formData);
+    if (result.status === "success") {
+      setText("");
+      setImages([]);
+    }
+    return result;
+  }, { status: "idle" });
   const [imageError, setImageError] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -37,8 +45,6 @@ export function AssistantComposer({ locale, copy, threadId, applicationId, oppor
 
   useEffect(() => {
     if (state.status !== "success") return;
-    setText("");
-    setImages([]);
     if (state.threadId && state.threadId !== threadId) router.replace(`/admin/${locale}/jobs/assistant?thread=${state.threadId}`, { scroll: false });
     else router.refresh();
   }, [locale, router, state, threadId]);

@@ -30,3 +30,8 @@ export function Meta({ items }: { items: Array<ReactNode | null | false | undefi
     </p>
   );
 }
+
+// The time of the current request, for overdue badges in server components.
+export function requestTime() {
+  return Date.now();
+}

@@ -36,7 +36,7 @@ export default async function InboxPage({ params, searchParams }: { params: Prom
               {mailbox.status === "error" ? <p className="mt-1 text-destructive">{i.needsReconnect}</p> : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {mailbox.status === "error" ? <a href={`/api/integrations/google/start?lang=${lang}`} className={buttonVariants()}><MailIcon />{i.connect}</a> : <MailboxSyncButton locale={lang} copy={copy} />}
+              {mailbox.status === "error" ? <a href={`/api/integrations/google/start?lang=${lang}`} className={buttonVariants()}><MailIcon />{i.connect}</a> : <MailboxSyncButton locale={lang} />}
               <form action={disconnectMailboxAction}>
                 <input type="hidden" name="lang" value={lang} />
                 <Button type="submit" variant="ghost">{i.disconnect}</Button>
