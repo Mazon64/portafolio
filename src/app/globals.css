@@ -136,6 +136,12 @@
   }
 }
 
+/* The mobile menu is modal: while it is open the chat launcher would sit above it
+   and cover the language and theme controls in its footer. */
+body:has([data-slot="sheet-content"]) #chat {
+  visibility: hidden;
+}
+
 @page {
   size: auto;
   margin: 14mm;
