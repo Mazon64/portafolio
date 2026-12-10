@@ -52,7 +52,8 @@ export function normalizeJobUrl(value: string): string | null {
     for (const key of [...url.searchParams.keys()]) if (trackingParameter.test(key)) url.searchParams.delete(key);
     url.searchParams.sort();
     // LinkedIn postings share one canonical path per job id.
-    const linkedin = url.hostname.endsWith("linkedin.com") ? url.pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d+)/) : null;
+    const onLinkedin = url.hostname === "linkedin.com" || url.hostname.endsWith(".linkedin.com");
+    const linkedin = onLinkedin ? url.pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d+)/) : null;
     if (linkedin) return `https://linkedin.com/jobs/view/${linkedin[1]}`;
     const path = url.pathname.replace(/\/+$/, "") || "/";
     return `${url.origin}${path}${url.search}`;

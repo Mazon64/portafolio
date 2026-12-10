@@ -26,10 +26,35 @@ async function shrink(file: File): Promise<File> {
   return blob ? new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }) : file;
 }
 
+type Attachment = { id: string; file: File };
+
+// Thumbnails are painted on a canvas: no object URL to create, revoke or leak.
+function Thumbnail({ file }: { file: File }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    createImageBitmap(file).then((bitmap) => {
+      const target = canvas.current;
+      if (!cancelled && target) {
+        const size = 160;
+        const scale = Math.max(size / bitmap.width, size / bitmap.height);
+        const width = bitmap.width * scale;
+        const height = bitmap.height * scale;
+        target.width = size;
+        target.height = size;
+        target.getContext("2d")?.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
+      }
+      bitmap.close();
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [file]);
+  return <canvas ref={canvas} aria-hidden="true" className="size-20 rounded-lg border border-border bg-muted" />;
+}
+
 export function AssistantComposer({ locale, threadId, applicationId, opportunityId }: { locale: Locale; threadId: string | null; applicationId: string | null; opportunityId: string | null }) {
   const copy = jobsCopy[locale].jobs;
   const [text, setText] = useState("");
-  const [images, setImages] = useState<File[]>([]);
+  const [images, setImages] = useState<Attachment[]>([]);
   const [state, action, pending] = useActionState<AssistantState, FormData>(async (previous, formData) => {
     const result = await sendAssistantMessageAction(previous, formData);
     if (result.status === "success") {
@@ -49,16 +74,13 @@ export function AssistantComposer({ locale, threadId, applicationId, opportunity
     else router.refresh();
   }, [locale, router, state, threadId]);
 
-  const previews = images.map((file) => ({ file, url: URL.createObjectURL(file) }));
-  useEffect(() => () => previews.forEach((preview) => URL.revokeObjectURL(preview.url)));
-
   async function addFiles(list: FileList | null) {
     if (!list) return;
     setImageError(false);
     const accepted = [...list].filter((file) => file.type.startsWith("image/") && file.size <= maxInputBytes);
     if (accepted.length !== list.length) setImageError(true);
     const shrunk = await Promise.all(accepted.slice(0, maxImages - images.length).map((file) => shrink(file).catch(() => file)));
-    setImages((current) => [...current, ...shrunk].slice(0, maxImages));
+    setImages((current) => [...current, ...shrunk.map((file) => ({ id: crypto.randomUUID(), file }))].slice(0, maxImages));
   }
 
   function submit() {
@@ -68,7 +90,7 @@ export function AssistantComposer({ locale, threadId, applicationId, opportunity
     formData.set("applicationId", applicationId ?? "");
     formData.set("opportunityId", opportunityId ?? "");
     formData.set("text", text);
-    images.forEach((file) => formData.append("images", file));
+    images.forEach(({ file }) => formData.append("images", file));
     startTransition(() => action(formData));
   }
 
@@ -93,13 +115,12 @@ export function AssistantComposer({ locale, threadId, applicationId, opportunity
           className={`${fieldClassName} mt-0`}
         />
       </label>
-      {previews.length ? (
+      {images.length ? (
         <ul className="flex flex-wrap gap-2">
-          {previews.map((preview, index) => (
-            <li key={preview.url} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview.url} alt="" className="size-20 rounded-lg border border-border object-cover" />
-              <button type="button" onClick={() => setImages(images.filter((_, position) => position !== index))} className="absolute -top-2 -right-2 rounded-full border border-border bg-background p-0.5" aria-label={`${copy.detail.discard} ${preview.file.name}`}>
+          {images.map((image) => (
+            <li key={image.id} className="relative">
+              <Thumbnail file={image.file} />
+              <button type="button" onClick={() => setImages(images.filter((item) => item.id !== image.id))} className="absolute -top-2 -right-2 rounded-full border border-border bg-background p-0.5" aria-label={`${copy.detail.discard} ${image.file.name}`}>
                 <XIcon className="size-3.5" />
               </button>
             </li>
