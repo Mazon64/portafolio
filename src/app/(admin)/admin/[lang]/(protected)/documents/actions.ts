@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { revalidatePath, updateTag } from "next/cache";
 
-import { isCmsWriteEnabled, isDocumentGenerationEnabled } from "@/config/env";
+import { isCmsWriteEnabled } from "@/config/env";
+import { isDocumentGenerationEnabled } from "@/lib/platform/features";
 import {
   saveAiContext,
   deleteDocumentArtifact,
@@ -130,7 +131,7 @@ export async function generatePublicCvAction(
   formData: FormData,
 ): Promise<DocumentActionState> {
   if (!(await canWrite())) return { status: "disabled" };
-  if (!isDocumentGenerationEnabled()) return { status: "unavailable" };
+  if (!(await isDocumentGenerationEnabled())) return { status: "unavailable" };
   const locale = z.enum(["es", "en"]).safeParse(formData.get("locale"));
   if (!locale.success) return { status: "invalid" };
   try {
@@ -147,7 +148,7 @@ export async function savePublicCvDraftAction(
   formData: FormData,
 ): Promise<DocumentActionState> {
   if (!(await canWrite())) return { status: "disabled" };
-  if (!isDocumentGenerationEnabled()) return { status: "unavailable" };
+  if (!(await isDocumentGenerationEnabled())) return { status: "unavailable" };
   const metadata = draftMetadataSchema.safeParse({
     draftId: formData.get("draftId"),
     locale: formData.get("locale"),
@@ -187,7 +188,7 @@ export async function generateApplicationAction(
   formData: FormData,
 ): Promise<DocumentActionState> {
   if (!(await canWrite())) return { status: "disabled" };
-  if (!isDocumentGenerationEnabled()) return { status: "unavailable" };
+  if (!(await isDocumentGenerationEnabled())) return { status: "unavailable" };
   const result = applicationDocumentSchema.safeParse({
     locale: formData.get("locale"),
     company: formData.get("company"),
@@ -215,7 +216,7 @@ export async function saveApplicationDocumentsAction(
   formData: FormData,
 ): Promise<DocumentActionState> {
   if (!(await canWrite())) return { status: "disabled" };
-  if (!isDocumentGenerationEnabled()) return { status: "unavailable" };
+  if (!(await isDocumentGenerationEnabled())) return { status: "unavailable" };
   const metadata = draftMetadataSchema.safeParse({
     draftId: formData.get("draftId"),
     locale: formData.get("locale"),
@@ -254,7 +255,8 @@ export async function saveApplicationDocumentsAction(
     paragraphs: paragraphs(formData.get("paragraphs")),
     closing: formData.get("closing"),
   });
-  if (!metadata.success || !application.success || !ats.success || !cover.success) {
+  const applicationId = z.union([z.literal(""), z.uuid()]).safeParse(formData.get("applicationId") ?? "");
+  if (!metadata.success || !application.success || !ats.success || !cover.success || !applicationId.success) {
     return { status: "invalid" };
   }
   try {
@@ -263,6 +265,7 @@ export async function saveApplicationDocumentsAction(
         ...application.data,
         sourceUrl: application.data.sourceUrl || null,
         notes: application.data.notes || null,
+        applicationId: applicationId.data || null,
       },
       draftId: metadata.data.draftId,
       sourceHash: metadata.data.sourceHash,

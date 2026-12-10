@@ -1,6 +1,8 @@
 import "server-only";
 import { isCmsWriteEnabled } from "@/config/env";
+import { geminiConfigured } from "@/lib/ai/providers";
+import { platformFlag } from "@/lib/platform/settings";
 
-export function chatEnabled() {
-  return isCmsWriteEnabled() && process.env.CHAT_ENABLED?.trim() === "true" && Boolean(process.env.GEMINI_API_KEYS?.trim());
+export async function chatEnabled(): Promise<boolean> {
+  return isCmsWriteEnabled() && (await platformFlag("CHAT_ENABLED")) && (await geminiConfigured());
 }

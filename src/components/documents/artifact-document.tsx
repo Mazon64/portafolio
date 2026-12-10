@@ -1,4 +1,4 @@
-import type { AtsArtifact, CoverLetterArtifact } from "@/lib/documents/schemas";
+import type { AtsArtifact, CoverLetterArtifact, CustomArtifact, MessageArtifact } from "@/lib/documents/schemas";
 import { DocumentPaper, DocumentSection } from "./document-paper";
 
 export function AtsDocument({
@@ -75,6 +75,76 @@ export function CoverLetterDocument({ value }: { value: CoverLetterArtifact }) {
           <br />
           <span className="font-semibold">{value.name}</span>
         </p>
+      </div>
+    </DocumentPaper>
+  );
+}
+
+const channelLabels: Record<MessageArtifact["channel"], Record<"es" | "en", string>> = {
+  linkedin_dm: { es: "Mensaje de LinkedIn", en: "LinkedIn message" },
+  instagram_dm: { es: "Mensaje de Instagram", en: "Instagram message" },
+  whatsapp: { es: "WhatsApp", en: "WhatsApp" },
+  email: { es: "Correo", en: "Email" },
+  other: { es: "Mensaje", en: "Message" },
+};
+
+export function MessageDocument({ value }: { value: MessageArtifact }) {
+  return (
+    <DocumentPaper className="professional-document text-[0.95rem] leading-7">
+      <header className="border-b-2 border-neutral-950 pb-6">
+        <p className="font-mono text-[0.66rem] tracking-[0.08em] text-neutral-600 uppercase">
+          {channelLabels[value.channel][value.locale]}
+          {value.recipient ? ` · ${value.recipient}` : ""}
+        </p>
+        {value.subject && <h2 className="mt-3 text-xl font-semibold tracking-[-0.025em]">{value.subject}</h2>}
+      </header>
+      <div className="mt-10 whitespace-pre-line">
+        {value.greeting && <p>{value.greeting}</p>}
+        <p className="mt-5 text-neutral-800">{value.body}</p>
+        <p className="mt-10">
+          {value.closing}
+          {value.closing && <br />}
+          <span className="font-semibold">{value.name}</span>
+        </p>
+      </div>
+    </DocumentPaper>
+  );
+}
+
+export function CustomDocument({ value }: { value: CustomArtifact }) {
+  return (
+    <DocumentPaper className="professional-document text-[0.95rem] leading-7">
+      <header className="border-b-2 border-neutral-950 pb-6">
+        <h2 className="text-2xl font-semibold tracking-[-0.03em]">{value.title}</h2>
+        <p className="mt-2 text-sm text-neutral-600">
+          {value.name}
+          {value.recipient ? ` · ${value.recipient}` : ""}
+        </p>
+      </header>
+      <div className="mt-9 space-y-9">
+        {value.sections.map((section, index) => {
+          const body = (
+            <>
+              {section.paragraphs.map((paragraph, paragraphIndex) => (
+                <p key={paragraphIndex} className="mt-4 whitespace-pre-line text-neutral-800 first:mt-0">
+                  {paragraph}
+                </p>
+              ))}
+              {section.bullets.length > 0 && (
+                <ul className="mt-4 list-disc space-y-2 pl-5 text-neutral-800 marker:text-neutral-500">
+                  {section.bullets.map((bullet, bulletIndex) => (
+                    <li key={bulletIndex} className="pl-1">{bullet}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          );
+          return section.heading ? (
+            <DocumentSection key={index} title={section.heading}>{body}</DocumentSection>
+          ) : (
+            <section key={index}>{body}</section>
+          );
+        })}
       </div>
     </DocumentPaper>
   );

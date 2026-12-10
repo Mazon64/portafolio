@@ -39,7 +39,7 @@ describe("DocumentWorkspace", () => {
             sourceHash: "en-hash",
             createdAt: "2026-09-01T00:00:00.000Z",
             publishedAt: null,
-            application: { company: "Analytical Engines", role: "Engineer" },
+            application: { id: "00000000-0000-4000-8000-000000000001", company: "Analytical Engines", role: "Engineer" },
           }],
         }}
       />,

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -7,14 +7,14 @@ import { ContactForm } from "@/components/portfolio/contact-form";
 import type { ContactDraft } from "@/lib/chat/actions";
 import { LoaderCircleIcon, MessageCircleIcon, PlusIcon, SendIcon, XIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { chatCopy } from "@/i18n/chat";
+import { chatCopyFor } from "@/i18n/chat";
 import type { Locale } from "@/i18n/config";
 import type { ChatInput, ChatSessionDto, ChatTurnDto } from "@/lib/chat/schemas";
 import { useSiteChat } from "./site-chat-context";
 import { chatCitations } from "@/lib/chat/citations";
 
-export function ChatWidget({ locale }: { locale: Locale }) {
-  const copy = chatCopy[locale];
+export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: string }) {
+  const copy = useMemo(() => chatCopyFor(locale, ownerName), [locale, ownerName]);
   const chat = useSiteChat();
   const { setTheme } = useTheme();
   const [contact, setContact] = useState<{ id: string; draft: ContactDraft } | null>(null);

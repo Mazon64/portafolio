@@ -1,3 +1,5 @@
+import { hkdfSync } from "node:crypto";
+
 export function getSiteUrl(): URL | undefined {
   const value = process.env.SITE_URL?.trim();
 
@@ -7,6 +9,14 @@ export function getSiteUrl(): URL | undefined {
     return new URL(value);
   } catch {
     throw new Error("SITE_URL must be an absolute URL");
+  }
+}
+
+function originOf(value: string | undefined) {
+  try {
+    return value?.trim() ? new URL(value.trim()).origin : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -36,11 +46,12 @@ export function getNextAuthUrl(): URL | undefined {
     throw new Error("NEXTAUTH_URL must contain only an origin");
   }
 
+  // Each deployment declares its own canonical origin, so forks need no code changes.
   const expectedVercelOrigin =
     vercelEnvironment === "production"
-      ? "https://davidaranda.dev"
+      ? originOf(process.env.SITE_URL)
       : vercelEnvironment === "preview"
-        ? "https://preview.davidaranda.dev"
+        ? originOf(process.env.PREVIEW_SITE_URL)
         : undefined;
   if (expectedVercelOrigin && url.origin !== expectedVercelOrigin) {
     throw new Error(`NEXTAUTH_URL must be ${expectedVercelOrigin} on ${vercelEnvironment}`);
@@ -68,12 +79,17 @@ export function isCmsWriteEnabled(): boolean {
   return !vercelEnvironment || vercelEnvironment === "production";
 }
 
-export function isDocumentGenerationEnabled(): boolean {
-  return (
-    isCmsWriteEnabled() &&
-    process.env.DOCUMENT_GENERATION_ENABLED?.trim() === "true" &&
-    Boolean(
-      process.env.GEMINI_API_KEYS?.split(/[,\r\n]+/).some((value) => Boolean(value.trim())),
-    )
-  );
+// 32-byte key that encrypts integration secrets stored in the database (Gmail tokens,
+// service credentials saved from Settings). INTEGRATIONS_ENCRYPTION_KEY (base64 or hex)
+// wins; otherwise it is derived from AUTH_SECRET, which differs per environment, so a
+// Preview deployment can never decrypt what Production stored.
+export function integrationKey(): Buffer | null {
+  const value = process.env.INTEGRATIONS_ENCRYPTION_KEY?.trim();
+  if (value) {
+    const key = /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : Buffer.from(value, "base64");
+    return key.length === 32 ? key : null;
+  }
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret || secret.length < 16) return null;
+  return Buffer.from(hkdfSync("sha256", secret, "portafolio", "integration-secrets-v1", 32));
 }

@@ -14,12 +14,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { siteConfig } from "@/config/site";
-import { BrandLogo } from "@/components/brand";
+import { BrandLogo, type BrandIdentity } from "@/components/brand";
 import type { Locale } from "@/i18n/config";
 
 type SiteHeaderProps = {
   locale: Locale;
+  brand: BrandIdentity;
   navigation: Array<{ href: string; label: string }>;
   labels: {
     menu: string;
@@ -37,6 +37,7 @@ type SiteHeaderProps = {
 
 export function SiteHeader({
   locale,
+  brand,
   navigation,
   labels,
 }: SiteHeaderProps) {
@@ -106,10 +107,10 @@ export function SiteHeader({
       <div className="mx-auto flex h-16 w-full max-w-[96rem] items-center gap-6 px-5 sm:px-8 lg:px-12 max-xl:h-0 max-xl:p-0">
         <a
           href={pathname === portfolioPath ? "#hero" : `${portfolioPath}#hero`}
-          aria-label={siteConfig.name}
+          aria-label={brand.brandName}
           className="hidden shrink-0 items-center gap-3 font-mono xl:flex"
         >
-          <BrandLogo />
+          <BrandLogo brand={brand} />
         </a>
 
         <nav className="ml-auto hidden items-center gap-1 xl:flex">
@@ -171,7 +172,7 @@ export function SiteHeader({
               closeLabel={labels.close}
             >
               <SheetHeader className="shrink-0 border-b border-border px-6 py-5">
-                <a href={`${portfolioPath}#hero`} onClick={() => setMenuOpen(false)} className="mb-4 w-fit" aria-label={siteConfig.name}><BrandLogo /></a>
+                <a href={`${portfolioPath}#hero`} onClick={() => setMenuOpen(false)} className="mb-4 w-fit" aria-label={brand.brandName}><BrandLogo brand={brand} /></a>
                 <SheetTitle>{labels.menu}</SheetTitle>
                 <SheetDescription>{labels.menuDescription}</SheetDescription>
               </SheetHeader>

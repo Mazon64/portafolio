@@ -16,13 +16,16 @@ import {
 } from "react-email";
 
 import type { Locale } from "@/i18n/config";
-import { siteConfig } from "@/config/site";
+
+// The site's identity as configured in Appearance. URLs are absolute.
+export type EmailSite = { brandName: string; initials: string; url: string | null; domain: string | null; logoPngUrl: string | null };
 
 type ContactNotificationProps = {
   locale: Locale;
   name: string;
   email: string;
   message: string;
+  site: EmailSite;
 };
 
 const copy = {
@@ -37,7 +40,7 @@ const copy = {
     email: "Correo",
     message: "Mensaje",
     reply: (name: string) => `Responder a ${name}`,
-    source: "Enviado desde la versión en español de davidaranda.dev",
+    source: (site: string) => `Enviado desde la versión en español de ${site}`,
   },
   en: {
     preview: (name: string) => `New message from ${name} through your portfolio`,
@@ -50,7 +53,7 @@ const copy = {
     email: "Email",
     message: "Message",
     reply: (name: string) => `Reply to ${name}`,
-    source: "Sent from the English version of davidaranda.dev",
+    source: (site: string) => `Sent from the English version of ${site}`,
   },
 } as const;
 
@@ -63,10 +66,11 @@ export function getContactEmailText({
   name,
   email,
   message,
+  site,
 }: ContactNotificationProps) {
   const labels = copy[locale];
 
-  return `${labels.title}\n\n${labels.name}: ${name}\n${labels.email}: ${email}\n\n${labels.message}:\n${message}\n\n${labels.source}`;
+  return `${labels.title}\n\n${labels.name}: ${name}\n${labels.email}: ${email}\n\n${labels.message}:\n${message}\n\n${labels.source(site.domain ?? site.brandName)}`;
 }
 
 export function ContactNotificationEmail({
@@ -74,8 +78,14 @@ export function ContactNotificationEmail({
   name,
   email,
   message,
+  site,
 }: ContactNotificationProps) {
   const labels = copy[locale];
+  const mark = site.logoPngUrl ? (
+    <Img src={site.logoPngUrl} width="56" height="56" alt={site.brandName} style={{ display: "block", border: "0" }} />
+  ) : (
+    <Text style={monogram}>{site.initials}</Text>
+  );
 
   return (
     <Html lang={locale}>
@@ -86,10 +96,10 @@ export function ContactNotificationEmail({
           <Section style={wordmarkSection}>
             <Row>
               <Column style={{ width: "72px", verticalAlign: "middle" }}>
-                <Link href={siteConfig.url}><Img src={`${siteConfig.url}/brand/avatar.png`} width="56" height="56" alt="Isotipo DA" style={{ display: "block", border: "0" }} /></Link>
+                {site.url ? <Link href={site.url}>{mark}</Link> : mark}
               </Column>
               <Column style={{ verticalAlign: "middle" }}>
-                <Text style={wordmark}>David Aranda.</Text>
+                <Text style={wordmark}>{site.brandName}.</Text>
                 <Text style={wordmarkDetail}>{labels.brandDetail}</Text>
               </Column>
             </Row>
@@ -120,14 +130,30 @@ export function ContactNotificationEmail({
           </Section>
 
           <Section style={footer}>
-            <Text style={footerText}>{labels.source}</Text>
-            <Text style={footerLink}><Link href={siteConfig.url} style={{ color: "#fafafa", textDecoration: "none" }}>davidaranda.dev</Link></Text>
+            <Text style={footerText}>{labels.source(site.domain ?? site.brandName)}</Text>
+            {site.url && site.domain ? (
+              <Text style={footerLink}><Link href={site.url} style={{ color: "#fafafa", textDecoration: "none" }}>{site.domain}</Link></Text>
+            ) : null}
           </Section>
         </Container>
       </Body>
     </Html>
   );
 }
+
+const monogram = {
+  backgroundColor: "#fafafa",
+  borderRadius: "16px",
+  color: "#171717",
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+  fontSize: "18px",
+  fontWeight: "700",
+  height: "56px",
+  lineHeight: "56px",
+  margin: "0",
+  textAlign: "center" as const,
+  width: "56px",
+};
 
 const body = {
   backgroundColor: "#171717",

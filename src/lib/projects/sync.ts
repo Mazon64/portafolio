@@ -4,17 +4,30 @@ import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { projectAiEnabled, projectIntegrationEnabled } from "./configuration";
-import { embedTexts, generateProjectNarrative, projectAiFailureCode } from "./ai";
-import { getBranchSha, getRepository } from "./github";
+import { digestModel, digestSources, DIGEST_POLICY, embedTexts, generateProjectNarrative, projectAiFailureCode } from "./ai";
+import { getBranchSha, type RepositorySource } from "./github";
+import { openRepository } from "./source";
+import { GithubAppError } from "./github-app";
 import { discoverProject } from "./discovery";
 import { analyzeRepositoryImages } from "./media";
 import { resolveMilestones } from "./milestones";
 import { EMBEDDING_MODEL, milestoneProgress, narrativeText, projectSnapshotSchema, MAX_CHUNKS, MAX_SOURCE_BYTES } from "./schemas";
 import { disclosurePolicies, governanceEnabled } from "@/data/project-disclosure";
+import { resolveStructuredTask } from "@/lib/ai/structured";
+import { generationSignature } from "@/lib/ai/settings";
 import { contributionSources } from "./contributions";
-import { defaultDisclosure, disclosureSchema } from "./disclosure";
+import { canPublishPrivateRepository, defaultDisclosure, disclosureSchema } from "./disclosure";
 
 const LEASE_MS = 10 * 60_000;
+// Bump when the prompt or output contract changes so every project regenerates once.
+const GENERATION_POLICY = "narrative-v2";
+
+// Depends only on content hashes, never on the commit, so a push that leaves the
+// sampled sources unchanged (or a daily reconcile) reuses the published snapshot.
+export function corpusFingerprint(chunks: Array<{ path: string; ordinal: number; sourceHash: string }>, model: string, digestModelName: string) {
+  const parts = chunks.map((chunk) => `${chunk.path}\u0000${chunk.ordinal}\u0000${chunk.sourceHash}`).sort();
+  return createHash("sha256").update(JSON.stringify([GENERATION_POLICY, DIGEST_POLICY, model, digestModelName, EMBEDDING_MODEL, parts])).digest("hex");
+}
 const MAX_ATTEMPTS = 5;
 
 export async function serializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -28,7 +41,7 @@ export async function serializable<T>(operation: (tx: Prisma.TransactionClient) 
 }
 
 export async function enqueueProjectSync(projectId: string, deliveryId: string, requestedSha: string | null) {
-  if (!projectIntegrationEnabled()) throw new Error("Integration disabled");
+  if (!(await projectIntegrationEnabled())) throw new Error("Integration disabled");
   return serializable(async (tx) => {
     const existing = await tx.projectSyncJob.findUnique({ where: { deliveryId }, select: { id: true } });
     if (existing) return { ...existing, duplicate: true };
@@ -44,7 +57,7 @@ export async function enqueueProjectSync(projectId: string, deliveryId: string, 
 }
 
 export async function reconcileProjectQueue() {
-  if (!projectAiEnabled()) return { status: "disabled", processed: 0 };
+  if (!(await projectAiEnabled())) return { status: "disabled", processed: 0 };
   const integrations = await getPrisma().projectIntegration.findMany({ where: { enabled: true }, select: { projectId: true }, take: 20,
     orderBy: [{ project: { lastTelemetryAt: { sort: "asc", nulls: "first" } } }, { projectId: "asc" }],
   });
@@ -88,17 +101,21 @@ async function claimJob(projectId?: string) {
 }
 
 export async function processProjectSync(projectId?: string) {
-  if (!projectAiEnabled()) return { status: "disabled" };
+  if (!(await projectAiEnabled())) return { status: "disabled" };
   const job = await claimJob(projectId);
   if (!job) return { status: "idle" };
   let failure = "SOURCE_UNAVAILABLE";
   let repositoryUnavailable = false;
-  const loadRepository = async (id: string) => {
-    try { return await getRepository(id); }
+  let allowPrivate = false;
+  const loadRepository = async (id: string, hint: string | null): Promise<RepositorySource> => {
+    let source;
+    try { source = await openRepository(id, hint); }
     catch (error) {
-      repositoryUnavailable = error instanceof Error && (error.message === "Project sources must be public" || error.message === "GitHub HTTP 404");
+      repositoryUnavailable = error instanceof Error && (error.message === "Project sources must be public" || error.message === "GitHub HTTP 404" || (error instanceof GithubAppError && error.status === 404));
       throw error;
     }
+    if (source.repository.private && !allowPrivate) { repositoryUnavailable = true; throw new Error("Private repository without publication consent"); }
+    return source;
   };
   try {
     const config = await getPrisma().projectIntegration.findUnique({ where: { projectId: job.projectId }, include: { project: true } });
@@ -111,25 +128,39 @@ export async function processProjectSync(projectId?: string) {
       await finishSuperseded(job.id, job.leaseToken);
       return { status: "superseded" };
     }
-    const repository = await loadRepository(config.repositoryId);
-    const sha = await getBranchSha(repository, repository.default_branch);
+    allowPrivate = canPublishPrivateRepository(disclosure?.policy);
+    const source = await loadRepository(config.repositoryId, config.project.repositoryFullName);
+    const { repository } = source;
+    const sha = await getBranchSha(source, repository.default_branch);
     // Out-of-order webhook deliveries never replace a newer branch snapshot.
     if (job.requestedSha && job.requestedSha !== sha) {
       await finishSuperseded(job.id, job.leaseToken);
       return { status: "superseded" };
     }
-    const discovered = await discoverProject(repository, sha);
+    const discovered = await discoverProject(source, sha);
     const previous = await getPrisma().projectKnowledge.findFirst({ where: { projectId: job.projectId, status: "PUBLISHED" }, select: { narrative: true } });
     const cachedSnapshot = projectSnapshotSchema.safeParse(previous?.narrative);
     const previousMilestones = cachedSnapshot.success && cachedSnapshot.data.metadata.repositoryId === String(repository.id) ? cachedSnapshot.data.milestones : [];
     failure = "IMAGE_ANALYSIS_FAILED";
-    const assets = await analyzeRepositoryImages(repository, sha, discovered.images, cachedSnapshot.success ? cachedSnapshot.data.assets : []);
-    const contributions = await contributionSources(repository, disclosure?.policy.participation.githubIds ?? []);
+    // Private images would need raw GitHub URLs that only an installation token can read.
+    const assets = repository.private ? [] : await analyzeRepositoryImages(source, sha, discovered.images, cachedSnapshot.success ? cachedSnapshot.data.assets : []);
+    const contributions = await contributionSources(source, disclosure?.policy.participation.githubIds ?? []);
     const chunks = [...discovered.chunks, ...contributions, ...assets.map((asset) => {
       const content = `Visual observation, not proof of implementation.\nES: ${asset.caption.es}\nEN: ${asset.caption.en}`;
       return { path: asset.sourcePath, ordinal: 0, content, sourceHash: createHash("sha256").update(`${asset.blobSha}:${content}`).digest("hex"), sourceUrl: `https://github.com/${repository.full_name}/blob/${sha}/${asset.sourcePath.split("/").map(encodeURIComponent).join("/")}` };
     })];
     if (chunks.length > MAX_CHUNKS || chunks.reduce((size, chunk) => size + Buffer.byteLength(chunk.content), 0) > MAX_SOURCE_BYTES) throw new Error("Corpus exceeds source budget");
+    const generation = await resolveStructuredTask("projects");
+    const corpusHash = corpusFingerprint(chunks, generationSignature(generation), await digestModel(generation));
+    if (cachedSnapshot.success && cachedSnapshot.data.metadata.corpusHash === corpusHash && cachedSnapshot.data.metadata.repositoryId === String(repository.id)) {
+      failure = "PERSISTENCE_FAILED";
+      const owned = await getPrisma().projectSyncJob.updateMany({
+        where: { id: job.id, leaseToken: job.leaseToken, status: "PROCESSING", leaseUntil: { gt: new Date() } },
+        data: { status: "UNCHANGED", finishedAt: new Date(), leaseUntil: null, leaseToken: null },
+      });
+      if (owned.count) await getPrisma().project.updateMany({ where: { id: job.projectId }, data: { lastTelemetryAt: new Date() } });
+      return { status: owned.count ? "unchanged" : "superseded" };
+    }
     const cached = await getPrisma().$queryRaw<Array<{ path: string; ordinal: number; sourceHash: string; embedding: string }>>(Prisma.sql`
       SELECT c.path, c.ordinal, c."sourceHash", c.embedding::text AS embedding
       FROM "ProjectKnowledgeChunk" c JOIN "ProjectKnowledge" k ON k.id = c."knowledgeId"
@@ -143,17 +174,19 @@ export async function processProjectSync(projectId?: string) {
       const embedded = await embedTexts(missing.map(({ c }) => c.content), "RETRIEVAL_DOCUMENT");
       missing.forEach(({ i }, index) => { vectors[i] = embedded[index]; });
     }
+    const digests = await digestSources(chunks, cachedSnapshot.success ? cachedSnapshot.data.digests : []);
     const generated = await generateProjectNarrative(chunks, {
       assets, previousMilestones, repositoryName: repository.name || repository.full_name.split("/")[1],
+      digests, technologies: discovered.metadata.techStack,
     });
     const milestones = resolveMilestones(generated.content.milestones, chunks, previousMilestones);
     const snapshot = projectSnapshotSchema.parse({
-      ...generated.content.narrative, automatic: true, names: generated.content.names, assets,
-      milestones, metadata: { ...discovered.metadata, milestonePolicy: "ai-v1" },
+      ...generated.content.narrative, automatic: true, names: generated.content.names, assets, digests,
+      milestones, metadata: { ...discovered.metadata, milestonePolicy: "ai-v1", corpusHash },
     });
     // Check branch again after external calls, before publishing the snapshot.
     failure = "SOURCE_UNAVAILABLE";
-    if (await getBranchSha(await loadRepository(config.repositoryId), repository.default_branch) !== sha) {
+    if (await getBranchSha(await loadRepository(config.repositoryId, repository.full_name), repository.default_branch) !== sha) {
       await finishSuperseded(job.id, job.leaseToken);
       return { status: "superseded" };
     }
@@ -192,7 +225,7 @@ export async function processProjectSync(projectId?: string) {
         });
       }
       await tx.project.update({ where: { id: job.projectId }, data: {
-        repositoryFullName: repository.full_name, repositoryUrl: `https://github.com/${repository.full_name}`,
+        repositoryFullName: repository.full_name, repositoryUrl: repository.private ? null : `https://github.com/${repository.full_name}`,
         demoUrl: snapshot.metadata.demoUrl, techStack: snapshot.metadata.techStack, status: snapshot.metadata.status,
         progressPct: milestoneProgress(snapshot.milestones) ?? 0, lastTelemetryAt: new Date(), showOnPortfolio: true,
       } });
@@ -228,7 +261,7 @@ async function finishSuperseded(id: string, leaseToken: string) {
 }
 
 export async function withdrawPublicProject(projectId: string) {
-  if (!projectIntegrationEnabled()) throw new Error("Integration disabled");
+  if (!(await projectIntegrationEnabled())) throw new Error("Integration disabled");
   await serializable(async (tx) => {
     await tx.projectIntegration.updateMany({ where: { projectId }, data: { enabled: false } });
     await tx.project.updateMany({ where: { id: projectId }, data: { showOnPortfolio: false, showOnCv: false } });

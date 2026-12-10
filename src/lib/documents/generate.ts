@@ -11,7 +11,7 @@ import {
 } from "@/data/admin/documents";
 import { formatDateRange } from "@/lib/format-date-range";
 import { createDocumentDraftProof, verifyDocumentDraftProof } from "./draft-proof";
-import { generateStructuredDocument } from "./gemini";
+import { generateStructured as generateStructuredDocument } from "@/lib/ai/structured";
 import {
   atsArtifactSchema,
   atsGenerationSchema,
@@ -135,7 +135,27 @@ export type ApplicationDocumentInput = {
   sourceUrl: string | null;
   jobDescription: string;
   notes: string | null;
+  // Set when the documents belong to an application tracked in Job search.
+  applicationId?: string | null;
 };
+
+// Fixed key order so the proof does not depend on how the caller built the object.
+function applicationProofValue(draftId: string, application: ApplicationDocumentInput, sourceHash: string, model: string) {
+  return {
+    draftId,
+    application: {
+      locale: application.locale,
+      company: application.company,
+      role: application.role,
+      sourceUrl: application.sourceUrl,
+      jobDescription: application.jobDescription,
+      notes: application.notes,
+      applicationId: application.applicationId ?? null,
+    },
+    sourceHash,
+    model,
+  };
+}
 
 export type ApplicationDocumentsDraft = {
   draftId: string;
@@ -157,7 +177,7 @@ export class DocumentSourceConflictError extends Error {
   }
 }
 
-function documentSource(locale: AppLocale, surface: "cv" | "documents") {
+export function documentSource(locale: AppLocale, surface: "cv" | "documents") {
   return governanceEnabled() ? getDocumentSourceContent(locale, surface) : getCvContent(locale);
 }
 
@@ -337,16 +357,13 @@ export async function generateApplicationDocuments(
     personalContext: context?.personalContext ?? "",
   });
   const draftId = crypto.randomUUID();
-  const proofValue = {
+  const proofValue = applicationProofValue(draftId, input, sourceHash, atsGenerated.model);
+  return {
     draftId,
-    application: input,
     sourceHash,
     model: atsGenerated.model,
-  };
-  return {
-    ...proofValue,
     proof: createDocumentDraftProof(proofValue),
-    application: input,
+    application: { ...input, applicationId: input.applicationId ?? null },
     ats: atsGenerated.content,
     cover: coverGenerated.content,
     experienceLabels: portfolio.experience.map((item) => ({
@@ -361,12 +378,7 @@ export async function generateApplicationDocuments(
 export async function saveApplicationDocuments(
   input: Omit<ApplicationDocumentsDraft, "experienceLabels" | "projectLabels" | "skillLabels">,
 ) {
-  const proofValue = {
-    draftId: input.draftId,
-    application: input.application,
-    sourceHash: input.sourceHash,
-    model: input.model,
-  };
+  const proofValue = applicationProofValue(input.draftId, input.application, input.sourceHash, input.model);
   if (!verifyDocumentDraftProof(proofValue, input.proof)) {
     throw new InvalidDocumentDraftError();
   }
@@ -392,8 +404,30 @@ export async function saveApplicationDocuments(
   if (sourceHash !== input.sourceHash) {
     throw new DocumentSourceConflictError();
   }
-  const atsContent = atsGenerationSchema.parse(input.ats);
-  const coverContent = coverLetterGenerationSchema.parse(input.cover);
+  const artifacts = buildApplicationArtifacts(portfolio, input.application, input.ats, input.cover);
+  return createApplicationArtifacts({
+    publicationVersion: portfolio.publicationVersion,
+    id: input.draftId,
+    ...input.application,
+    applicationId: input.application.applicationId ?? null,
+    locale: databaseLocale[input.application.locale],
+    sourceHash,
+    model: input.model,
+    ...artifacts,
+  });
+}
+
+// Validates generated CV and letter content against the canonical portfolio and
+// builds the stored artifacts. Shared by the admin editor and the MCP endpoint.
+export function buildApplicationArtifacts(
+  portfolio: Awaited<ReturnType<typeof documentSource>>,
+  application: Pick<ApplicationDocumentInput, "locale" | "company" | "role">,
+  atsInput: AtsGeneration,
+  coverInput: CoverLetterGeneration,
+) {
+  const input = { application };
+  const atsContent = atsGenerationSchema.parse(atsInput);
+  const coverContent = coverLetterGenerationSchema.parse(coverInput);
   requireMatchingSlugs(
     portfolio.experience.map(({ slug }) => slug),
     atsContent.experience,
@@ -454,18 +488,12 @@ export async function saveApplicationDocuments(
     ...coverContent,
     name: portfolio.profile.fullName,
   });
-  return createApplicationArtifacts({
-    publicationVersion: portfolio.publicationVersion,
-    id: input.draftId,
-    ...input.application,
-    locale: databaseLocale[input.application.locale],
-    sourceHash,
-    model: input.model,
-    atsTitle: `${input.application.role} · ${input.application.company} · ATS CV`,
+  return {
+    atsTitle: `${input.application.role} · ${input.application.company} · ${input.application.locale === "es" ? "CV ATS" : "ATS CV"}`,
     atsContent: ats as Prisma.InputJsonValue,
-    coverTitle: `${input.application.role} · ${input.application.company} · Cover letter`,
+    coverTitle: `${input.application.role} · ${input.application.company} · ${input.application.locale === "es" ? "Carta" : "Cover letter"}`,
     coverContent: cover as Prisma.InputJsonValue,
-  });
+  };
 }
 
 export { DocumentKind };

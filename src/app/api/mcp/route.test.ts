@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { verifyMock, addEventMock, getApplicationMock } = vi.hoisted(() => ({ verifyMock: vi.fn(), addEventMock: vi.fn(), getApplicationMock: vi.fn() }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/data/access-tokens", () => ({ verifyAccessToken: verifyMock }));
+vi.mock("@/data/admin/documents", () => ({ attachApplicationArtifacts: vi.fn() }));
+vi.mock("@/data/jobs", () => ({
+  JobSearchUnavailableError: class extends Error {},
+  addApplicationEvent: addEventMock,
+  getApplication: getApplicationMock,
+  createApplication: vi.fn(),
+  getOpportunity: vi.fn(),
+  listApplications: vi.fn(async () => []),
+  listOpportunities: vi.fn(),
+  readJobSearchProfile: vi.fn(),
+  saveOpportunity: vi.fn(),
+  saveOpportunityMatch: vi.fn(),
+}));
+vi.mock("@/lib/documents/generate", () => ({ buildApplicationArtifacts: vi.fn(), documentSource: vi.fn() }));
+vi.mock("@/lib/documents/text-documents", () => ({ saveTextArtifact: vi.fn(), TextDocumentInvalidError: class extends Error {} }));
+
+import { GET, POST } from "./route";
+
+const call = (body: unknown, token: string | null = "pfm_valid", headers: Record<string, string> = {}) =>
+  POST(new Request("https://site.example/api/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+    body: JSON.stringify(body),
+  }));
+
+describe("MCP endpoint", () => {
+  beforeEach(() => {
+    vi.stubEnv("CMS_WRITES_ENABLED", "true");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("JOB_SEARCH_ENABLED", "true");
+    vi.stubEnv("MCP_ENABLED", "true");
+    verifyMock.mockReset().mockImplementation(async (token: string) => (token === "pfm_valid" ? { id: "t1" } : null));
+    addEventMock.mockReset();
+    getApplicationMock.mockReset().mockResolvedValue({ id: "00000000-0000-4000-8000-000000000001" });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is hidden when disabled and rejects missing or invalid tokens", async () => {
+    expect((await call({ jsonrpc: "2.0", id: 1, method: "ping" }, null)).status).toBe(401);
+    expect((await call({ jsonrpc: "2.0", id: 1, method: "ping" }, "pfm_revoked")).status).toBe(401);
+    vi.stubEnv("MCP_ENABLED", "false");
+    expect((await call({ jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(404);
+  });
+
+  it("rejects cross-site browser requests", async () => {
+    expect((await call({ jsonrpc: "2.0", id: 1, method: "ping" }, "pfm_valid", { origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("negotiates the protocol and accepts notifications", async () => {
+    const init = await (await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } })).json();
+    expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} } });
+    expect((await call({ jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
+    expect(GET().status).toBe(405);
+  });
+
+  it("offers no tool that sends or changes a status", async () => {
+    const list = await (await call({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
+    const names: string[] = list.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("add_application_note");
+    expect(names.some((name) => /send|email|status|delete/.test(name))).toBe(false);
+    for (const tool of list.result.tools) expect(tool.inputSchema.type).toBe("object");
+  });
+
+  it("stores proposed statuses as notes and validates input", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const ok = await (await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "add_application_note", arguments: { applicationId: id, text: "Entrevista el lunes", proposedStatus: "in_process" } } })).json();
+    expect(ok.result.isError).toBe(false);
+    expect(addEventMock).toHaveBeenCalledWith(id, "note", "mcp", { text: "Entrevista el lunes", proposedStatus: "in_process" });
+    const bad = await (await call({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "add_application_note", arguments: { applicationId: "x" } } })).json();
+    expect(bad.result.isError).toBe(true);
+    const unknown = await (await call({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "send_email", arguments: {} } })).json();
+    expect(unknown.error.code).toBe(-32602);
+  });
+});

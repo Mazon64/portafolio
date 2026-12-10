@@ -49,7 +49,7 @@ export type AdminDocumentWorkspace = {
     sourceHash: string;
     createdAt: string;
     publishedAt: string | null;
-    application: { company: string; role: string } | null;
+    application: { id: string; company: string; role: string } | null;
   }>;
 };
 
@@ -101,7 +101,7 @@ export async function getAdminDocumentWorkspace(
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * documentHistoryPageSize,
       take: documentHistoryPageSize,
-      include: { application: { select: { company: true, role: true } } },
+      include: { application: { select: { id: true, company: true, role: true } } },
     });
     return {
       schemaReady: true,
@@ -159,8 +159,10 @@ export async function deleteDocumentArtifact(
 
         await tx.documentArtifact.delete({ where: { id } });
         if (artifact.applicationId) {
+          // Only a bare document request goes with its last document; an
+          // application tracked in Job search keeps its timeline.
           await tx.jobApplication.deleteMany({
-            where: { id: artifact.applicationId, artifacts: { none: {} } },
+            where: { id: artifact.applicationId, artifacts: { none: {} }, opportunityId: null, events: { none: {} } },
           });
         }
         return { kind: artifact.kind, status: artifact.status };
@@ -263,8 +265,11 @@ export async function createApplicationArtifacts(input: {
   atsContent: Prisma.InputJsonValue;
   coverTitle: string;
   coverContent: Prisma.InputJsonValue;
+  // Attach to an application tracked in Job search instead of creating one.
+  applicationId?: string | null;
 }) {
   await requireAdmin();
+  if (input.applicationId) return attachApplicationArtifacts({ ...input, applicationId: input.applicationId });
   const existing = await getPrisma().jobApplication.findUnique({
     where: { id: input.id },
     select: {
@@ -351,6 +356,75 @@ export async function createApplicationArtifacts(input: {
         saved.jobDescription === input.jobDescription &&
         saved.notes === input.notes
       ) return { id: saved.id };
+    }
+    throw error;
+  }
+}
+
+export class ApplicationNotFoundError extends Error {
+  constructor() {
+    super("Application not found");
+    this.name = "ApplicationNotFoundError";
+  }
+}
+
+// The ATS CV takes the draft identifier, so saving the same draft twice is a no-op.
+export async function attachApplicationArtifacts(input: Parameters<typeof createApplicationArtifacts>[0] & { applicationId: string; source?: "USER" | "MCP" }) {
+  try {
+    return await withSerializationRetry(() => getPrisma().$transaction(async (tx) => {
+      if (governanceEnabled() && input.publicationVersion !== await publicationVersion(tx)) throw new Error("Publication changed");
+      const application = await tx.jobApplication.findUnique({ where: { id: input.applicationId }, select: { id: true } });
+      if (!application) throw new ApplicationNotFoundError();
+      await tx.documentArtifact.create({
+        data: { id: input.id, applicationId: application.id, kind: DocumentKind.ATS_CV, publicationVersion: input.publicationVersion, locale: input.locale, title: input.atsTitle, content: input.atsContent, sourceHash: input.sourceHash, model: input.model },
+      });
+      await tx.documentArtifact.create({
+        data: { applicationId: application.id, kind: DocumentKind.COVER_LETTER, publicationVersion: input.publicationVersion, locale: input.locale, title: input.coverTitle, content: input.coverContent, sourceHash: input.sourceHash, model: input.model },
+      });
+      await tx.jobApplicationEvent.create({
+        data: { applicationId: application.id, kind: "DOCUMENT_ADDED", source: input.source ?? "USER", data: { documents: [input.atsTitle, input.coverTitle] } },
+      });
+      await tx.jobApplication.update({ where: { id: application.id }, data: { updatedAt: new Date() } });
+      return application;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+  } catch (error) {
+    if (isSerializationConflict(error)) {
+      const saved = await getPrisma().documentArtifact.findUnique({ where: { id: input.id }, select: { applicationId: true } });
+      if (saved?.applicationId === input.applicationId) return { id: input.applicationId };
+    }
+    throw error;
+  }
+}
+
+// Message or free-form document for an application. The draft identifier
+// becomes the artifact identifier, which makes a repeated save harmless.
+export async function createApplicationTextArtifact(input: {
+  id: string;
+  applicationId: string;
+  kind: "MESSAGE" | "CUSTOM";
+  locale: Locale;
+  title: string;
+  content: Prisma.InputJsonValue;
+  sourceHash: string;
+  model: string;
+  source: "USER" | "ASSISTANT" | "MCP";
+}) {
+  try {
+    return await getPrisma().$transaction(async (tx) => {
+      const application = await tx.jobApplication.findUnique({ where: { id: input.applicationId }, select: { id: true } });
+      if (!application) throw new ApplicationNotFoundError();
+      const artifact = await tx.documentArtifact.create({
+        data: { id: input.id, applicationId: application.id, kind: input.kind, locale: input.locale, title: input.title, content: input.content, sourceHash: input.sourceHash, model: input.model },
+        select: { id: true },
+      });
+      await tx.jobApplicationEvent.create({ data: { applicationId: application.id, kind: "DOCUMENT_ADDED", source: input.source, data: { documents: [input.title], artifactId: artifact.id } } });
+      await tx.jobApplication.update({ where: { id: application.id }, data: { updatedAt: new Date() } });
+      return artifact;
+    });
+  } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      const saved = await getPrisma().documentArtifact.findUnique({ where: { id: input.id }, select: { id: true, applicationId: true } });
+      if (saved?.applicationId === input.applicationId) return { id: saved.id };
     }
     throw error;
   }

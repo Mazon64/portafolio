@@ -318,14 +318,17 @@ function PublicDraftEditor({
   );
 }
 
-function ApplicationDraftEditor({
+export function ApplicationDraftEditor({
   draft,
   locale,
   copy,
+  savedHref,
 }: {
   draft: ApplicationDocumentsDraft;
   locale: Locale;
   copy: AdminCopy["documents"];
+  // Where to go after saving; the documents page by default.
+  savedHref?: string;
 }) {
   const [state, action, pending] = useActionState(
     saveApplicationDocumentsAction,
@@ -334,7 +337,7 @@ function ApplicationDraftEditor({
   const [visible, setVisible] = useState(true);
   const router = useRouter();
   const finishSave = useEffectEvent(() => {
-    router.replace(`/admin/${locale}/documents`, { scroll: false });
+    router.replace(savedHref ?? `/admin/${locale}/documents`, { scroll: false });
     router.refresh();
   });
 
@@ -346,6 +349,7 @@ function ApplicationDraftEditor({
   return (
     <form action={action} className="mt-8 border-t border-border pt-6">
       <input type="hidden" name="draftId" value={draft.draftId} />
+      <input type="hidden" name="applicationId" value={draft.application.applicationId ?? ""} />
       <input type="hidden" name="locale" value={draft.application.locale} />
       <input type="hidden" name="company" value={draft.application.company} />
       <input type="hidden" name="role" value={draft.application.role} />
@@ -649,7 +653,9 @@ function HistoryPanel({
                 </p>
                 {artifact.application && (
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {artifact.application.role} · {artifact.application.company}
+                    <Link href={`/admin/${locale}/jobs/applications/${artifact.application.id}`} className="underline-offset-4 hover:text-foreground hover:underline">
+                      {artifact.application.role} · {artifact.application.company}
+                    </Link>
                   </p>
                 )}
                 {stale && <p className="mt-2 text-sm font-medium">{copy.stale}</p>}
@@ -765,7 +771,7 @@ export function PublishForm({
   );
 }
 
-function GenerationStatus({ copy }: { copy: AdminCopy["documents"] }) {
+export function GenerationStatus({ copy }: { copy: AdminCopy["documents"] }) {
   return (
     <div
       role="status"

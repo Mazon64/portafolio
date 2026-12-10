@@ -51,7 +51,7 @@ El DAL selecciona únicamente campos públicos, exige la traducción solicitada,
 
 ### 2.3 Documentos Profesionales Generados
 
-`AiContext`, `JobApplication` y `DocumentArtifact` forman un subsistema privado. El contexto actual se actualiza en su misma fila; cada solicitud guardada conserva la vacante original y produce artefactos `ATS_CV` y `COVER_LETTER`. Los artefactos registran locale, modelo, hash de fuentes, estado y contenido JSONB validado, sin contadores internos. `AiContext` conserva el nombre físico de la tabla mediante un mapping; la migración final impone un único contexto actual. La transición de esquema se detalla en [document-schema-transition.md](document-schema-transition.md). El CMS permite filtrar y eliminar artefactos; cuando una solicitud pierde su último artefacto, también elimina la fila huérfana. No se almacena HTML generado.
+`AiContext`, `JobApplication` y `DocumentArtifact` forman un subsistema privado. El contexto actual se actualiza en su misma fila; cada solicitud guardada conserva la vacante original y produce artefactos `ATS_CV` y `COVER_LETTER`. Los artefactos registran locale, modelo, hash de fuentes, estado y contenido JSONB validado, sin contadores internos. `AiContext` conserva el nombre físico de la tabla mediante un mapping; la migración final impone un único contexto actual. La transición de esquema se detalla en [document-schema-transition.md](document-schema-transition.md). El CMS permite filtrar y eliminar artefactos; cuando una solicitud sin seguimiento (sin oportunidad ni eventos) pierde su último artefacto, también elimina la fila huérfana; una postulación con seguimiento conserva su historial. No se almacena HTML generado.
 
 La generación es manual y requiere simultáneamente autorización, `CMS_WRITES_ENABLED=true`, `DOCUMENT_GENERATION_ENABLED=true` y al menos una clave en `GEMINI_API_KEYS`. Gemini recibe las fuentes como JSON tratado como datos y devuelve JSON conforme a un schema cerrado. El servidor valida la respuesta con Zod, exige que los slugs coincidan exactamente y entrega al cliente únicamente un borrador narrativo efímero. El administrador puede editar ese contenido antes de guardarlo. La procedencia inmutable del borrador se firma con `AUTH_SECRET`, y su UUID actúa como clave idempotente ante reintentos. La acción de guardado vuelve a cargar las fuentes, rechaza el borrador si cambió su `sourceHash` y recompone fechas, empresas, URLs, habilidades e identidad desde el DTO canónico; así la IA y el editor solo controlan síntesis, descripciones y bullets.
 
@@ -63,11 +63,43 @@ El CV público se genera por locale en primera persona, se edita en el workspace
 
 Las cards usan una portada tipográfica con nombre, resumen, tecnologías y un mapa de áreas documentadas. El modal presenta un atlas: resumen y enlaces, tecnologías, problema/solución, experiencia pública, administración de datos y operación, arquitectura, hitos a todo el ancho y decisiones/resultados. Los tres campos de áreas son opcionales en el JSONB narrativo para conservar snapshots anteriores; se generan en ambos idiomas solo cuando las fuentes los respaldan. Las capturas forman una galería secundaria con proporciones uniformes, sin recorte y con ampliación al original, identificadas como evidencias de su versión de origen. Los hitos globales y personales se separan. En móvil el modal ocupa la pantalla. Su ámbito de foco está anclado al viewport sin transformaciones ni recorte; la burbuja conserva sus coordenadas y tamaño sobre la ficha.
 
-`ProjectIntegration` vincula un repositorio público por ID estable. El worker descubre metadatos, documentación, manifiestos, una muestra de código/pruebas, actividad de GitHub e imágenes. Gemini genera y reevalúa hitos fundamentados; el servicio valida citas textuales, conserva IDs y guarda estado, justificación ES/EN, extractos y hashes junto al snapshot en la columna JSONB `ProjectKnowledge.narrative`. No hay archivo de hitos requerido ni edición/publicación manual. Las imágenes se descubren en enlaces Markdown y carpetas habituales u opcionales por propósito; los binarios permanecen en GitHub. El avance cuenta objetivos completados con pesos iguales, incluyendo los no verificados en el denominador; no representa esfuerzo ni terminación total. Las comprobaciones de lease y fuentes protegen la sustitución atómica de la publicación anterior. Los snapshots legacy se reevalúan automáticamente en la próxima sincronización, sin DDL adicional.
+`ProjectIntegration` vincula un repositorio por ID estable: los públicos con el token compartido y los privados o de organizaciones mediante una instalación de la GitHub App (véase [project-disclosure-rollout.md](project-disclosure-rollout.md#vinculación-unificada)). El worker descubre metadatos, documentación, manifiestos, una muestra de código/pruebas, actividad de GitHub e imágenes. Gemini genera y reevalúa hitos fundamentados; el servicio valida citas textuales, conserva IDs y guarda estado, justificación ES/EN, extractos y hashes junto al snapshot en la columna JSONB `ProjectKnowledge.narrative`. No hay archivo de hitos requerido ni edición/publicación manual. Las imágenes se descubren en enlaces Markdown y carpetas habituales u opcionales por propósito; los binarios permanecen en GitHub. El avance cuenta objetivos completados con pesos iguales, incluyendo los no verificados en el denominador; no representa esfuerzo ni terminación total. Las comprobaciones de lease y fuentes protegen la sustitución atómica de la publicación anterior. Los snapshots legacy se reevalúan automáticamente en la próxima sincronización, sin DDL adicional.
 
 Gemini redacta campos estructurados ES/EN y analiza imágenes reales normalizadas por Sharp; las clasifica por carpetas `interface`, `features`, `diagrams` y `results` y describe solo contenido observable. Reutiliza el análisis visual por hash/modelo/política. `gemini-embedding-001` produce vectores normalizados de 768 dimensiones; `ProjectKnowledgeChunk` los almacena en `extensions.vector(768)`. RAG recupera hasta seis fragmentos públicos, incluidas observaciones visuales identificadas como tales, valida citas y responde con referencias o abstención. Las cuotas no guardan conversaciones. La recuperación automática combina el webhook, el cron diario y un scheduler de quince minutos en GitHub Actions. Véase [project-integration.md](project-integration.md).
 
+### 2.5 Apariencia Del Sitio
+
+`SiteSettings` (fila única), `SiteSettingsTranslation` (ES/EN) y `SiteMedia` guardan la identidad pública: marca, iniciales, logo, foto, portada, textos de la portada, metadatos e idiomas del CV. Las imágenes se normalizan con Sharp a WebP (el logo admite SVG saneado) y se guardan como `bytea`; `/api/site-media/[id]` las sirve con caché inmutable porque cada subida crea un identificador nuevo. `getSiteIdentity(locale)` usa `unstable_cache` con la etiqueta `portfolio` y, si la base no responde, devuelve valores neutros de los diccionarios y `SITE_URL`. La versión optimista de `SiteSettings` cubre solo los textos para que una subida de imagen no invalide un formulario abierto. Las redes viven en `SocialLink` y se administran desde Perfil.
+
+### 2.6 Capa De IA
+
+`src/lib/ai` define un contrato común de salida estructurada (`generateStructured`) con adaptadores para Gemini, Anthropic, OpenAI y endpoints compatibles con OpenAI. `AiSettings` guarda por tarea (`documents`, `projects`, `jobs`, `assistant`) el proveedor, el modelo y, para Claude, el esfuerzo. La resolución descarta proveedores sin credenciales y vuelve al primero disponible. Cada adaptador recibe el mismo esquema JSON y el servidor valida la respuesta con Zod antes de usarla. El chat público usa llamadas a funciones de Gemini y el RAG conserva `gemini-embedding-001`.
+
+### 2.7 Búsqueda De Empleo
+
+El módulo extiende el subsistema de documentos. `JobApplication` añade estado, canal, portal, contacto, fechas de seguimiento, `sharedSnapshot` y `updatedAt` optimista; las solicitudes previas pasan a "Preparando". Tablas nuevas:
+
+* `JobSearchProfile` (fila única): criterios de búsqueda, datos compartidos por defecto y preferencias.
+* `JobSource` y `JobOpportunity`: fuentes y ofertas con `dedupeKey` único, requisitos y la afinidad (`match` JSONB) cacheada por `matchHash`.
+* `JobApplicationEvent`: línea de tiempo con tipo y origen (usuario, sistema, Gmail, asistente o Claude Code).
+* `ShareLink`: enlaces privados por artefacto con hash del token, caducidad, revocación y visitas únicas.
+* `MailboxConnection` y `MailboxMessage`: conexión de Gmail con token cifrado y metadatos clasificados.
+* `JobAssistantThread`, `JobAssistantMessage` y `JobAttachment`: conversaciones, propuestas (JSONB) y capturas.
+* `AccessToken`: tokens MCP como hash, con caducidad, revocación y último uso.
+
+`DocumentKind` añade `MESSAGE` y `CUSTOM`. La descarga de ofertas (`safe-fetch`) resuelve DNS, rechaza direcciones privadas y acota redirecciones, tiempo y tamaño. El envío usa Resend con una clave de idempotencia derivada de la postulación y de la petición revisada. Ningún proceso automático envía: el cron (`/api/cron/jobs`), el asistente y el servidor MCP (`/api/mcp`, JSON-RPC sin estado) solo crean datos o propuestas que el propietario aplica con Server Actions que revalidan. Guía de uso en [job-search.md](job-search.md).
+
 ---
+
+### 2.8 Ajustes Desde El Panel
+
+`PlatformSetting` guarda pares clave-valor cuyos nombres coinciden con las variables históricas (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…). El registro `src/lib/platform/registry.ts` define cada clave, su grupo en Configuración y su formato (interruptor, secreto, URL, correo, remitente, modelo, PEM…), y valida la forma de cada valor antes de guardarlo.
+
+- **Lectura:** `platformValue`, `platformValues` y `platformFlag` (`src/lib/platform/settings.ts`) devuelven el valor del panel o, si no existe, la variable de entorno. Un interruptor apagado en el panel gana a una variable en `true`. Cada instancia cachea la tabla 30 segundos; guardar limpia la caché local. Si la tabla aún no existe o la base no responde, se usan las variables.
+- **Secretos:** se cifran con AES-256-GCM (`v1:iv:tag:datos`, comprobado por un `CHECK`) con la clave de `integrationKey()`: `INTEGRATIONS_ENCRYPTION_KEY` o, si falta, HKDF-SHA256 de `AUTH_SECRET`. Nunca vuelven al navegador; la pantalla indica solo su origen (panel, variable o sin configurar). Un secreto que no puede descifrarse se trata como ausente y se marca para volver a escribirlo.
+- **Preview:** ignora la tabla por completo y, con otro `AUTH_SECRET`, tampoco podría descifrarla. Guardar exige administrador y `isCmsWriteEnabled()`.
+- **Módulos:** `src/lib/platform/features.ts` combina el interruptor de escritura con cada módulo (`isJobSearchEnabled`, `isGmailSyncEnabled`, `isMcpEnabled`, `isDocumentGenerationEnabled`, `contactConfiguration`, `applicationSender`); chat y proyectos tienen sus equivalentes en sus módulos. Todas son asíncronas.
+- **Estado:** `getCapabilities()` calcula cada función con los valores efectivos y enumera lo que falta por nombre de ajuste; Configuración lo enlaza al campo correspondiente o muestra el nombre de la variable de despliegue.
 
 ## 3. Estrategia de Autenticación y Autorización
 
@@ -117,6 +149,8 @@ callbacks: {
 
 Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_` no se utilizará para credenciales, conexiones o firmas.
 
+Solo son obligatorias en el hosting las variables necesarias antes de entrar al panel o que deben ser distintas por entorno: `DATABASE_URL`, `DIRECT_URL`, `SITE_URL`, `NEXTAUTH_URL`, `AUTH_*`, `ADMIN_GITHUB_ID`, `CMS_WRITES_ENABLED` y `CRON_SECRET` (más `PROJECT_GOVERNANCE_ENABLED` como puerta de despliegue). Los interruptores de módulos y las credenciales de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento) se gestionan en Configuración (sección 2.8); sus variables de la tabla siguen funcionando como respaldo y un valor del panel tiene prioridad.
+
 | Variable | Propósito |
 | --- | --- |
 | `SITE_URL` | Origen absoluto usado en canonical y alternates de metadatos. |
@@ -135,7 +169,7 @@ Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_`
 | `PROJECT_INTEGRATION_ENABLED` | Habilitación explícita de configuración y sincronización de proyectos; bloqueada en Preview. |
 | `PROJECT_RAG_ENABLED` | Habilita consultas sobre el corpus público, junto con el flag de integración. |
 | `CHAT_ENABLED` | Habilita la burbuja global y persistencia privada; siempre bloqueada en Preview. |
-| `PROJECT_GITHUB_TOKEN` | Token opcional de lectura de contenido/metadatos de repositorios públicos seleccionados. |
+| `PROJECT_GITHUB_TOKEN` | Token opcional de lectura de repositorios públicos y de la actividad del propietario (repositorios propios, de organizaciones y contribuciones) para el listado del CMS. |
 | `CONTACT_DELIVERY_ENABLED` | Habilitación explícita de la entrega del formulario. |
 | `RESEND_API_KEY` | Credencial server-only para enviar correo mediante Resend. |
 | `CONTACT_FROM_EMAIL` | Remitente verificado de las notificaciones de contacto. |
@@ -143,10 +177,22 @@ Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_`
 | `TURNSTILE_SITE_KEY` | Identificador público entregado al formulario en runtime. |
 | `TURNSTILE_SECRET_KEY` | Credencial server-only para validar Turnstile. |
 | `GITHUB_WEBHOOK_SECRET` | Validación de firmas del webhook. |
+| `GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` | GitHub App de solo lectura para repositorios privados y de organizaciones. |
+| `GITHUB_APP_WEBHOOK_SECRET` | Validación de firmas del webhook de la App. |
+| `GITHUB_APP_SLUG` | Opcional: enlace de instalación de la App en el CMS. |
 | `GEMINI_API_KEYS` | Pool server-only de claves de Google Gemini, separadas por comas o saltos de línea. |
 | `GEMINI_MODEL` | Modelo Gemini usado para generación; por defecto `gemini-3-flash-preview`. |
-| `MONGODB_URI` | Reservada para integraciones futuras; el chat actual utiliza PostgreSQL. |
+| `GEMINI_DIGEST_MODEL` | Opcional: modelo más ligero para los resúmenes por fuente de proyectos; por defecto `GEMINI_MODEL`. |
 | `CRON_SECRET` | Autorización de tareas programadas. |
+| `PREVIEW_SITE_URL` | Opcional: origen estable de Preview aceptado por el proxy. |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | Proveedor Claude para las tareas configurables. |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | Proveedor OpenAI. |
+| `OPENAI_COMPATIBLE_BASE_URL` / `OPENAI_COMPATIBLE_API_KEY` / `OPENAI_COMPATIBLE_MODEL` | Endpoint compatible con OpenAI (local u OpenRouter). |
+| `JOB_SEARCH_ENABLED` | Habilita el módulo de empleo; requiere escrituras del CMS. |
+| `APPLICATION_FROM_EMAIL` | Remitente de los correos de postulación; por defecto `CONTACT_FROM_EMAIL`. |
+| `GMAIL_SYNC_ENABLED` / `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Lectura de Gmail con un cliente OAuth propio. |
+| `INTEGRATIONS_ENCRYPTION_KEY` | Opcional: clave AES-256-GCM (32 bytes) de los secretos guardados; si falta se deriva de `AUTH_SECRET` con HKDF. |
+| `MCP_ENABLED` | Expone `/api/mcp` para Claude Code. |
 
 El repositorio versiona `.env.example` para desarrollo nativo y `.env.docker.example` para ejecución local en contenedor, ambos sin secretos. Los archivos reales `.env` y `.env.docker` permanecen fuera de Git. Cada plataforma mantiene una configuración equivalente. `SITE_URL` es la única variable de aplicación proporcionada durante el build porque forma parte de los metadatos estáticos. Las variables operativas, conexiones y credenciales se inyectan en runtime; ninguna credencial se incorpora como argumento de build. `NODE_ENV=production` permanece fija como invariante de la imagen.
 

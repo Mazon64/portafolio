@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   getNextAuthUrl,
+  integrationKey,
   isCmsWriteEnabled,
-  isDocumentGenerationEnabled,
 } from "./env";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -23,24 +23,18 @@ describe("CMS write environment", () => {
     expect(isCmsWriteEnabled()).toBe(false);
   });
 
-  it("requires writes, an explicit generation flag, and Gemini credentials", () => {
-    vi.stubEnv("CMS_WRITES_ENABLED", "true");
-    vi.stubEnv("DOCUMENT_GENERATION_ENABLED", "true");
-    vi.stubEnv("GEMINI_API_KEYS", "secret-a, secret-b");
-    vi.stubEnv("VERCEL_ENV", "production");
-    expect(isDocumentGenerationEnabled()).toBe(true);
-
-    vi.stubEnv("VERCEL_ENV", "preview");
-    expect(isDocumentGenerationEnabled()).toBe(false);
-  });
-
-  it("rejects an empty Gemini key pool", () => {
-    vi.stubEnv("CMS_WRITES_ENABLED", "true");
-    vi.stubEnv("DOCUMENT_GENERATION_ENABLED", "true");
-    vi.stubEnv("GEMINI_API_KEYS", " ,\n");
-    vi.stubEnv("VERCEL_ENV", "production");
-
-    expect(isDocumentGenerationEnabled()).toBe(false);
+  it("derives a per-environment encryption key from AUTH_SECRET", () => {
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
+    vi.stubEnv("AUTH_SECRET", "production-auth-secret");
+    const production = integrationKey();
+    vi.stubEnv("AUTH_SECRET", "preview-auth-secret-x");
+    expect(integrationKey()?.length).toBe(32);
+    expect(integrationKey()?.equals(production!)).toBe(false);
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 9).toString("base64"));
+    expect(integrationKey()?.equals(Buffer.alloc(32, 9))).toBe(true);
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
+    vi.stubEnv("AUTH_SECRET", "");
+    expect(integrationKey()).toBeNull();
   });
 });
 
@@ -70,13 +64,27 @@ describe("NextAuth URL environment", () => {
   });
 
   it("requires the canonical origin for each Vercel environment", () => {
+    vi.stubEnv("SITE_URL", "https://portfolio.example");
+    vi.stubEnv("PREVIEW_SITE_URL", "https://preview.portfolio.example/");
     vi.stubEnv("VERCEL_ENV", "production");
-    vi.stubEnv("NEXTAUTH_URL", "https://preview.davidaranda.dev");
-    expect(() => getNextAuthUrl()).toThrow("must be https://davidaranda.dev");
+    vi.stubEnv("NEXTAUTH_URL", "https://preview.portfolio.example");
+    expect(() => getNextAuthUrl()).toThrow("must be https://portfolio.example");
+    vi.stubEnv("NEXTAUTH_URL", "https://portfolio.example");
+    expect(getNextAuthUrl()?.origin).toBe("https://portfolio.example");
 
     vi.stubEnv("VERCEL_ENV", "preview");
-    vi.stubEnv("NEXTAUTH_URL", "https://preview.davidaranda.dev");
-    expect(getNextAuthUrl()?.origin).toBe("https://preview.davidaranda.dev");
+    vi.stubEnv("NEXTAUTH_URL", "https://portfolio.example");
+    expect(() => getNextAuthUrl()).toThrow("must be https://preview.portfolio.example");
+    vi.stubEnv("NEXTAUTH_URL", "https://preview.portfolio.example");
+    expect(getNextAuthUrl()?.origin).toBe("https://preview.portfolio.example");
+  });
+
+  it("accepts any origin on Vercel when the deployment does not declare one", () => {
+    vi.stubEnv("SITE_URL", "");
+    vi.stubEnv("PREVIEW_SITE_URL", "");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NEXTAUTH_URL", "https://fork-preview.example");
+    expect(getNextAuthUrl()?.origin).toBe("https://fork-preview.example");
   });
 
   it("requires an explicit URL on Vercel", () => {

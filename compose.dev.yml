@@ -1,0 +1,27 @@
+# Local database for development: Postgres with pgvector and the roles the
+# migrations expect. It never touches the hosted database.
+#
+#   docker compose -f compose.dev.yml up -d
+#   DATABASE_URL=postgresql://portfolio:portfolio@localhost:54329/portfolio
+#   DIRECT_URL=postgresql://portfolio:portfolio@localhost:54329/portfolio
+#   npx prisma migrate deploy && npm run db:seed
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: portfolio
+      POSTGRES_PASSWORD: portfolio
+      POSTGRES_DB: portfolio
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - portfolio-dev-data:/var/lib/postgresql/data
+      - ./prisma/dev/init.sql:/docker-entrypoint-initdb.d/10-supabase-compat.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portfolio -d portfolio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  portfolio-dev-data:

@@ -2,13 +2,17 @@
 
 ## Contrato
 
-Vincular un repositorio público basta para iniciar descubrimiento, generación ES/EN,
+Vincular un repositorio público, o uno privado o de organización mediante la GitHub
+App, basta para iniciar descubrimiento, generación ES/EN,
 análisis de imágenes, indexación y publicación. No se rellenan fichas, tecnologías,
 descripciones de imágenes o hitos en el CMS y no se aprueba cada actualización.
 La IA genera y reevalúa los hitos; el servicio conserva su identidad, estado y
 evidencia en PostgreSQL. No se exige un manifiesto ni un archivo de hitos en el repo.
 El CMS administra la conexión, pausa, estado, reintentos y eliminación del proyecto.
 Los documentos profesionales (CV, ATS y cartas) conservan su flujo independiente.
+
+Los repositorios privados requieren una política explícita de publicación derivada;
+véase [project-disclosure-rollout.md](project-disclosure-rollout.md#vinculación-unificada).
 
 ## Descubrimiento De Fuentes
 
@@ -125,9 +129,46 @@ Un fallo de caché después del commit no convierte el guardado en fallo de pers
 
 El webhook verifica HMAC y deduplica entregas antes de responder `202`. Escucha
 `push` de la rama predeterminada, `repository`, `milestone`, `release` e `issues`,
-aunque no estén asociadas a hitos. Solo acepta repositorios vinculados y públicos; no consume
-como instrucciones el contenido del webhook. `after()` inicia el procesamiento,
+aunque no estén asociadas a hitos. Solo acepta repositorios vinculados; un privado
+requiere la política de publicación derivada. El webhook de la GitHub App recibe los
+mismos eventos y los pushes se agrupan por commit. No consume como instrucciones el
+contenido del webhook. `after()` inicia el procesamiento,
 pero la durabilidad está en PostgreSQL.
+
+### Sincronización Incremental
+
+Cada trabajo vuelve a leer GitHub (sin coste de IA) y calcula una huella del corpus a
+partir de los hashes de contenido de cada fragmento, el modelo configurado y la
+versión del prompt; no depende del commit. Si coincide con la del snapshot publicado,
+el trabajo termina como `UNCHANGED`, sin embeddings ni generación, y solo actualiza
+`lastTelemetryAt`. Un push que no altera las fuentes muestreadas, un evento duplicado
+o la reconciliación diaria no consumen tokens. Cambiar `GEMINI_MODEL` o la versión
+del prompt regenera cada proyecto una vez. Los snapshots sin huella se regeneran en
+su próxima sincronización.
+
+### Generación En Dos Etapas
+
+1. **Resúmenes por fuente.** Cada fragmento de más de 700 caracteres se resume una
+   sola vez (resumen, hasta ocho hechos y hasta cinco citas literales) y se guarda en
+   `narrative.digests` del snapshot, indexado por hash de contenido, modelo y versión.
+   Las citas se verifican literalmente contra el fragmento antes de guardarse; las que
+   no coinciden se descartan. Solo los fragmentos nuevos o modificados se envían, en
+   lotes de hasta doce fragmentos o 40 000 caracteres. `GEMINI_DIGEST_MODEL` permite
+   un modelo más ligero para esta etapa.
+2. **Síntesis.** La ficha ES/EN y los hitos se generan a partir de esos resúmenes,
+   los fragmentos cortos tal cual y la lista determinista de tecnologías. Cada fuente
+   aparece una sola vez (antes se enviaba dos veces, como documentación y como
+   evidencia) y los manifiestos no se envían. Las citas de hitos se copian de los
+   fragmentos o de sus citas verificadas y `resolveMilestones` las vuelve a validar
+   contra el texto original.
+
+Un resumen ausente no es un error: ese fragmento se envía completo. Cambiar el
+modelo de resúmenes o su versión invalida la caché y la huella del corpus.
+
+Las contribuciones se consultan filtradas por autor: PRs e issues propios mediante
+`issues?creator=`, priorizando PRs fusionados (hasta ocho), commits propios (hasta
+cuatro, salvo forks) y revisiones en PRs ajenos recientes (hasta dos). El login solo
+filtra la consulta; cada resultado se vuelve a comprobar por ID numérico.
 
 Los leases duran diez minutos, con cinco intentos y backoff exponencial. Solo el
 dueño vigente puede publicar; eventos de commits obsoletos se marcan `SUPERSEDED`.

@@ -2,10 +2,13 @@ import { Resend } from "resend";
 import { boundedBody } from "@/lib/projects/http";
 import { z } from "zod";
 
+import { getSiteIdentity } from "@/data/site";
+import { contactConfiguration } from "@/lib/platform/features";
 import {
   ContactNotificationEmail,
   getContactEmailSubject,
   getContactEmailText,
+  type EmailSite,
 } from "../../../emails/contact-notification";
 import { hasLocale, type Locale } from "../../../i18n/config";
 
@@ -27,8 +30,8 @@ globalForContact.contactSubmissions = contactSubmissions;
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export function GET() {
-  const configuration = getContactConfiguration();
+export async function GET() {
+  const configuration = await contactConfiguration();
 
   return Response.json(
     { turnstileSiteKey: configuration?.turnstileSiteKey ?? null },
@@ -68,7 +71,7 @@ export async function POST(request: Request) {
     return Response.json({ status: "accepted" }, { status: 202 });
   }
 
-  const configuration = getContactConfiguration();
+  const configuration = await contactConfiguration();
   if (!configuration) {
     return Response.json({ status: "unavailable" }, { status: 503 });
   }
@@ -101,7 +104,16 @@ export async function POST(request: Request) {
   const name = body.name.trim();
   const email = body.email.trim();
   const message = body.message.trim();
-  const emailProps = { locale: body.locale, name, email, message };
+  const identity = await getSiteIdentity(body.locale);
+  const site: EmailSite = {
+    brandName: identity.brandName,
+    initials: identity.initials,
+    url: identity.siteUrl,
+    domain: identity.domain,
+    // Email clients handle PNG far better than WebP or SVG.
+    logoPngUrl: identity.logo && identity.siteUrl ? new URL(`${identity.logo.url}?format=png`, identity.siteUrl).href : null,
+  };
+  const emailProps = { locale: body.locale, name, email, message, site };
   let deliveryError: { name: string; message: string } | null;
   try {
     const delivery = await new Resend(configuration.apiKey).emails.send({
@@ -167,22 +179,6 @@ function isContactBody(
     typeof body.locale === "string" &&
     hasLocale(body.locale)
   );
-}
-
-function getContactConfiguration() {
-  if (process.env.VERCEL_ENV === "preview" || process.env.CONTACT_DELIVERY_ENABLED !== "true") return null;
-
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.CONTACT_FROM_EMAIL?.trim();
-  const to = process.env.CONTACT_TO_EMAIL?.trim();
-  const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY?.trim();
-  const turnstileSecretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
-
-  if (!apiKey || !from || !to || !turnstileSiteKey || !turnstileSecretKey) {
-    return null;
-  }
-
-  return { apiKey, from, to, turnstileSiteKey, turnstileSecretKey };
 }
 
 function isTurnstileToken(value: unknown): value is string {

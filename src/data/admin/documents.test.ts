@@ -146,6 +146,8 @@ describe("document publication", () => {
       where: {
         id: "2eb66473-aca8-4f1f-a312-9a697b75a2e3",
         artifacts: { none: {} },
+        opportunityId: null,
+        events: { none: {} },
       },
     });
     expect(transactionMock).toHaveBeenCalledWith(

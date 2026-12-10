@@ -13,13 +13,14 @@ concurrency:
 
 jobs:
   recover:
-    if: github.repository == 'Mazon64/portafolio' && github.ref == 'refs/heads/main'
+    if: vars.SCHEDULED_SYNC_ENABLED == 'true' && vars.SITE_URL != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - name: Recover eligible project synchronization jobs
         env:
           PROJECT_SYNC_CRON_SECRET: ${{ secrets.PROJECT_SYNC_CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
         run: |
           test -n "$PROJECT_SYNC_CRON_SECRET" || {
             echo "PROJECT_SYNC_CRON_SECRET must be configured for automated recovery"
@@ -27,4 +28,4 @@ jobs:
           }
           curl --fail-with-body --silent --show-error --max-time 290 \
             --header "Authorization: Bearer $PROJECT_SYNC_CRON_SECRET" \
-            https://davidaranda.dev/api/cron/project-sync
+            "${SITE_URL%/}/api/cron/project-sync"
