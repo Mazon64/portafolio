@@ -140,6 +140,11 @@ npm install -g @anthropic-ai/claude-code   # y luego: claude (inicia sesión)
 npm install -g @openai/codex               # y luego: codex login
 ```
 
+npm 12 no ejecuta los scripts de instalación, y Claude Code queda sin su programa ("native
+binary not installed"). Complétalo con `node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"`.
+Al arrancar, el programa de tareas revisa cada motor y dice qué falta (instalarlo,
+completarlo o iniciar sesión); solo atiende tareas con los motores listos.
+
 Desde la carpeta del proyecto, guarda la conexión una vez (el panel te da el comando con tu
 dirección y tu token al crear un token) y deja el programa abierto:
 

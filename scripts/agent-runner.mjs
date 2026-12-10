@@ -75,10 +75,31 @@ function commandLine(command, args) {
   return { command: [command, ...args].map(quote).join(" "), args: [], shell: true };
 }
 
-function available(engine) {
-  const { command, args, shell } = commandLine(binaries[engine], ["--version"]);
-  const result = spawnSync(command, args, { shell, stdio: "ignore", timeout: 20_000 });
-  return result.status === 0;
+const engineNames = { claude: "Claude Code", codex: "Codex" };
+const signInCommands = { claude: ["auth", "status"], codex: ["login", "status"] };
+const setupHelp = {
+  claude: "npm install -g @anthropic-ai/claude-code, then sign in: claude",
+  codex: "npm install -g @openai/codex, then sign in: codex login",
+};
+
+function run(engine, args) {
+  const spec = commandLine(binaries[engine], args);
+  const result = spawnSync(spec.command, spec.args, { shell: spec.shell, encoding: "utf8", timeout: 30_000 });
+  return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
+}
+
+// Null when the engine can take tasks; otherwise what the owner has to do first.
+function checkEngine(engine) {
+  const version = run(engine, ["--version"]);
+  if (!version.ok && /native binary not installed/i.test(version.output)) {
+    // npm 12 skips install scripts, which leaves Claude Code without its program.
+    return `${engineNames[engine]} is installed but not set up. Run: node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"`;
+  }
+  if (!version.ok) return `${engineNames[engine]} was not found. Install it: ${setupHelp[engine]}`;
+  if (!run(engine, signInCommands[engine]).ok) {
+    return `${engineNames[engine]} is not signed in. Run "${engine === "claude" ? "claude" : "codex login"}" once and sign in with your subscription.`;
+  }
+  return null;
 }
 
 async function callTool(config, name, input) {
@@ -195,9 +216,11 @@ async function main() {
     process.exit(1);
   }
   const wanted = args.engine && args.engine !== "auto" ? [args.engine] : ["claude", "codex"];
-  const engines = wanted.filter((engine) => engine in binaries && available(engine));
+  const problems = new Map(wanted.filter((engine) => engine in binaries).map((engine) => [engine, checkEngine(engine)]));
+  const engines = [...problems].filter(([, problem]) => !problem).map(([engine]) => engine);
+  for (const problem of problems.values()) if (problem) console.error(problem);
   if (!engines.length) {
-    console.error("Neither Claude Code nor Codex was found. Install one and sign in with your subscription:\n  npm install -g @anthropic-ai/claude-code   then: claude\n  npm install -g @openai/codex               then: codex login");
+    console.error("No engine can take tasks yet. Fix the above and start the runner again.");
     process.exit(1);
   }
   const runner = (args.name || hostname()).slice(0, 80);
