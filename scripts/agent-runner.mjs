@@ -68,10 +68,17 @@ function setup(args) {
   log(`Saved in ${configPath}. Start it with: node scripts/agent-runner.mjs`);
 }
 
-// Quotes arguments for cmd.exe, which Windows needs to start npm shims (.cmd).
+// Windows needs cmd.exe to start npm shims (.cmd). Inside double quotes cmd.exe reads
+// everything literally except a quote, %VAR% and line breaks, and a trailing backslash
+// would escape the closing quote. No value here needs those (they are fixed flags, the
+// site address and temporary paths, never task text), so such a value is refused
+// instead of escaped.
 function commandLine(command, args) {
   if (!windows) return { command, args, shell: false };
-  const quote = (value) => (/[\s"&|<>^()]/.test(value) ? `"${value.replace(/"/g, '\\"')}"` : value);
+  const quote = (value) => {
+    if (/["%\r\n]/.test(value) || value.endsWith("\\")) throw new Error(`Cannot pass this value to cmd.exe: ${value}`);
+    return /[\s&|<>^(),;=!]/.test(value) ? `"${value}"` : value;
+  };
   return { command: [command, ...args].map(quote).join(" "), args: [], shell: true };
 }
 
@@ -178,7 +185,14 @@ let current = null;
 async function runTask(config, task) {
   const workdir = mkdtempSync(join(tmpdir(), "portafolio-agent-"));
   const { args, env } = engineCommand(task.engine, config, workdir);
-  const spec = commandLine(binaries[task.engine], args);
+  let spec;
+  try {
+    spec = commandLine(binaries[task.engine], args);
+  } catch (error) {
+    rmSync(workdir, { recursive: true, force: true });
+    await callTool(config, "fail_agent_task", { taskId: task.id, reason: `No se pudo iniciar el agente: ${error.message}` });
+    throw error;
+  }
   log(`Task ${task.id} (${task.kind}) with ${task.engine}…`);
   const child = spawn(spec.command, spec.args, { cwd: workdir, shell: spec.shell, env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"] });
   current = { task, child };
