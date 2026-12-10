@@ -9,7 +9,7 @@ const id = "00000000-0000-4000-8000-000000000001";
 const policy = { ...defaultDisclosure, media: [{ id, category: "interface", alt: { es: "Captura", en: "Screenshot" }, caption: { es: "", en: "" } }] };
 const request = () => GET(new Request(`https://example.com/api/project-media/${id}`), { params: Promise.resolve({ id }) });
 beforeEach(() => {
-  vi.resetAllMocks(); vi.stubEnv("PROJECT_GOVERNANCE_ENABLED", "true");
+  vi.resetAllMocks();
   m.media.mockResolvedValue({ id, projectId: id, objectKey: `${id}.webp`, project: { showOnPortfolio: true, disclosure: { revision: "v1", policy } } });
   m.policy.mockResolvedValue({ revision: "v1" }); m.read.mockResolvedValue(Buffer.from("image"));
 });

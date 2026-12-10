@@ -8,34 +8,35 @@ Plataforma de portafolio profesional bilingüe (ES/EN) con panel de administraci
 - **Estilos:** Tailwind CSS 4, shadcn/ui sobre Base UI, `next-themes`.
 - **Base de Datos y ORM:** PostgreSQL, Supabase (`pgvector`), Prisma 7.
 - **Autenticación:** NextAuth.js (GitHub OAuth con whitelist por ID estable).
-- **Servicios:** Resend (contacto y postulaciones), Cloudflare Turnstile (protección de formulario), IA intercambiable por tarea (Google Gemini, Anthropic Claude, OpenAI o un endpoint compatible), Gmail de solo lectura y un servidor MCP para Claude Code.
+- **Servicios:** Resend (contacto y postulaciones), Cloudflare Turnstile (protección de formulario), IA intercambiable por tarea (Google Gemini, Anthropic Claude, OpenAI o un endpoint compatible), Gmail de solo lectura y un servidor MCP para Claude, Claude Code o Codex.
 
 ## Usa Este Proyecto
 
 1. Haz un fork, levanta la base local y entra al panel con tu cuenta de GitHub (pasos abajo).
 2. Completa la lista de **Inicio** en `/admin`: perfil, foto, redes, experiencia, proyectos,
    apariencia y CV. No hace falta editar código para cambiar textos, imágenes ni marca.
-3. En **Configuración** activa los módulos que quieras y guarda las claves de tus servicios
-   (IA, Resend, Turnstile, Google, GitHub, almacenamiento). Se cifran en la base de datos;
-   no hace falta volver a desplegar.
-4. Despliega en Vercel (o cualquier proveedor OCI) solo con las variables base.
+3. En **Configuración** activa los módulos que quieras, guarda las claves de tus servicios
+   (IA, Resend, Turnstile, Google, GitHub, almacenamiento) y conecta tus asistentes
+   (Claude, Claude Code o Codex) con un token. Las claves se cifran en la base de datos y
+   se aplican en segundos, sin volver a desplegar.
+4. Despliega en Vercel (o cualquier proveedor OCI) solo con las variables de arranque.
 
 La guía completa está en [Personalización y forks](docs/customization.md); la búsqueda de
 empleo, en [Búsqueda de empleo](docs/job-search.md).
 
-Variables que siguen en el hosting (todo lo demás se configura en el panel):
+Variables de arranque (todo lo demás vive en el panel):
 
 | Variable | Para qué |
 | --- | --- |
-| `DATABASE_URL`, `DIRECT_URL` | Conexión a PostgreSQL |
+| `DATABASE_URL` | Conexión a PostgreSQL |
 | `AUTH_SECRET` | Firma de sesiones y cifrado de las claves guardadas en el panel (distinto por entorno) |
 | `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `ADMIN_GITHUB_ID` | Entrar al panel con tu cuenta de GitHub |
-| `SITE_URL`, `NEXTAUTH_URL` (y `PREVIEW_SITE_URL` opcional) | Dirección pública y de inicio de sesión |
-| `CMS_WRITES_ENABLED` | Guardar cambios desde el panel (siempre bloqueado en Preview) |
 | `CRON_SECRET` | Tareas programadas |
 
-Las variables antiguas de cada servicio (`GEMINI_API_KEYS`, `RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…)
-siguen funcionando como respaldo: un valor guardado en el panel tiene prioridad.
+En Vercel la dirección pública sale del dominio de producción del proyecto y producción
+guarda cambios por defecto (Preview nunca). Fuera de Vercel añade `SITE_URL` y
+`NEXTAUTH_URL`; en desarrollo local, `CMS_WRITES_ENABLED=true`. `DIRECT_URL` solo la usa
+el workflow de migraciones.
 
 ## Requisitos
 

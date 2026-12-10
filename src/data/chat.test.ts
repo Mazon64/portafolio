@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ find: vi.fn(), history: vi.fn(), turn: vi.fn(), transaction: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ chatConversation: { findFirst: m.find }, chatTurn: { findUnique: m.turn, findMany: m.history } }) }));
+vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ chatConversation: { findFirst: m.find }, chatTurn: { findUnique: m.turn, findMany: m.history }, projectDisclosurePolicy: { findMany: async () => [] } }) }));
 vi.mock("@/lib/projects/sync", () => ({ serializable: m.transaction }));
 import { beginChatTurn, findVisitorConversation, inspectChatRequest, visibleMessageFilter } from "./chat";
 beforeEach(() => vi.clearAllMocks());
@@ -16,6 +16,7 @@ describe("visitor conversation isolation", () => {
     m.transaction.mockImplementation(async (callback) => callback({
       $queryRaw: vi.fn().mockResolvedValue([{ id: conversation.id }]), chatConversation: { findUniqueOrThrow: vi.fn().mockResolvedValue(conversation), update },
       chatTurn: { findUnique: vi.fn().mockResolvedValue(null), updateMany: vi.fn(), create },
+      projectDisclosurePolicy: { findMany: async () => [] },
     }));
     const result = await beginChatTurn(conversation, { conversationId: "conversation", requestId: "request", message: "Question", locale: "en", context });
     expect(result).toMatchObject({ kind: "claimed", turnId: "turn", conversationId: "conversation" });

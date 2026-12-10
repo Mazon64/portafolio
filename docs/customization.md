@@ -2,7 +2,7 @@
 
 El proyecto está pensado para que cualquier persona lo despliegue con sus propias cuentas y
 lo adapte desde el panel, sin tocar código. Esta guía cubre qué se cambia en el panel, las
-pocas variables que siguen en el hosting y lo poco que sigue en archivos.
+pocas variables de arranque y lo poco que sigue en archivos.
 
 ## 1. Desde El Panel
 
@@ -13,7 +13,7 @@ pocas variables que siguen en el hosting y lo poco que sigue en archivos.
 | **Experiencia, Educación, Habilidades, Proyectos** | El contenido del portafolio y del CV, en ambos idiomas, con visibilidad separada para portafolio y CV. |
 | **Documentos** | CV público generado, CV ATS, cartas, mensajes y documentos libres. |
 | **Empleo** | Búsqueda de ofertas y postulaciones ([job-search.md](job-search.md)). |
-| **Configuración** | Módulos (interruptores con su estado y lo que les falta), claves de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento), el motor de IA por tarea y los tokens de Claude Code. |
+| **Configuración** | Módulos (interruptores con su estado y lo que les falta), claves de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento), el motor de IA por tarea y la conexión con tus asistentes (Claude, Claude Code o Codex). |
 
 El **Inicio** del panel muestra una lista de configuración inicial con lo que falta.
 
@@ -22,7 +22,7 @@ saneado), así que un fork no necesita configurar almacenamiento. Se sirven desd
 `/api/site-media/[id]` con caché inmutable: cada subida cambia el identificador.
 
 Si la base no responde (por ejemplo durante el build), el sitio usa valores neutros de los
-diccionarios y `SITE_URL` en lugar de fallar.
+diccionarios y la dirección del sitio en lugar de fallar.
 
 ## 2. Módulos Y Claves De Servicios
 
@@ -41,14 +41,16 @@ algo, enlaza al campo que hay que completar.
 Cómo funciona:
 
 - Las claves se cifran con AES-256-GCM antes de guardarse en `PlatformSetting`. La clave de
-  cifrado se deriva de `AUTH_SECRET` (o de `INTEGRATIONS_ENCRYPTION_KEY`, si la defines) y
-  nunca está en la base. Como `AUTH_SECRET` es distinto en cada entorno, Preview no puede
-  descifrar lo que guarda Production, y además ignora esta tabla.
-- El panel nunca vuelve a mostrar una clave guardada: indica si viene del panel o de una
-  variable, y puedes reemplazarla o quitarla.
-- Un valor del panel tiene prioridad sobre la variable antigua del mismo nombre
-  (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…), que sigue sirviendo de respaldo. Un interruptor
-  apagado en el panel apaga el módulo aunque la variable diga `true`.
+  cifrado se deriva de `AUTH_SECRET` y nunca está en la base. Como `AUTH_SECRET` es distinto
+  en cada entorno, Preview no puede descifrar lo que guarda Production, y además ignora esta
+  tabla.
+- El panel es la única fuente: la aplicación no lee claves de servicios ni interruptores de
+  módulos desde variables de entorno.
+- El panel nunca vuelve a mostrar una clave guardada: indica que está configurada y puedes
+  reemplazarla o quitarla.
+- Al actualizar un despliegue que aún tenía esas claves como variables, el primer arranque de
+  producción las copia una sola vez al panel (cifradas, sin pisar lo ya guardado) y deja una
+  marca `PLATFORM_ENV_IMPORTED`. Después puedes borrar esas variables del hosting.
 - Los cambios se aplican en segundos, sin volver a desplegar (cada instancia relee los
   ajustes cada 30 segundos).
 - Si cambias `AUTH_SECRET`, las claves guardadas dejan de poder descifrarse: el panel lo
@@ -62,8 +64,11 @@ una, la tarea vuelve al primer proveedor disponible. El chat público y la búsq
 semántica de proyectos usan Gemini: sus embeddings (`gemini-embedding-001`, 768
 dimensiones) obligarían a reindexar todo si cambiaran.
 
-La API de Claude se factura aparte de los planes de claude.ai. Para aprovechar una
-suscripción Pro o Max, conecta Claude Code al panel por MCP ([job-search.md](job-search.md#claude-code-tu-suscripción)).
+Las claves de API de Claude (Claude Console) y de OpenAI (platform.openai.com) se facturan
+por uso, aparte de los planes de claude.ai y ChatGPT. **Modelo local u otro servicio** sirve
+para Ollama, LM Studio u OpenRouter: un modelo local solo es alcanzable si el sitio corre en
+la misma red. Para trabajar con tu suscripción, conecta tu asistente en
+**Configuración → Asistentes** ([job-search.md](job-search.md#asistentes-con-tu-suscripción)).
 
 ## 3. Hacer Un Fork
 
@@ -85,7 +90,7 @@ suscripción Pro o Max, conecta Claude Code al panel por MCP ([job-search.md](jo
 2. **Acceso al panel** — Crea una OAuth App de GitHub con callback
    `<origen>/api/auth/callback/github` y define `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`,
    `AUTH_SECRET` y `ADMIN_GITHUB_ID` (tu ID numérico de GitHub:
-   `https://api.github.com/users/<usuario>`). Activa `CMS_WRITES_ENABLED=true`.
+   `https://api.github.com/users/<usuario>`). En local deja `CMS_WRITES_ENABLED=true`.
 
 3. **Base de datos alojada** — Un proyecto de Supabase (o cualquier PostgreSQL 17 con
    pgvector). Habilita `vector` en el esquema `extensions` antes de migrar.
@@ -95,12 +100,14 @@ suscripción Pro o Max, conecta Claude Code al panel por MCP ([job-search.md](jo
 
    | Variable | Valor |
    | --- | --- |
-   | `SITE_URL`, `NEXTAUTH_URL` | Tu dominio de producción |
-   | `PREVIEW_SITE_URL` | Opcional: dominio estable de Preview |
-   | `DATABASE_URL`, `DIRECT_URL` | Conexión agrupada y de sesión |
+   | `DATABASE_URL` | Conexión agrupada |
    | `AUTH_*`, `ADMIN_GITHUB_ID` | Paso 2 (con una OAuth App por origen) |
-   | `CMS_WRITES_ENABLED` | `true` en Production, `false` en Preview |
    | `CRON_SECRET` | Cadena aleatoria para las tareas programadas |
+
+   En Vercel la dirección pública sale del dominio de producción del proyecto (si usas un
+   dominio propio, márcalo como dominio de producción), producción guarda cambios por
+   defecto y Preview nunca. Fuera de Vercel define además `SITE_URL` y `NEXTAUTH_URL`.
+   `DIRECT_URL` (conexión de sesión) va solo como secreto del workflow de migraciones.
 
    Las migraciones se aplican con el workflow manual **Database Migrations** desde `main`
    (environment `production` con `DIRECT_URL`); Vercel nunca migra durante el build.

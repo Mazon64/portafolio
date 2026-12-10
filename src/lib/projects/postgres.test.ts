@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 
 const rawQuery = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ $queryRaw: rawQuery }) }));
+vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ $queryRaw: rawQuery, projectDisclosurePolicy: { findMany: async () => [] } }) }));
 import { retrieveProjectSources } from "@/data/project-knowledge";
 
 let db: PGlite;

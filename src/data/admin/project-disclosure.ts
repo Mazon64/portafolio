@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { isCmsWriteEnabled } from "@/config/env";
 import { getPrisma } from "@/lib/prisma";
-import { governanceEnabled } from "@/data/project-disclosure";
 import { defaultDisclosure, disclosureSchema } from "@/lib/projects/disclosure";
 import { serializable } from "@/lib/projects/sync";
 import { z } from "zod";
@@ -11,14 +10,13 @@ import { Prisma } from "@/generated/prisma/client";
 
 export async function getProjectDisclosure(projectId: string) {
   await requireAdmin();
-  if (!governanceEnabled()) return null;
   const row = await getPrisma().projectDisclosurePolicy.findUnique({ where: { projectId } });
   return { revision: row?.revision ?? "", policy: row ? disclosureSchema.parse(row.policy) : defaultDisclosure };
 }
 export const saveDisclosureSchema = z.object({ projectId: z.uuid(), revision: z.union([z.literal(""), z.uuid()]), publicSlug: z.string().regex(/^[a-z0-9-]{1,120}$/), policy: disclosureSchema });
 export async function saveProjectDisclosure(value: unknown) {
   await requireAdmin();
-  if (!isCmsWriteEnabled() || !governanceEnabled()) throw new Error("Disclosure writes disabled");
+  if (!isCmsWriteEnabled()) throw new Error("Disclosure writes disabled");
   const input = saveDisclosureSchema.parse(value);
   return serializable(async (tx) => {
     const current = await tx.projectDisclosurePolicy.findUnique({ where: { projectId: input.projectId } });

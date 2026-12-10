@@ -12,7 +12,7 @@ import { discoverProject } from "./discovery";
 import { analyzeRepositoryImages } from "./media";
 import { resolveMilestones } from "./milestones";
 import { EMBEDDING_MODEL, milestoneProgress, narrativeText, projectSnapshotSchema, MAX_CHUNKS, MAX_SOURCE_BYTES } from "./schemas";
-import { disclosurePolicies, governanceEnabled } from "@/data/project-disclosure";
+import { disclosurePolicies } from "@/data/project-disclosure";
 import { resolveStructuredTask } from "@/lib/ai/structured";
 import { generationSignature } from "@/lib/ai/settings";
 import { contributionSources } from "./contributions";
@@ -193,10 +193,8 @@ export async function processProjectSync(projectId?: string) {
     failure = "PERSISTENCE_FAILED";
     const saved = await serializable(async (tx) => {
       const current = await tx.projectIntegration.findUnique({ where: { projectId: job.projectId }, include: { project: true } });
-      if (governanceEnabled()) {
-        const policy = await tx.projectDisclosurePolicy.findUnique({ where: { projectId: job.projectId } });
-        if ((policy?.revision ?? null) !== (disclosure?.revision ?? null)) return false;
-      }
+      const policy = await tx.projectDisclosurePolicy.findUnique({ where: { projectId: job.projectId } });
+      if ((policy?.revision ?? null) !== (disclosure?.revision ?? null)) return false;
       if (!current?.enabled || current.updatedAt.getTime() !== config.updatedAt.getTime() || current.project.updatedAt.getTime() !== config.project.updatedAt.getTime()) return false;
       const owned = await tx.projectSyncJob.updateMany({
         where: { id: job.id, leaseToken: job.leaseToken, status: "PROCESSING", leaseUntil: { gt: new Date() } },
@@ -267,11 +265,9 @@ export async function withdrawPublicProject(projectId: string) {
     await tx.project.updateMany({ where: { id: projectId }, data: { showOnPortfolio: false, showOnCv: false } });
     await tx.projectKnowledge.updateMany({ where: { projectId }, data: { status: "RETIRED" } });
     await tx.documentArtifact.updateMany({ where: { status: "PUBLISHED" }, data: { status: "ARCHIVED", publishedAt: null } });
-    if (governanceEnabled()) {
-      const current = await tx.projectDisclosurePolicy.findUnique({ where: { projectId } });
-      const policy = { ...(current ? disclosureSchema.parse(current.policy) : defaultDisclosure), mode: "INTERNAL" as const };
-      await tx.projectDisclosurePolicy.upsert({ where: { projectId }, create: { projectId, revision: randomUUID(), policy }, update: { revision: randomUUID(), policy } });
-    }
+    const current = await tx.projectDisclosurePolicy.findUnique({ where: { projectId } });
+    const policy = { ...(current ? disclosureSchema.parse(current.policy) : defaultDisclosure), mode: "INTERNAL" as const };
+    await tx.projectDisclosurePolicy.upsert({ where: { projectId }, create: { projectId, revision: randomUUID(), policy }, update: { revision: randomUUID(), policy } });
   });
   revalidateTag("portfolio", { expire: 0 });
 }

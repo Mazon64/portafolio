@@ -5,10 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { disclosureSchema, projectProjection, type PublicationSurface } from "@/lib/projects/disclosure";
 import type { PortfolioDto } from "./portfolio.types";
 
-// Rollout gate, not an authorization bypass: never disable after policies exist.
-export function governanceEnabled() { return process.env.PROJECT_GOVERNANCE_ENABLED === "true"; }
 export async function disclosurePolicies(client: Pick<Prisma.TransactionClient, "projectDisclosurePolicy"> = getPrisma()) {
-  if (!governanceEnabled()) return [];
   const rows = await client.projectDisclosurePolicy.findMany({ include: { project: { select: { slug: true } } } });
   return rows.map((row) => ({ projectId: row.projectId, slug: row.project.slug, revision: row.revision, policy: disclosureSchema.parse(row.policy) }));
 }

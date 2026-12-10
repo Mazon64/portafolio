@@ -11,7 +11,7 @@ import { importPrivateEvidence } from "./project-repositories";
 import { defaultDisclosure } from "@/lib/projects/disclosure";
 const id = "00000000-0000-4000-8000-000000000001";
 beforeEach(() => {
-  vi.resetAllMocks(); vi.stubEnv("CMS_WRITES_ENABLED", "true"); vi.stubEnv("PROJECT_GOVERNANCE_ENABLED", "true");
+  vi.resetAllMocks(); vi.stubEnv("CMS_WRITES_ENABLED", "true");
   const updatedAt = new Date();
   m.repo.mockImplementation(async () => ({ id, projectId: id, repositoryId: "42", installationId: "7", enabled: true, sourcePaths: ["README.md"], updatedAt, leaseToken: m.updateRepo.mock.calls[0]?.[0].data.leaseToken, leaseUntil: new Date(Date.now() + 60_000) }));
   m.policy.mockResolvedValue({ revision: id, policy: { ...defaultDisclosure, mode: "INTERNAL", externalAi: "NONE" } });

@@ -4,13 +4,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { isCmsWriteEnabled } from "@/config/env";
-import { governanceEnabled } from "@/data/project-disclosure";
 import { getPrisma } from "@/lib/prisma";
 import { uploadMedia, deleteMedia } from "@/lib/projects/storage";
 
 export async function storeProjectMedia(projectId: string, file: File) {
   await requireAdmin();
-  if (!isCmsWriteEnabled() || !governanceEnabled()) throw new Error("Media writes disabled");
+  if (!isCmsWriteEnabled()) throw new Error("Media writes disabled");
   z.uuid().parse(projectId);
   if (!file || file.size < 1 || file.size > 3_000_000 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Invalid image");
   await getPrisma().project.findUniqueOrThrow({ where: { id: projectId }, select: { id: true } });
