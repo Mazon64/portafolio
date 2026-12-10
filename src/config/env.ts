@@ -79,6 +79,34 @@ export function isCmsWriteEnabled(): boolean {
   return !vercelEnvironment || vercelEnvironment === "production";
 }
 
+// Job search: the admin module, the private CV links and the scheduled discovery.
+// Writes, so it follows the CMS write switch (never in Preview).
+export function isJobSearchEnabled(): boolean {
+  return isCmsWriteEnabled() && process.env.JOB_SEARCH_ENABLED?.trim() === "true";
+}
+
+// Read-only Gmail connection for application follow-up.
+export function isGmailSyncEnabled(): boolean {
+  return (
+    isJobSearchEnabled() &&
+    process.env.GMAIL_SYNC_ENABLED?.trim() === "true" &&
+    Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim() && integrationKey())
+  );
+}
+
+// MCP endpoint for Claude Code, authenticated with personal access tokens.
+export function isMcpEnabled(): boolean {
+  return isJobSearchEnabled() && process.env.MCP_ENABLED?.trim() === "true";
+}
+
+// 32-byte key (base64 or hex) that encrypts stored integration tokens.
+export function integrationKey(): Buffer | null {
+  const value = process.env.INTEGRATIONS_ENCRYPTION_KEY?.trim();
+  if (!value) return null;
+  const key = /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : Buffer.from(value, "base64");
+  return key.length === 32 ? key : null;
+}
+
 export function isDocumentGenerationEnabled(): boolean {
   return (
     isCmsWriteEnabled() &&

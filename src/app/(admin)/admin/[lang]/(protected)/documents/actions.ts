@@ -254,7 +254,8 @@ export async function saveApplicationDocumentsAction(
     paragraphs: paragraphs(formData.get("paragraphs")),
     closing: formData.get("closing"),
   });
-  if (!metadata.success || !application.success || !ats.success || !cover.success) {
+  const applicationId = z.union([z.literal(""), z.uuid()]).safeParse(formData.get("applicationId") ?? "");
+  if (!metadata.success || !application.success || !ats.success || !cover.success || !applicationId.success) {
     return { status: "invalid" };
   }
   try {
@@ -263,6 +264,7 @@ export async function saveApplicationDocumentsAction(
         ...application.data,
         sourceUrl: application.data.sourceUrl || null,
         notes: application.data.notes || null,
+        applicationId: applicationId.data || null,
       },
       draftId: metadata.data.draftId,
       sourceHash: metadata.data.sourceHash,

@@ -37,6 +37,8 @@ export const systemCopy = {
       tasks: {
         documents: { title: "Documentos", description: "CV público, CV ATS y cartas." },
         projects: { title: "Fichas de proyectos", description: "Narrativa, hitos, análisis de imágenes y respuestas sobre proyectos." },
+        jobs: { title: "Análisis de ofertas", description: "Extraer vacantes de enlaces, textos e imágenes, puntuar la afinidad y clasificar correos." },
+        assistant: { title: "Asistente de empleo", description: "Conversación para ofertas poco convencionales: propone oportunidades, requisitos y borradores." },
       },
       provider: "Proveedor",
       model: "Modelo",
@@ -98,6 +100,8 @@ export const systemCopy = {
       tasks: {
         documents: { title: "Documents", description: "Public CV, ATS CVs and letters." },
         projects: { title: "Project cards", description: "Narrative, milestones, image analysis and project answers." },
+        jobs: { title: "Job analysis", description: "Extract openings from links, text and images, score the fit and classify emails." },
+        assistant: { title: "Job assistant", description: "Conversation for unconventional openings: proposes opportunities, requirements and drafts." },
       },
       provider: "Provider",
       model: "Model",

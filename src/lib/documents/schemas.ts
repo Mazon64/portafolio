@@ -144,3 +144,63 @@ export type AtsArtifact = z.infer<typeof atsArtifactSchema>;
 export type AtsGeneration = z.infer<typeof atsGenerationSchema>;
 export type CoverLetterArtifact = z.infer<typeof coverLetterArtifactSchema>;
 export type CoverLetterGeneration = z.infer<typeof coverLetterGenerationSchema>;
+
+// Short message for a specific channel (LinkedIn or Instagram DM, WhatsApp,
+// email body) and free-form documents for anything a posting asks for beyond a
+// CV and a cover letter.
+export const messageChannels = ["linkedin_dm", "instagram_dm", "whatsapp", "email", "other"] as const;
+export type MessageChannel = (typeof messageChannels)[number];
+export const messageLimits: Record<MessageChannel, number> = {
+  linkedin_dm: 1_900,
+  instagram_dm: 1_000,
+  whatsapp: 1_500,
+  email: 4_000,
+  other: 3_000,
+};
+
+export const messageGenerationSchema = z.object({
+  subject: z.string().trim().max(200),
+  greeting: z.string().trim().max(200),
+  body: z.string().trim().min(20).max(4_000),
+  closing: z.string().trim().max(200),
+});
+
+export const messageArtifactSchema = messageGenerationSchema.extend({
+  type: z.literal("message"),
+  locale: z.enum(["es", "en"]),
+  channel: z.enum(messageChannels),
+  recipient: z.string().trim().max(200).nullable(),
+  name: z.string().min(1),
+});
+
+export const customPurposes = ["motivation_letter", "screening_answers", "proposal", "one_pager", "availability", "other"] as const;
+export type CustomPurpose = (typeof customPurposes)[number];
+
+const customSectionSchema = z.object({
+  heading: z.string().trim().max(200),
+  paragraphs: z.array(z.string().trim().min(1).max(3_000)).max(8),
+  bullets: z.array(z.string().trim().min(1).max(500)).max(12),
+}).refine((section) => section.paragraphs.length + section.bullets.length > 0);
+
+export const customGenerationSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  recipient: z.string().trim().max(200),
+  sections: z.array(customSectionSchema).min(1).max(12),
+});
+
+export const customArtifactSchema = customGenerationSchema.extend({
+  type: z.literal("custom"),
+  locale: z.enum(["es", "en"]),
+  purpose: z.enum(customPurposes),
+  name: z.string().min(1),
+});
+
+export type MessageGeneration = z.infer<typeof messageGenerationSchema>;
+export type MessageArtifact = z.infer<typeof messageArtifactSchema>;
+export type CustomGeneration = z.infer<typeof customGenerationSchema>;
+export type CustomArtifact = z.infer<typeof customArtifactSchema>;
+
+// Plain text of a message, ready to paste into the channel.
+export function messagePlainText(value: Pick<MessageArtifact, "greeting" | "body" | "closing" | "name">) {
+  return [value.greeting, value.body, [value.closing, value.name].filter(Boolean).join("\n")].filter(Boolean).join("\n\n");
+}
