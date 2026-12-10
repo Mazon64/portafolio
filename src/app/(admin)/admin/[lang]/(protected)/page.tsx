@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 
 import { PageHeader, SectionCard } from "@/components/admin/ui";
-import { isJobSearchEnabled } from "@/config/env";
+import { isJobSearchEnabled } from "@/lib/platform/features";
 import { getDashboardSummary } from "@/data/admin/dashboard";
 import { jobSearchOverview } from "@/data/jobs";
 import { applicationStatuses } from "@/lib/jobs/schemas";
@@ -42,7 +42,7 @@ export default async function AdminDashboardPage({ params }: { params: Promise<{
   if (!hasLocale(lang)) return null;
   const copy = adminCopy[lang];
   const dashboard = copy.dashboard;
-  const jobsEnabled = isJobSearchEnabled();
+  const jobsEnabled = await isJobSearchEnabled();
   const [summary, jobs] = await Promise.all([getDashboardSummary(), jobsEnabled ? jobSearchOverview() : Promise.resolve(null)]);
   const jobsCopy = copy.jobs;
   const home = `/admin/${lang}`;

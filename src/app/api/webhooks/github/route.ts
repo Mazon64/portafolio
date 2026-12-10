@@ -1,3 +1,4 @@
+import { platformValue } from "@/lib/platform/settings";
 import { projectIntegrationEnabled } from "@/lib/projects/configuration";
 import { boundedBody, validGithubSignature } from "@/lib/projects/http";
 import { handleRepositoryEvent, REPOSITORY_EVENTS } from "@/lib/projects/webhook";
@@ -6,8 +7,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  const secret = process.env.GITHUB_WEBHOOK_SECRET?.trim();
-  if (!projectIntegrationEnabled() || !secret) return Response.json({ status: "disabled" }, { status: 503 });
+  const secret = await platformValue("GITHUB_WEBHOOK_SECRET");
+  if (!(await projectIntegrationEnabled()) || !secret) return Response.json({ status: "disabled" }, { status: 503 });
   let body: Buffer;
   try { body = await boundedBody(request, 1_000_000); }
   catch { return Response.json({ status: "too_large" }, { status: 413 }); }

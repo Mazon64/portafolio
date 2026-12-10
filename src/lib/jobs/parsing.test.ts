@@ -6,7 +6,7 @@ import { jobPostingFromJsonLd } from "./jsonld";
 import { prefilter, type SearchCriteria } from "./match";
 import { jobDedupeKey, normalizeJobUrl, portalFromUrl } from "./normalize";
 import { assertPublicHttpsUrl, isPrivateAddress, UnsafeUrlError } from "./safe-fetch";
-import { decryptSecret, encryptSecret, createSecretToken, hashSecretToken } from "./secrets";
+import { decryptSecret, encryptSecret, createSecretToken, hashSecretToken } from "@/lib/security/secrets";
 import { parseFeed } from "./sources";
 
 describe("safe fetch guard", () => {
@@ -122,8 +122,14 @@ describe("secrets", () => {
     expect(() => decryptSecret(parts.join(":"))).toThrow();
   });
 
-  it("refuses to encrypt without a key", () => {
+  it("derives a per-environment key from AUTH_SECRET and refuses without one", () => {
     vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", "");
+    vi.stubEnv("AUTH_SECRET", "production-auth-secret-value");
+    const sealed = encryptSecret("credential");
+    expect(decryptSecret(sealed)).toBe("credential");
+    vi.stubEnv("AUTH_SECRET", "preview-auth-secret-value");
+    expect(() => decryptSecret(sealed)).toThrow();
+    vi.stubEnv("AUTH_SECRET", "");
     expect(() => encryptSecret("x")).toThrow();
   });
 });

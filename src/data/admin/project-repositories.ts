@@ -72,7 +72,7 @@ async function processPrivateEvidence(repositoryId: string) {
     });
     // External processing is a separate grant from acquisition and publication.
     // Suggestions remain internal; the public generator never retrieves evidence.
-    if (policy.externalAi === "PRIVATE_SELECTED" && projectAiEnabled()) {
+    if (policy.externalAi === "PRIVATE_SELECTED" && (await projectAiEnabled())) {
       const processingPolicy = await getPrisma().projectDisclosurePolicy.findUniqueOrThrow({ where: { projectId: source.projectId } });
       if (processingPolicy.revision !== config.revision) throw new Error("Processing permission changed");
       const chunks = evidence.map((item) => ({ path: item.path, ordinal: 0, content: item.content, sourceHash: item.sourceHash, sourceUrl: `https://github.com/${reader.repository.full_name}/blob/${branch.commit.sha}/${item.path.split("/").map(encodeURIComponent).join("/")}` }));

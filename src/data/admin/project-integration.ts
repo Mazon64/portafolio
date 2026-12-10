@@ -13,7 +13,7 @@ import { serializable } from "@/lib/projects/sync";
 
 async function requireWrite() {
   await requireAdmin();
-  if (!projectIntegrationEnabled()) throw new Error("Integration disabled");
+  if (!(await projectIntegrationEnabled())) throw new Error("Integration disabled");
 }
 
 export async function getAdminProjectIntegration(projectId: string) {

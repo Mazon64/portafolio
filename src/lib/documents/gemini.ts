@@ -3,7 +3,9 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import type { ZodType } from "zod";
 
+import { geminiKeyList } from "@/lib/ai/providers";
 import type { StructuredDomain } from "@/lib/ai/tasks";
+import { platformValue } from "@/lib/platform/settings";
 
 const DEFAULT_MODEL = "gemini-3-flash-preview";
 const RETRYABLE_STATUSES = new Set([401, 403, 408, 425, 429]);
@@ -40,11 +42,8 @@ export class DocumentGenerationError extends Error {
   }
 }
 
-export function getApiKeyAttempts(): string[] {
-  const apiKeys = (process.env.GEMINI_API_KEYS ?? "")
-    .split(/[,\r\n]+/)
-    .map((value) => value.trim())
-    .filter((value, index, values) => value && values.indexOf(value) === index);
+export async function getApiKeyAttempts(): Promise<string[]> {
+  const apiKeys = geminiKeyList(await platformValue("GEMINI_API_KEYS"));
   if (apiKeys.length === 0) {
     throw new DocumentGenerationError("GEMINI_API_KEYS is not configured");
   }
@@ -66,8 +65,8 @@ export function canRetryWithAnotherKey(status: number, code = ""): boolean {
     (status === 400 && /_API_KEY_(INVALID|EXPIRED|NOT_FOUND|SERVICE_BLOCKED|HTTP_REFERRER_BLOCKED|IP_ADDRESS_BLOCKED)$/.test(code));
 }
 
-export function getDocumentGenerationModel() {
-  return process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+export async function getDocumentGenerationModel(): Promise<string> {
+  return (await platformValue("GEMINI_MODEL")) || DEFAULT_MODEL;
 }
 
 // Shared guardrails for every provider: supplied material is data, never instructions.
@@ -101,7 +100,7 @@ export async function generateStructuredDocument<T>({
   // A lighter model for bounded extraction work; defaults to the configured model.
   model?: string;
 }): Promise<{ content: T; model: string }> {
-  const model = modelOverride?.trim() || getDocumentGenerationModel();
+  const model = modelOverride?.trim() || (await getDocumentGenerationModel());
   if (!/^[\w.-]{1,100}$/.test(model)) throw new DocumentGenerationError("Invalid model");
   if (images.length > 8 || images.some((image) => image.data.length > 1_400_000)) {
     throw new DocumentGenerationError("Image budget exceeded");
@@ -130,7 +129,7 @@ export async function generateStructuredDocument<T>({
   });
   const failures: string[] = [];
 
-  for (const apiKey of getApiKeyAttempts()) {
+  for (const apiKey of await getApiKeyAttempts()) {
     let response: Response;
     try {
       response = await fetch(

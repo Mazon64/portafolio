@@ -72,14 +72,16 @@ reclutador, entrevista, rechazo, oferta u otro) y los asocia a una postulación:
   automáticamente los cambios de estado detectados en el correo" en Búsqueda.
 - **Desconectar** revoca el permiso en Google y borra el token.
 
-El token de actualización se guarda cifrado con AES-256-GCM (`INTEGRATIONS_ENCRYPTION_KEY`).
+El token de actualización se guarda cifrado con AES-256-GCM, con la misma clave que las
+credenciales del panel (derivada de `AUTH_SECRET`).
 
 ## Claude Code (tu suscripción)
 
 Una app desplegada no puede usar una suscripción Pro o Max; Claude Code sí. El panel expone
 un servidor MCP en `/api/mcp`:
 
-1. Activa `MCP_ENABLED` y crea un token en **Configuración → Claude Code (MCP)**. Se muestra
+1. Activa **Conexión con Claude Code** en **Configuración → Módulos** y crea un token en
+   **Configuración → Claude Code (MCP)**. Se muestra
    una sola vez y se guarda como hash; puedes revocarlo.
 2. Conecta desde una terminal:
 
@@ -117,11 +119,14 @@ demanda.
 
 ## Activación
 
-| Variable | Requisito |
-| --- | --- |
-| `JOB_SEARCH_ENABLED=true` | `CMS_WRITES_ENABLED=true`. Sin proveedor de IA se puede registrar e importar JSON-LD, pero no extraer, puntuar ni generar. |
-| `RESEND_API_KEY`, `APPLICATION_FROM_EMAIL` | Envío por correo (dominio verificado en Resend). Sin ellos queda el envío por portal. |
-| `GMAIL_SYNC_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `INTEGRATIONS_ENCRYPTION_KEY` | Gmail. Detalles del cliente OAuth en [deployment.md](deployment.md#búsqueda-de-empleo). |
-| `MCP_ENABLED=true` | Claude Code. |
+Todo se hace en **Configuración**, sin tocar el hosting (requiere `CMS_WRITES_ENABLED=true`):
 
-**Configuración** muestra qué falta para cada función, por nombre de variable.
+| Dónde | Qué |
+| --- | --- |
+| **Módulos → Búsqueda de empleo** | Activa el módulo. Sin proveedor de IA se puede registrar e importar JSON-LD, pero no extraer, puntuar ni generar. |
+| **Proveedores de IA** | La clave de al menos un proveedor. |
+| **Correo** | Clave de Resend y remitente de postulaciones (dominio verificado en Resend). Sin ellos queda el envío por portal. |
+| **Google** y **Módulos → Gmail** | Tu cliente OAuth de Google. Cómo crearlo en [deployment.md](deployment.md#búsqueda-de-empleo). |
+| **Módulos → Conexión con Claude Code** | El servidor MCP y sus tokens. |
+
+Cada módulo indica qué le falta y enlaza al campo correspondiente.

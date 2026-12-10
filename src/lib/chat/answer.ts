@@ -14,6 +14,7 @@ import { CHAT_SECTIONS } from "./schemas";
 import { disclosurePolicies, governanceEnabled, publicationVersion } from "@/data/project-disclosure";
 import { canPublish, canUsePublicSources, projectProjection } from "@/lib/projects/disclosure";
 import { getPublicProjectExtras } from "@/data/project-knowledge";
+import { platformFlag } from "@/lib/platform/settings";
 
 type History = Array<{ role: string; content: string; topic?: { kind: string; projectSlugs: string[] }; publicationVersion?: string }>;
 type Source = ChatSource & { content: string; knowledgeId?: string };
@@ -112,7 +113,7 @@ export async function generateChatAnswer(input: ChatInput, history: History) {
         return { images: (extra?.assets ?? []).map((asset, index) => ({ caption: asset.caption[input.locale], action: action(`image:${slug}:${index}`, asset.alt[input.locale], new URL(asset.url, siteUrl).href, "media", slug) })) };
       }
       case "prepare_contact": {
-        if (process.env.VERCEL_ENV === "preview" || process.env.CONTACT_DELIVERY_ENABLED !== "true") return { error: "Contact delivery is currently unavailable." };
+        if (process.env.VERCEL_ENV === "preview" || !(await platformFlag("CONTACT_DELIVERY_ENABLED"))) return { error: "Contact delivery is currently unavailable." };
         const draft = contactDraftSchema.parse(args);
         return { actions: [add({ id: "action:contact", title: input.locale === "es" ? "Enviar mensaje" : "Send message", url: `${base}#contact`, action: "contact", interaction: { kind: "contact", draft }, content: "Editable contact form. Delivery only occurs when the visitor submits it. No email has been sent." })] };
       }
@@ -159,7 +160,7 @@ export async function generateChatAnswer(input: ChatInput, history: History) {
       case "search_project_sources": {
         const { query, projectSlugs } = tools.search_project_sources.schema.parse(args);
         if (projectSlugs.some((slug) => !catalog.some((p) => p.slug === slug))) return { error: "Use only visible catalog slugs." };
-        if (process.env.PROJECT_RAG_ENABLED?.trim() !== "true") return { error: "Technical source search unavailable. Use public project details." };
+        if (!(await platformFlag("PROJECT_RAG_ENABLED"))) return { error: "Technical source search unavailable. Use public project details." };
         const [embedding] = await embedTexts([query], "RETRIEVAL_QUERY");
         const rows = await retrieveChatProjectSources(embedding, projectSlugs);
         return { sources: rows.filter((s) => s.distance < 0.65).map((s) => add({ id: `chunk:${s.id}`, title: s.path, url: s.sourceUrl, content: s.content, knowledgeId: s.knowledgeId, projectSlug: s.projectSlug })) };

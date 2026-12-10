@@ -4,6 +4,7 @@ import OpenAI from "openai";
 import type { ZodType } from "zod";
 
 import { DocumentGenerationError } from "@/lib/documents/gemini";
+import { platformValue } from "@/lib/platform/settings";
 import type { StructuredImage } from "./structured";
 
 function failure(error: unknown, prefix: string): DocumentGenerationError {
@@ -25,7 +26,7 @@ type Request<T> = {
 // OpenAI: Responses API with a JSON schema. Strict mode is off because the shared
 // schemas use length/bound constraints; the Zod validator enforces them instead.
 export async function generateOpenAiStructured<T>(request: Request<T>): Promise<{ content: T; model: string }> {
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY?.trim(), maxRetries: 2, timeout: 180_000 });
+  const client = new OpenAI({ apiKey: await platformValue("OPENAI_API_KEY"), maxRetries: 2, timeout: 180_000 });
   try {
     const response = await client.responses.create({
       model: request.model,
@@ -55,8 +56,8 @@ export async function generateOpenAiStructured<T>(request: Request<T>): Promise<
 // Chat Completions with `response_format`, not the Responses API.
 export async function generateCompatibleStructured<T>(request: Request<T>): Promise<{ content: T; model: string }> {
   const client = new OpenAI({
-    apiKey: process.env.OPENAI_COMPATIBLE_API_KEY?.trim() || "not-required",
-    baseURL: process.env.OPENAI_COMPATIBLE_BASE_URL?.trim(),
+    apiKey: (await platformValue("OPENAI_COMPATIBLE_API_KEY")) || "not-required",
+    baseURL: await platformValue("OPENAI_COMPATIBLE_BASE_URL"),
     maxRetries: 1,
     timeout: 300_000,
   });

@@ -23,7 +23,7 @@ export function sameHash(a: string, b: string): boolean {
 
 export class IntegrationKeyMissingError extends Error {
   constructor() {
-    super("INTEGRATIONS_ENCRYPTION_KEY is missing or invalid");
+    super("No encryption key: set AUTH_SECRET or a valid INTEGRATIONS_ENCRYPTION_KEY");
     this.name = "IntegrationKeyMissingError";
   }
 }

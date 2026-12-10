@@ -91,6 +91,16 @@ El módulo extiende el subsistema de documentos. `JobApplication` añade estado,
 
 ---
 
+### 2.8 Ajustes Desde El Panel
+
+`PlatformSetting` guarda pares clave-valor cuyos nombres coinciden con las variables históricas (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…). El registro `src/lib/platform/registry.ts` define cada clave, su grupo en Configuración y su formato (interruptor, secreto, URL, correo, remitente, modelo, PEM…), y valida la forma de cada valor antes de guardarlo.
+
+- **Lectura:** `platformValue`, `platformValues` y `platformFlag` (`src/lib/platform/settings.ts`) devuelven el valor del panel o, si no existe, la variable de entorno. Un interruptor apagado en el panel gana a una variable en `true`. Cada instancia cachea la tabla 30 segundos; guardar limpia la caché local. Si la tabla aún no existe o la base no responde, se usan las variables.
+- **Secretos:** se cifran con AES-256-GCM (`v1:iv:tag:datos`, comprobado por un `CHECK`) con la clave de `integrationKey()`: `INTEGRATIONS_ENCRYPTION_KEY` o, si falta, HKDF-SHA256 de `AUTH_SECRET`. Nunca vuelven al navegador; la pantalla indica solo su origen (panel, variable o sin configurar). Un secreto que no puede descifrarse se trata como ausente y se marca para volver a escribirlo.
+- **Preview:** ignora la tabla por completo y, con otro `AUTH_SECRET`, tampoco podría descifrarla. Guardar exige administrador y `isCmsWriteEnabled()`.
+- **Módulos:** `src/lib/platform/features.ts` combina el interruptor de escritura con cada módulo (`isJobSearchEnabled`, `isGmailSyncEnabled`, `isMcpEnabled`, `isDocumentGenerationEnabled`, `contactConfiguration`, `applicationSender`); chat y proyectos tienen sus equivalentes en sus módulos. Todas son asíncronas.
+- **Estado:** `getCapabilities()` calcula cada función con los valores efectivos y enumera lo que falta por nombre de ajuste; Configuración lo enlaza al campo correspondiente o muestra el nombre de la variable de despliegue.
+
 ## 3. Estrategia de Autenticación y Autorización
 
 El chat público tiene su propio límite de identidad por cookie opaca y nunca usa
@@ -139,6 +149,8 @@ callbacks: {
 
 Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_` no se utilizará para credenciales, conexiones o firmas.
 
+Solo son obligatorias en el hosting las variables necesarias antes de entrar al panel o que deben ser distintas por entorno: `DATABASE_URL`, `DIRECT_URL`, `SITE_URL`, `NEXTAUTH_URL`, `AUTH_*`, `ADMIN_GITHUB_ID`, `CMS_WRITES_ENABLED` y `CRON_SECRET` (más `PROJECT_GOVERNANCE_ENABLED` como puerta de despliegue). Los interruptores de módulos y las credenciales de servicios (IA, Resend, Turnstile, Google, GitHub, almacenamiento) se gestionan en Configuración (sección 2.8); sus variables de la tabla siguen funcionando como respaldo y un valor del panel tiene prioridad.
+
 | Variable | Propósito |
 | --- | --- |
 | `SITE_URL` | Origen absoluto usado en canonical y alternates de metadatos. |
@@ -171,7 +183,6 @@ Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_`
 | `GEMINI_API_KEYS` | Pool server-only de claves de Google Gemini, separadas por comas o saltos de línea. |
 | `GEMINI_MODEL` | Modelo Gemini usado para generación; por defecto `gemini-3-flash-preview`. |
 | `GEMINI_DIGEST_MODEL` | Opcional: modelo más ligero para los resúmenes por fuente de proyectos; por defecto `GEMINI_MODEL`. |
-| `MONGODB_URI` | Reservada para integraciones futuras; el chat actual utiliza PostgreSQL. |
 | `CRON_SECRET` | Autorización de tareas programadas. |
 | `PREVIEW_SITE_URL` | Opcional: origen estable de Preview aceptado por el proxy. |
 | `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | Proveedor Claude para las tareas configurables. |
@@ -180,7 +191,7 @@ Los secretos estarán disponibles solo en el servidor. El prefijo `NEXT_PUBLIC_`
 | `JOB_SEARCH_ENABLED` | Habilita el módulo de empleo; requiere escrituras del CMS. |
 | `APPLICATION_FROM_EMAIL` | Remitente de los correos de postulación; por defecto `CONTACT_FROM_EMAIL`. |
 | `GMAIL_SYNC_ENABLED` / `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Lectura de Gmail con un cliente OAuth propio. |
-| `INTEGRATIONS_ENCRYPTION_KEY` | Clave AES-256-GCM (32 bytes) de los tokens de integraciones. |
+| `INTEGRATIONS_ENCRYPTION_KEY` | Opcional: clave AES-256-GCM (32 bytes) de los secretos guardados; si falta se deriva de `AUTH_SECRET` con HKDF. |
 | `MCP_ENABLED` | Expone `/api/mcp` para Claude Code. |
 
 El repositorio versiona `.env.example` para desarrollo nativo y `.env.docker.example` para ejecución local en contenedor, ambos sin secretos. Los archivos reales `.env` y `.env.docker` permanecen fuera de Git. Cada plataforma mantiene una configuración equivalente. `SITE_URL` es la única variable de aplicación proporcionada durante el build porque forma parte de los metadatos estáticos. Las variables operativas, conexiones y credenciales se inyectan en runtime; ninguna credencial se incorpora como argumento de build. `NODE_ENV=production` permanece fija como invariante de la imagen.

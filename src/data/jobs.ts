@@ -18,7 +18,7 @@ import { getPrisma } from "@/lib/prisma";
 import type { SearchCriteria, JobMatch } from "@/lib/jobs/match";
 import { jobDedupeKey, type JobListing, type JobPortalName, type JobWorkModeName } from "@/lib/jobs/normalize";
 import { requirementsSchema, type ApplicationChannelName, type ApplicationStatusName, type JobRequirement, type OpportunityStatusName } from "@/lib/jobs/schemas";
-import { createSecretToken, hashSecretToken } from "@/lib/jobs/secrets";
+import { createSecretToken, hashSecretToken } from "@/lib/security/secrets";
 import type { JobSourceKindName } from "@/lib/jobs/sources";
 
 // Job search records. These functions do not check the session: admin pages and

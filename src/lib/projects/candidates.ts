@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { platformValue } from "@/lib/platform/settings";
 import { boundedBody } from "./http";
 import { listInstallationRepositories } from "./github-app";
 
@@ -17,7 +18,7 @@ const contributed = "repositoriesContributedTo(first: 100, includeUserRepositori
 const fragment = "fragment repo on Repository { databaseId nameWithOwner isPrivate isFork isArchived }";
 
 async function graphql(query: string, variables: Record<string, unknown> = {}) {
-  const token = process.env.PROJECT_GITHUB_TOKEN?.trim();
+  const token = await platformValue("PROJECT_GITHUB_TOKEN");
   if (!token) return null;
   const response = await fetch("https://api.github.com/graphql", {
     method: "POST", body: JSON.stringify({ query, variables }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),

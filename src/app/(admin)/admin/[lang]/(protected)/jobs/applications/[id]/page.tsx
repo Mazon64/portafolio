@@ -16,15 +16,13 @@ import {
 import { formatDate, Meta, requestTime, ScoreBadge } from "@/components/admin/jobs/job-ui";
 import { Badge, SectionCard } from "@/components/admin/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { isDocumentGenerationEnabled } from "@/config/env";
 import { applicationMessages, getApplication, readJobSearchProfile, type ApplicationDetail, type ApplicationEventData } from "@/data/jobs";
 import { getCvContent } from "@/data/portfolio";
 import { getSiteIdentity } from "@/data/site";
 import { adminCopy, type AdminCopy } from "@/i18n/admin";
 import { hasLocale, type Locale } from "@/i18n/config";
-import { anyAiProviderConfigured } from "@/lib/ai/providers";
 import { applicationStatuses, type ApplicationStatusName } from "@/lib/jobs/schemas";
-import { applicationSender } from "@/lib/jobs/send";
+import { applicationSender, isDocumentGenerationEnabled } from "@/lib/platform/features";
 import { applyProposedStatusAction, deleteApplicationAction, revokeShareLinkAction } from "../../actions";
 
 export default async function ApplicationPage({ params }: { params: Promise<{ lang: string; id: string }> }) {
@@ -41,8 +39,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
     getCvContent(application.locale),
     getSiteIdentity(application.locale),
   ]);
-  const sender = applicationSender();
-  const generationEnabled = isDocumentGenerationEnabled() && anyAiProviderConfigured();
+  const sender = await applicationSender();
+  const generationEnabled = await isDocumentGenerationEnabled();
   const artifacts = application.artifacts.map((artifact) => ({ id: artifact.id, title: artifact.title, kind: artifact.kind }));
   const sendContext: SendContext = {
     applicationId: application.id,

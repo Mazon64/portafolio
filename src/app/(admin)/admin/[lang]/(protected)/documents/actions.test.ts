@@ -37,6 +37,8 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/auth/authorization", () => ({ requireAdmin: requireAdminMock }));
 vi.mock("@/config/env", () => ({
   isCmsWriteEnabled: writesEnabledMock,
+}));
+vi.mock("@/lib/platform/features", () => ({
   isDocumentGenerationEnabled: generationEnabledMock,
 }));
 vi.mock("@/data/admin/documents", () => ({

@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 const headers = { "Cache-Control": "private, no-store" };
 export async function POST(request: Request) {
-  if (!chatEnabled()) return NextResponse.json({ status: "disabled" }, { status: 503, headers });
+  if (!(await chatEnabled())) return NextResponse.json({ status: "disabled" }, { status: 503, headers });
   if (request.headers.get("origin") !== new URL(request.url).origin) return new NextResponse(null, { status: 403, headers });
   let input;
   try { input = chatInputSchema.parse(JSON.parse((await boundedBody(request, 8192)).toString("utf8"))); }

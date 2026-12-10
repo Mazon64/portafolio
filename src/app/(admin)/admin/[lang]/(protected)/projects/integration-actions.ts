@@ -27,7 +27,7 @@ function refreshProjects(): boolean {
 
 export async function projectIntegrationAction(_state: ProjectIntegrationState, data: FormData): Promise<ProjectIntegrationState> {
   try { await requireAdmin(); } catch { return { status: "disabled" }; }
-  if (!projectIntegrationEnabled()) return { status: "disabled" };
+  if (!(await projectIntegrationEnabled())) return { status: "disabled" };
   const operation = data.get("operation");
   if (operation === "pilot" || operation === "connect") {
     try {

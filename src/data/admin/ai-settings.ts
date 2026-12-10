@@ -1,7 +1,8 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
-import { aiTaskSettingsSchema, configuredProviders, defaultEffort, defaultModel, readAiTaskSettings, type AiProvider, type AiTaskSettings } from "@/lib/ai/settings";
+import { aiCredentials, aiProviders, providerReady } from "@/lib/ai/providers";
+import { aiTaskSettingsSchema, defaultEffort, defaultModelFrom, readAiTaskSettings, type AiProvider, type AiTaskSettings } from "@/lib/ai/settings";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { getPrisma } from "@/lib/prisma";
 
@@ -19,7 +20,8 @@ const missingTable = (error: unknown) => error instanceof Prisma.PrismaClientKno
 
 export async function getAdminAiSettings(): Promise<AdminAiSettings> {
   await requireAdmin();
-  const providers = configuredProviders().map((provider) => ({ provider, defaultModel: defaultModel(provider) }));
+  const credentials = await aiCredentials();
+  const providers = aiProviders.filter((provider) => providerReady(provider, credentials)).map((provider) => ({ provider, defaultModel: defaultModelFrom(provider, credentials) }));
   try {
     const row = await getPrisma().aiSettings.findUnique({ where: { key: "main" }, select: { updatedAt: true } });
     return { available: true, updatedAt: row?.updatedAt.toISOString() ?? null, tasks: await readAiTaskSettings(), providers, defaultEffort };

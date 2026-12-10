@@ -41,7 +41,7 @@ export async function serializable<T>(operation: (tx: Prisma.TransactionClient) 
 }
 
 export async function enqueueProjectSync(projectId: string, deliveryId: string, requestedSha: string | null) {
-  if (!projectIntegrationEnabled()) throw new Error("Integration disabled");
+  if (!(await projectIntegrationEnabled())) throw new Error("Integration disabled");
   return serializable(async (tx) => {
     const existing = await tx.projectSyncJob.findUnique({ where: { deliveryId }, select: { id: true } });
     if (existing) return { ...existing, duplicate: true };
@@ -57,7 +57,7 @@ export async function enqueueProjectSync(projectId: string, deliveryId: string, 
 }
 
 export async function reconcileProjectQueue() {
-  if (!projectAiEnabled()) return { status: "disabled", processed: 0 };
+  if (!(await projectAiEnabled())) return { status: "disabled", processed: 0 };
   const integrations = await getPrisma().projectIntegration.findMany({ where: { enabled: true }, select: { projectId: true }, take: 20,
     orderBy: [{ project: { lastTelemetryAt: { sort: "asc", nulls: "first" } } }, { projectId: "asc" }],
   });
@@ -101,7 +101,7 @@ async function claimJob(projectId?: string) {
 }
 
 export async function processProjectSync(projectId?: string) {
-  if (!projectAiEnabled()) return { status: "disabled" };
+  if (!(await projectAiEnabled())) return { status: "disabled" };
   const job = await claimJob(projectId);
   if (!job) return { status: "idle" };
   let failure = "SOURCE_UNAVAILABLE";
@@ -261,7 +261,7 @@ async function finishSuperseded(id: string, leaseToken: string) {
 }
 
 export async function withdrawPublicProject(projectId: string) {
-  if (!projectIntegrationEnabled()) throw new Error("Integration disabled");
+  if (!(await projectIntegrationEnabled())) throw new Error("Integration disabled");
   await serializable(async (tx) => {
     await tx.projectIntegration.updateMany({ where: { projectId }, data: { enabled: false } });
     await tx.project.updateMany({ where: { id: projectId }, data: { showOnPortfolio: false, showOnCv: false } });

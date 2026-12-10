@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { getPrisma } from "@/lib/prisma";
 
-import { aiProviders, configuredProviders, providerConfigured, type AiProvider } from "./providers";
+import { aiCredentials, aiProviders, providerReady, type AiCredentials, type AiProvider } from "./providers";
 
 export { aiProviders, anyAiProviderConfigured, configuredProviders, providerConfigured, providerVariables, type AiProvider } from "./providers";
 
@@ -22,19 +22,21 @@ export type TaskSetting = z.infer<typeof taskSettingSchema>;
 export const aiTaskSettingsSchema = z.partialRecord(z.enum(aiTasks), taskSettingSchema);
 export type AiTaskSettings = z.infer<typeof aiTaskSettingsSchema>;
 
-const env = (name: string) => process.env[name]?.trim() || undefined;
-
-export function defaultModel(provider: AiProvider): string {
+export function defaultModelFrom(provider: AiProvider, values: AiCredentials): string {
   switch (provider) {
     case "gemini":
-      return env("GEMINI_MODEL") ?? "gemini-3-flash-preview";
+      return values.GEMINI_MODEL ?? "gemini-3-flash-preview";
     case "anthropic":
-      return env("ANTHROPIC_MODEL") ?? "claude-opus-5-5";
+      return values.ANTHROPIC_MODEL ?? "claude-opus-5-5";
     case "openai":
-      return env("OPENAI_MODEL") ?? "";
+      return values.OPENAI_MODEL ?? "";
     case "openai-compatible":
-      return env("OPENAI_COMPATIBLE_MODEL") ?? "";
+      return values.OPENAI_COMPATIBLE_MODEL ?? "";
   }
+}
+
+export async function defaultModel(provider: AiProvider): Promise<string> {
+  return defaultModelFrom(provider, await aiCredentials());
 }
 
 // Effort is a Claude control; the default keeps structured writing thorough but bounded.
@@ -55,13 +57,15 @@ export async function readAiTaskSettings(): Promise<AiTaskSettings> {
 
 // A saved choice whose credentials were removed falls back to the first configured
 // provider, preferring Gemini to keep the historical behavior.
-export function resolveTaskSetting(setting: TaskSetting | undefined): ResolvedAiTask | null {
-  const provider = setting && providerConfigured(setting.provider) ? setting.provider : configuredProviders()[0];
+export async function resolveTaskSetting(setting: TaskSetting | undefined): Promise<ResolvedAiTask | null> {
+  const values = await aiCredentials();
+  const ready = aiProviders.filter((provider) => providerReady(provider, values));
+  const provider = setting && ready.includes(setting.provider) ? setting.provider : ready[0];
   if (!provider) return null;
   const keepChoice = setting?.provider === provider;
   return {
     provider,
-    model: (keepChoice && setting?.model) || defaultModel(provider),
+    model: (keepChoice && setting?.model) || defaultModelFrom(provider, values),
     effort: (keepChoice && setting?.effort) || defaultEffort,
   };
 }

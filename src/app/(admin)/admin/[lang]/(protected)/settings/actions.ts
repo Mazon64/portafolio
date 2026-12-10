@@ -2,7 +2,7 @@
 
 import { isCmsWriteEnabled } from "@/config/env";
 import { AiSettingsUnavailableError, saveAiSettings } from "@/data/admin/ai-settings";
-import { aiTasks, aiTaskSettingsSchema, providerConfigured } from "@/lib/ai/settings";
+import { aiTasks, aiTaskSettingsSchema, configuredProviders } from "@/lib/ai/settings";
 import { requireAdmin } from "@/lib/auth/authorization";
 import type { AiSettingsState } from "./ai-form-state";
 
@@ -27,7 +27,8 @@ export async function saveAiSettingsAction(state: AiSettingsState, formData: For
   );
   const parsed = aiTaskSettingsSchema.safeParse(raw);
   // Only providers with credentials in this deployment can be selected.
-  if (!parsed.success || Object.values(parsed.data).some((setting) => setting && !providerConfigured(setting.provider))) {
+  const available = await configuredProviders();
+  if (!parsed.success || Object.values(parsed.data).some((setting) => setting && !available.includes(setting.provider))) {
     return { ...state, status: "invalid" };
   }
   const updatedAtValue = String(formData.get("updatedAt") ?? "");

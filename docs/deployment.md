@@ -63,13 +63,15 @@ Configura estas variables en **Settings > Environment Variables**:
 | `TURNSTILE_SITE_KEY` | Production | Site key del widget de Turnstile |
 | `TURNSTILE_SECRET_KEY` | Production | Secret key del widget de Turnstile |
 
+Desde `20261212100000_platform_settings`, las filas de módulos (`*_ENABLED`, salvo `CMS_WRITES_ENABLED`) y de credenciales de servicios (Gemini, Claude, OpenAI, Resend, Turnstile, Google, GitHub, almacenamiento) pueden configurarse en **Admin → Configuración** en lugar de Vercel; ver [Ajustes desde el panel](#ajustes-desde-el-panel). Las variables existentes siguen funcionando hasta que guardes el valor en el panel y, después, se pueden borrar de Vercel.
+
 No configures `DIRECT_URL` en Vercel. `postinstall` genera Prisma con una URL ficticia que no establece ninguna conexión. Las migraciones se ejecutan exclusivamente desde GitHub Actions con el pooler de sesión almacenado en el environment `production`.
 
 Preview y Production comparten `DATABASE_URL`, pero Preview debe mantener `CMS_WRITES_ENABLED=false`. El código interpreta cualquier valor distinto de `true` como escrituras deshabilitadas y, como defensa adicional, rechaza mutaciones cuando `VERCEL_ENV=preview` aunque el flag se herede o configure erróneamente. Preview no recibe `DIRECT_URL` y nunca ejecuta migraciones ni seeds.
 
 Los cambios de variables en Vercel solo se aplican a deployments nuevos. Después de editar una variable de Production, crea un Redeploy del último deployment de `main` o promueve un nuevo commit verificado; volver a ejecutar únicamente GitHub Actions no actualiza el runtime. Confirma siempre el target **Production** y deja Preview con sus valores propios.
 
-`GEMINI_API_KEYS` debe almacenarse como Secret y contener al menos una clave. El servidor descarta entradas vacías y duplicadas, reparte solicitudes por round-robin dentro de cada instancia activa y prueba las claves restantes ante `401`, `403`, `408`, `425`, `429`, errores `5xx`, fallos de red o una respuesta estructural inválida. También prueba la siguiente clave ante un `400` que identifique explícitamente una API key inválida o caducada; los demás errores `4xx` detienen el intento. Al agregar, revocar o rotar claves, reemplaza el valor completo y vuelve a desplegar Production. No configures este pool en Preview.
+`GEMINI_API_KEYS` debe almacenarse como Secret y contener al menos una clave. El servidor descarta entradas vacías y duplicadas, reparte solicitudes por round-robin dentro de cada instancia activa y prueba las claves restantes ante `401`, `403`, `408`, `425`, `429`, errores `5xx`, fallos de red o una respuesta estructural inválida. También prueba la siguiente clave ante un `400` que identifique explícitamente una API key inválida o caducada; los demás errores `4xx` detienen el intento. Al agregar, revocar o rotar claves, reemplaza el valor completo: en Configuración se aplica en segundos; como variable exige volver a desplegar Production. No configures este pool en Preview.
 
 Basta con un proveedor de IA. En **Admin → Configuración → IA** se elige el proveedor, el modelo y el esfuerzo de cada tarea (documentos y fichas de proyectos); solo se ofrecen los proveedores con credenciales. El chat público y la búsqueda semántica de proyectos (embeddings) siguen en Gemini. Una suscripción de claude.ai no sirve como clave de API: la API de Claude se factura aparte.
 
@@ -84,7 +86,7 @@ Las integraciones de contacto se limitan a Production mediante `CONTACT_DELIVERY
 1. En Resend agrega `mail.davidaranda.dev` como dominio de envío y copia exactamente sus registros DNS a Cloudflare.
 2. Espera a que Resend confirme SPF y DKIM antes de utilizar `contact@mail.davidaranda.dev`.
 3. En Cloudflare Turnstile crea un widget Managed limitado a `davidaranda.dev`.
-4. Configura en Vercel `CONTACT_DELIVERY_ENABLED=true` y las cinco variables de Production indicadas arriba, y vuelve a desplegar.
+4. Guarda la clave de Resend, el remitente, el destinatario y las claves de Turnstile en **Admin → Configuración → Correo** y activa **Formulario de contacto** en Módulos (o, como alternativa, define `CONTACT_DELIVERY_ENABLED=true` y las cinco variables en Vercel y vuelve a desplegar).
 5. Envía una prueba desde cada idioma y confirma que llega a `contacto@davidaranda.dev` y que **Responder** apunta al correo del visitante.
 
 La notificación usa React Email con una composición editorial monocromática, wordmark tipográfico y fallback de texto plano. El asunto y las etiquetas siguen el locale de origen (`/es` o `/en`); los valores introducidos por el visitante se escapan durante el render de React.
@@ -185,15 +187,22 @@ Documentos existentes en postulaciones "Preparando". El código captura la tabla
 y muestra un aviso, así que puede publicarse antes o después de la migración. Todas las
 tablas tienen RLS y solo las usa el rol de la aplicación.
 
-Variables (todas en Production; en Preview quedan apagadas igual que el CMS):
+Se activa y configura en **Admin → Configuración** (módulos, Resend, Google); en Preview
+queda apagado igual que el CMS. Las variables antiguas (`JOB_SEARCH_ENABLED`,
+`APPLICATION_FROM_EMAIL`, `GMAIL_SYNC_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`MCP_ENABLED`) siguen funcionando como respaldo.
 
-| Variable | Uso |
-| --- | --- |
-| `JOB_SEARCH_ENABLED` | Activa el módulo. Requiere `CMS_WRITES_ENABLED=true` y un proveedor de IA para extraer, puntuar y generar. |
-| `APPLICATION_FROM_EMAIL` | Remitente de los correos de postulación con `RESEND_API_KEY`; si falta usa `CONTACT_FROM_EMAIL`. El dominio debe estar verificado en Resend. Las respuestas van al correo del perfil. |
-| `GMAIL_SYNC_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Lectura de Gmail (`gmail.readonly`, solo remitente, asunto y extracto). Crea un cliente OAuth "Aplicación web" con la URI de redirección `<SITE_URL>/api/integrations/google/callback`. Publica la app en "Producción": en "Testing" Google caduca el token cada 7 días. Para uso propio no hace falta la verificación de Google; se muestra un aviso de app no verificada. |
-| `INTEGRATIONS_ENCRYPTION_KEY` | 32 bytes en base64 o hex; cifra con AES-256-GCM el token de Gmail. Cambiarla obliga a reconectar Gmail. |
-| `MCP_ENABLED` | Expone `/api/mcp` para Claude Code. Los tokens se crean y revocan en Admin → Configuración y se guardan solo como hash. |
+- **Correo de postulaciones:** remitente propio o, si falta, el del formulario de contacto,
+  con la clave de Resend. El dominio debe estar verificado en Resend. Las respuestas van al
+  correo del perfil.
+- **Gmail:** crea un cliente OAuth "Aplicación web" con la URI de redirección
+  `<SITE_URL>/api/integrations/google/callback` y guarda su ID y secreto en
+  Configuración → Google. Publica la app en "Producción": en "Testing" Google caduca el token
+  cada 7 días. Para uso propio no hace falta la verificación de Google; se muestra un aviso
+  de app no verificada. El token de actualización se cifra con la clave de integraciones
+  (abajo).
+- **Claude Code:** `/api/mcp` se activa en Módulos; los tokens se crean y revocan en
+  Configuración y se guardan solo como hash.
 
 El cron de Vercel ejecuta `/api/cron/jobs` a las 13:30 UTC: lee las fuentes, puntúa
 hasta 20 ofertas nuevas, revisa Gmail y borra los enlaces caducados o revocados hace más de 30 días.
@@ -209,6 +218,29 @@ Con el repositorio clonado, las skills de `.claude/skills/` (`buscar-ofertas`,
 `evaluar-oferta`, `preparar-postulacion`, `revisar-pipeline`) usan esas herramientas.
 El servidor no ofrece herramientas de envío ni de cambio de estado: Claude Code propone
 y el dueño aplica desde el panel.
+
+### Ajustes Desde El Panel
+
+`20261212100000_platform_settings` es expand-only: crea `PlatformSetting` (RLS, sin acceso
+para `anon` ni `authenticated`), donde Configuración guarda los interruptores de módulos y
+las claves de servicios (IA, Resend, Turnstile, Google, GitHub y almacenamiento). Hasta que
+se aplique, todo sigue leyéndose de las variables y el panel avisa de que guardar no está
+disponible.
+
+- Cada clave se cifra con AES-256-GCM. La clave de cifrado sale de
+  `INTEGRATIONS_ENCRYPTION_KEY` (32 bytes en base64 o hex) si existe; si no, se deriva con
+  HKDF de `AUTH_SECRET`. Nunca se guarda en la base.
+- Un valor del panel tiene prioridad sobre la variable del mismo nombre, que queda como
+  respaldo. Cuando una clave ya esté guardada en el panel, puedes borrar la variable de
+  Vercel.
+- Preview ignora la tabla y, al tener otro `AUTH_SECRET`, tampoco podría descifrarla.
+- Rotar `AUTH_SECRET` (sin `INTEGRATIONS_ENCRYPTION_KEY`) invalida las claves guardadas y el
+  token de Gmail: el panel lo indica y basta con volver a escribirlas y reconectar Gmail.
+
+Siguen siendo variables: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_GITHUB_ID`,
+`AUTH_GITHUB_SECRET`, `ADMIN_GITHUB_ID`, `SITE_URL`, `NEXTAUTH_URL`, `PREVIEW_SITE_URL`,
+`CMS_WRITES_ENABLED`, `CRON_SECRET` y `PROJECT_GOVERNANCE_ENABLED` (puerta de despliegue que
+no debe apagarse una vez creadas políticas).
 
 En GitHub usa únicamente el environment protegido `production` para migraciones:
 

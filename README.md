@@ -15,20 +15,27 @@ Plataforma de portafolio profesional bilingüe (ES/EN) con panel de administraci
 1. Haz un fork, levanta la base local y entra al panel con tu cuenta de GitHub (pasos abajo).
 2. Completa la lista de **Inicio** en `/admin`: perfil, foto, redes, experiencia, proyectos,
    apariencia y CV. No hace falta editar código para cambiar textos, imágenes ni marca.
-3. Elige tu motor de IA en **Configuración** y activa las funciones que quieras con sus flags.
-4. Despliega en Vercel (o cualquier proveedor OCI) con las variables mínimas.
+3. En **Configuración** activa los módulos que quieras y guarda las claves de tus servicios
+   (IA, Resend, Turnstile, Google, GitHub, almacenamiento). Se cifran en la base de datos;
+   no hace falta volver a desplegar.
+4. Despliega en Vercel (o cualquier proveedor OCI) solo con las variables base.
 
 La guía completa está en [Personalización y forks](docs/customization.md); la búsqueda de
 empleo, en [Búsqueda de empleo](docs/job-search.md).
 
-| Flag | Activa |
+Variables que siguen en el hosting (todo lo demás se configura en el panel):
+
+| Variable | Para qué |
 | --- | --- |
+| `DATABASE_URL`, `DIRECT_URL` | Conexión a PostgreSQL |
+| `AUTH_SECRET` | Firma de sesiones y cifrado de las claves guardadas en el panel (distinto por entorno) |
+| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `ADMIN_GITHUB_ID` | Entrar al panel con tu cuenta de GitHub |
+| `SITE_URL`, `NEXTAUTH_URL` (y `PREVIEW_SITE_URL` opcional) | Dirección pública y de inicio de sesión |
 | `CMS_WRITES_ENABLED` | Guardar cambios desde el panel (siempre bloqueado en Preview) |
-| `DOCUMENT_GENERATION_ENABLED` | CV público, CV ATS, cartas y otros documentos con IA |
-| `PROJECT_INTEGRATION_ENABLED` / `PROJECT_RAG_ENABLED` | Proyectos desde GitHub y preguntas sobre su código |
-| `CHAT_ENABLED` | Chat público para visitantes |
-| `CONTACT_DELIVERY_ENABLED` | Formulario de contacto |
-| `JOB_SEARCH_ENABLED` / `GMAIL_SYNC_ENABLED` / `MCP_ENABLED` | Búsqueda de empleo, lectura de Gmail y Claude Code |
+| `CRON_SECRET` | Tareas programadas |
+
+Las variables antiguas de cada servicio (`GEMINI_API_KEYS`, `RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…)
+siguen funcionando como respaldo: un valor guardado en el panel tiene prioridad.
 
 ## Requisitos
 

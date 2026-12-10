@@ -1,6 +1,6 @@
 import { FormStatus, PageHeader } from "@/components/admin/ui";
 import { JobsTabs } from "@/components/admin/jobs/jobs-tabs";
-import { isJobSearchEnabled } from "@/config/env";
+import { isJobSearchEnabled } from "@/lib/platform/features";
 import { jobSearchOverview } from "@/data/jobs";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
@@ -19,9 +19,9 @@ export default async function JobsLayout({ children, params }: { children: React
         labels={copy.tabs}
         counts={{ opportunities: overview.newMatches, applications: overview.followUps, inbox: overview.pendingMail }}
       />
-      {!isJobSearchEnabled() ? <FormStatus tone="warning">{copy.disabled}</FormStatus> : null}
+      {!(await isJobSearchEnabled()) ? <FormStatus tone="warning">{copy.disabled}</FormStatus> : null}
       {!overview.available ? <FormStatus tone="warning">{copy.schemaPending}</FormStatus> : null}
-      {overview.available && !anyAiProviderConfigured() ? <FormStatus tone="info">{copy.noAi}</FormStatus> : null}
+      {overview.available && !(await anyAiProviderConfigured()) ? <FormStatus tone="info">{copy.noAi}</FormStatus> : null}
       {overview.available ? children : null}
     </div>
   );

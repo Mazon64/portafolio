@@ -34,8 +34,8 @@ export default async function ProjectIntegrationPage({ params }: { params: Promi
     <Link href={`/admin/${lang}/projects`} className="text-sm text-muted-foreground">← {copy.back}</Link>
     <h1 className="mt-6 text-4xl font-semibold tracking-tight">{workspace.project.name}</h1>
     <p className="mt-3 text-muted-foreground">{copy.title}</p>
-    <ProjectIntegrationPanel workspace={workspace} copy={copy} enabled={projectIntegrationEnabled()} />
-    {disclosure && project && <DisclosurePanel projectId={id} slug={project.slug} {...disclosure} enabled={isCmsWriteEnabled()} mediaEnabled={mediaStorageConfigured()} locale={lang} />}
-    {disclosure && <RepositoryPanel projectId={id} sources={sources} configured={githubAppConfigured()} enabled={isCmsWriteEnabled() && githubAppConfigured()} locale={lang} />}
+    <ProjectIntegrationPanel workspace={workspace} copy={copy} enabled={await projectIntegrationEnabled()} />
+    {disclosure && project && <DisclosurePanel projectId={id} slug={project.slug} {...disclosure} enabled={isCmsWriteEnabled()} mediaEnabled={await mediaStorageConfigured()} locale={lang} />}
+    {disclosure && <RepositoryPanel projectId={id} sources={sources} configured={await githubAppConfigured()} enabled={isCmsWriteEnabled() && (await githubAppConfigured())} locale={lang} />}
   </div>;
 }

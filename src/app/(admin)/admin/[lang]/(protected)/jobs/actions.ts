@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { DeleteActionState } from "@/components/admin/delete-form";
-import { isDocumentGenerationEnabled, isJobSearchEnabled } from "@/config/env";
+import { isDocumentGenerationEnabled, isJobSearchEnabled } from "@/lib/platform/features";
 import {
   addApplicationEvent,
   createApplication,
@@ -391,7 +391,7 @@ export type ApplicationDocumentsState = { status: Status | "generated"; applicat
 
 export async function generateApplicationDocumentsAction(_state: ApplicationDocumentsState, formData: FormData): Promise<ApplicationDocumentsState> {
   if (!(await allowed())) return { status: "disabled" };
-  if (!isDocumentGenerationEnabled()) return { status: "unavailable" };
+  if (!(await isDocumentGenerationEnabled())) return { status: "unavailable" };
   const input = z.object({ applicationId: z.uuid(), locale: z.enum(["es", "en"]), notes: text(4_000) }).safeParse({ applicationId: formData.get("applicationId"), locale: formData.get("locale"), notes: field(formData, "notes") });
   if (!input.success) return { status: "invalid" };
   try {
@@ -417,7 +417,7 @@ export type TextDocumentState = { status: Status | "generated" | "saved"; draft?
 
 export async function generateTextDocumentAction(_state: TextDocumentState, formData: FormData): Promise<TextDocumentState> {
   if (!(await allowed())) return { status: "disabled" };
-  if (!isDocumentGenerationEnabled()) return { status: "unavailable" };
+  if (!(await isDocumentGenerationEnabled())) return { status: "unavailable" };
   const base = z.object({ applicationId: z.uuid(), locale: z.enum(["es", "en"]), instructions: text(4_000), kind: z.enum(["message", "custom"]) }).safeParse({ applicationId: formData.get("applicationId"), locale: formData.get("locale"), instructions: field(formData, "instructions"), kind: formData.get("kind") });
   if (!base.success) return { status: "invalid" };
   const channel = z.enum(messageChannels).safeParse(formData.get("channel"));
