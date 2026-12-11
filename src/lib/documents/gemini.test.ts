@@ -24,6 +24,16 @@ describe("Gemini document generation", () => {
     })).rejects.toBeInstanceOf(DocumentGenerationError);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.maxOutputTokens).toBe(16_384);
   });
+  it("does not repeat a cut-off answer with another key", async () => {
+    vi.stubEnv("GEMINI_API_KEYS", "budget-a,budget-b");
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: '{"value":' }] } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(generateStructuredDocument({ instruction: "Describe a project and its milestones.", source: {}, domain: "projects", projectOutputTokens: 32_768,
+      responseSchema: {}, validator: z.object({ value: z.string() }),
+    })).rejects.toThrow("Document generation failed: MAX_TOKENS");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.maxOutputTokens).toBe(32_768);
+  });
   it("tries another key for explicit key-invalid HTTP 400 responses", async () => {
     vi.stubEnv("GEMINI_API_KEYS", "key-400-a,key-400-b");
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ error: { details: [{ reason: "API_KEY_INVALID" }] } }, { status: 400 }))

@@ -17,7 +17,7 @@ export type StructuredRequest<T> = {
   validator: ZodType<T>;
   domain?: StructuredDomain;
   images?: StructuredImage[];
-  projectOutputTokens?: 8_192 | 16_384;
+  projectOutputTokens?: 8_192 | 16_384 | 32_768;
   // A lighter Gemini model for bounded extraction work; other providers use their task model.
   model?: string;
   // Preresolved routing, so a multi-call job uses one provider throughout.
@@ -57,7 +57,8 @@ export async function generateStructured<T>(request: StructuredRequest<T>): Prom
     case "openai":
       return prefixed(await generateOpenAiStructured({ ...shared, maxTokens: 32_000 }));
     case "openai-compatible":
-      return prefixed(await generateCompatibleStructured({ ...shared, maxTokens: request.projectOutputTokens ?? 8_192 }));
+      // Self-hosted models often cap output lower, so compatible endpoints keep 16k at most.
+      return prefixed(await generateCompatibleStructured({ ...shared, maxTokens: Math.min(request.projectOutputTokens ?? 8_192, 16_384) }));
   }
 }
 

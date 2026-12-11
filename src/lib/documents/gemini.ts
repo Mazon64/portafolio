@@ -96,7 +96,7 @@ export async function generateStructuredDocument<T>({
   validator: ZodType<T>;
   domain?: StructuredDomain;
   images?: Array<{ label: string; mimeType: "image/webp"; data: string }>;
-  projectOutputTokens?: 8_192 | 16_384;
+  projectOutputTokens?: 8_192 | 16_384 | 32_768;
   // A lighter model for bounded extraction work; defaults to the configured model.
   model?: string;
 }): Promise<{ content: T; model: string }> {
@@ -168,6 +168,8 @@ export async function generateStructuredDocument<T>({
       return { content: validator.parse(JSON.parse(text)), model };
     } catch {
       failures.push(finishReason || "INVALID_RESPONSE");
+      // Another key gets the same cut-off answer; only a larger budget helps.
+      if (finishReason === "MAX_TOKENS") break;
     }
   }
 

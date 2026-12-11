@@ -45,6 +45,12 @@ describe("structured generation dispatch", () => {
     expect(m.resolve).not.toHaveBeenCalled();
   });
 
+  it("keeps compatible endpoints at 16k even when the project asks for more", async () => {
+    m.compatible.mockResolvedValue({ content: { ok: true }, model: "llama" });
+    await generateStructured({ ...request, resolved: { provider: "openai-compatible", model: "llama", effort: "medium" }, projectOutputTokens: 32_768 });
+    expect(m.compatible).toHaveBeenCalledWith(expect.objectContaining({ maxTokens: 16_384 }));
+  });
+
   it("fails closed without a provider or over the image budget", async () => {
     m.resolve.mockResolvedValue(null);
     await expect(generateStructured(request)).rejects.toThrow("No AI provider is configured");
