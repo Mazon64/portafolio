@@ -585,6 +585,33 @@ export async function recordApplicationSent(id: string, input: {
   }));
 }
 
+// A delivery report from Resend for an application email, matched by the id Resend
+// returned when it was sent. Null when the email was not an application; the same
+// report (webhook id) is recorded once.
+export async function recordEmailDelivery(input: { emailId: string; webhookId: string; status: string; to: string | null; reason: string | null }) {
+  return guard(() => getPrisma().$transaction(async (tx) => {
+    const sent = await tx.jobApplicationEvent.findFirst({
+      where: { kind: JobEventKind.EMAIL_SENT, data: { path: ["providerId"], equals: input.emailId } },
+      select: { applicationId: true },
+    });
+    if (!sent) return null;
+    const seen = await tx.jobApplicationEvent.findFirst({
+      where: { applicationId: sent.applicationId, kind: JobEventKind.EMAIL_DELIVERY, data: { path: ["webhookId"], equals: input.webhookId } },
+      select: { id: true },
+    });
+    if (seen) return { applicationId: sent.applicationId, duplicate: true };
+    await tx.jobApplicationEvent.create({
+      data: {
+        applicationId: sent.applicationId,
+        kind: JobEventKind.EMAIL_DELIVERY,
+        source: JobEventSource.SYSTEM,
+        data: { status: input.status, to: input.to, providerId: input.emailId, webhookId: input.webhookId, ...(input.reason ? { reason: input.reason.slice(0, 300) } : {}) },
+      },
+    });
+    return { applicationId: sent.applicationId, duplicate: false };
+  }));
+}
+
 // Removes the application with its private documents, links and timeline.
 export async function deleteApplication(id: string): Promise<boolean> {
   return guard(() => getPrisma().$transaction(async (tx) => {
@@ -627,7 +654,8 @@ export async function revokeShareLink(id: string, applicationId: string) {
   return guard(() => getPrisma().shareLink.updateMany({ where: { id, applicationId, revokedAt: null }, data: { revokedAt: new Date() } }));
 }
 
-export type SharedDocument = { artifactId: string; kind: DocumentKind; locale: AppLocale; title: string; content: Prisma.JsonValue };
+// viewEventId: the "CV viewed" event this visit added, for the owner's alert.
+export type SharedDocument = { artifactId: string; kind: DocumentKind; locale: AppLocale; title: string; content: Prisma.JsonValue; viewEventId: string | null };
 
 // Resolves a link for the public page. Each distinct visitor counts once; the
 // first visit adds a "CV viewed" event to the application's timeline.
@@ -642,16 +670,19 @@ export async function openShareLink(token: string, visitorHash: string | null): 
       });
       if (!link || link.revokedAt || link.expiresAt.getTime() <= Date.now()) return null;
       const view = visitorHash ? await tx.shareLinkView.createMany({ data: [{ linkId: link.id, visitorHash }], skipDuplicates: true }) : { count: 0 };
+      let viewEventId: string | null = null;
       if (view.count === 1) {
         const now = new Date();
         await tx.shareLink.update({ where: { id: link.id }, data: { viewCount: { increment: 1 }, lastViewedAt: now, firstViewedAt: link.firstViewedAt ?? now } });
         if (link.applicationId) {
-          await tx.jobApplicationEvent.create({
+          const event = await tx.jobApplicationEvent.create({
             data: { applicationId: link.applicationId, kind: JobEventKind.CV_VIEWED, source: JobEventSource.SYSTEM, data: { linkId: link.id, document: link.artifact.title, visitor: link.viewCount + 1 } },
+            select: { id: true },
           });
+          viewEventId = event.id;
         }
       }
-      return { artifactId: link.artifact.id, kind: link.artifact.kind, locale: link.artifact.locale === Locale.EN ? "en" : "es", title: link.artifact.title, content: link.artifact.content };
+      return { artifactId: link.artifact.id, kind: link.artifact.kind, locale: link.artifact.locale === Locale.EN ? "en" : "es", title: link.artifact.title, content: link.artifact.content, viewEventId };
     });
   } catch (error) {
     if (isJobSchemaMissing(error)) return null;

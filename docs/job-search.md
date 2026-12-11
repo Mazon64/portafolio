@@ -176,8 +176,16 @@ enviar nada.
 
 `/api/cron/jobs` (13:30 UTC en Vercel, autenticado con `CRON_SECRET`) lee las fuentes,
 puntúa hasta 20 ofertas nuevas, sincroniza Gmail y borra enlaces caducados o revocados hace
-más de 30 días. Nunca envía nada. **Buscar ahora** en Oportunidades hace lo mismo bajo
-demanda.
+más de 30 días. Nunca envía nada a terceros. **Buscar ahora** en Oportunidades hace lo mismo
+bajo demanda.
+
+Con el módulo **Avisos por correo**, el sitio te escribe solo a ti:
+- **Al momento:** cuando abren tu CV, cuando el asistente termina una tarea y cuando una
+  postulación rebota.
+- **En un resumen diario a las 14:00 UTC:** las ofertas nuevas, los seguimientos y el correo
+  importante.
+Eliges cada uno en **Configuración → Avisos por correo**
+([deployment.md](deployment.md#avisos-por-correo)).
 
 ## Privacidad Y Seguridad
 
@@ -200,7 +208,7 @@ Todo se hace en **Configuración**, sin tocar el hosting:
 | --- | --- |
 | **Módulos → Búsqueda de empleo** | Activa el módulo. Sin proveedor de IA se puede registrar e importar JSON-LD, pero no extraer, puntuar ni generar. |
 | **Proveedores de IA** | La clave de al menos un proveedor. |
-| **Correo** | Clave de Resend y remitente de postulaciones (dominio verificado en Resend). Sin ellos queda el envío por portal. |
+| **Correo** | Clave de Resend y remitente de postulaciones (dominio verificado en Resend). Sin ellos queda el envío por portal. El webhook de Resend, opcional, muestra en cada postulación si el correo se entregó o rebotó. |
 | **Google** y **Módulos → Gmail** | Tu cliente OAuth de Google. Cómo crearlo en [deployment.md](deployment.md#búsqueda-de-empleo). |
 | **Módulos → Asistentes con tu suscripción** y **Asistentes** | El servidor MCP y sus tokens. |
 

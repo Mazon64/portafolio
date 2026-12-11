@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { getSiteUrl, isCmsWriteEnabled } from "@/config/env";
 import { listAccessTokens } from "@/data/access-tokens";
 import { getAdminAiSettings } from "@/data/admin/ai-settings";
+import { listRecentNotifications, readNotificationSettings } from "@/data/notifications";
 import { adminCopy } from "@/i18n/admin";
 import { platformCopy, type PlatformCopy } from "@/i18n/admin/platform";
 import { hasLocale } from "@/i18n/config";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/platform/settings";
 import { AI_PROVIDER, getModuleStatus, missingServerBasics, type Requirement as ModuleRequirement } from "@/lib/system/capabilities";
 import { AiSettingsForm } from "./ai-settings-form";
+import { AlertChecks, AlertSettingsForm } from "./alert-settings-form";
 import { CredentialsForm, ModulesForm, type FieldView, type ModuleView, type Requirement } from "./platform-forms";
 import { revokeTokenAction } from "./token-actions";
 import { TokenForm } from "./token-form";
@@ -41,11 +43,13 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   const settings = copy.settings;
   const platform = platformCopy[lang];
   const mcpEnabled = await isMcpEnabled();
-  const [ai, moduleStatus, fields, tokens] = await Promise.all([
+  const [ai, moduleStatus, fields, tokens, alertSettings, alertHistory] = await Promise.all([
     getAdminAiSettings(),
     getModuleStatus(),
     describePlatformFields(platformKeys),
     mcpEnabled ? listAccessTokens() : Promise.resolve([]),
+    readNotificationSettings(),
+    listRecentNotifications(),
   ]);
   const writable = isCmsWriteEnabled();
   const missingBasics = missingServerBasics();
@@ -53,6 +57,14 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   const mcp = settings.mcp;
   const endpoint = new URL("/api/mcp", getSiteUrl() ?? "http://localhost:3000").href;
   const date = (value: string) => new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(value));
+  const alerts = settings.alerts;
+  const alertsState = moduleStatus.EMAIL_ALERTS_ENABLED.state;
+  const recipient = byField.get("CONTACT_TO_EMAIL")?.value;
+  const alertSender = byField.get("CONTACT_FROM_EMAIL")?.value;
+  // The daily cron runs at 14:00 UTC; shown in the time zone the alerts were saved with.
+  const now = new Date();
+  const digestTime = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit", timeZone: alertSettings.timeZone, timeZoneName: "short" }).format(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 14));
+  const sentAt = (value: string) => new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: alertSettings.timeZone }).format(new Date(value));
 
   const modules: ModuleView[] = (fieldsOf("modules") as PlatformFlag[]).map((key) => ({
     key,
@@ -69,6 +81,7 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   const navigation = [
     ["modules", platform.nav.modules],
     ...credentialGroups.map((group) => [group, platform.nav[group]] as const),
+    ["alerts", platform.nav.alerts],
     ["mcp", platform.nav.mcp],
   ] as const;
 
@@ -109,6 +122,44 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
           ) : null}
         </SectionCard>
       ))}
+
+      <SectionCard id="alerts" title={alerts.title} description={alerts.description}>
+        {!alertSettings.available || alertHistory === null ? <FormStatus tone="warning">{alerts.unavailable}</FormStatus> : (
+          <div className="space-y-8">
+            {alertsState === "off" ? <FormStatus tone="info">{alerts.off}</FormStatus> : null}
+            {alertsState === "partial" ? <FormStatus tone="warning">{alerts.missing}</FormStatus> : null}
+            {recipient && alertSender ? <p className="text-sm text-muted-foreground">{alerts.route.replace("{to}", recipient).replace("{from}", alertSender)}</p> : null}
+            <AlertSettingsForm
+              settings={{ locale: alertSettings.locale, minScore: alertSettings.minScore, preferences: alertSettings.preferences, updatedAt: alertSettings.updatedAt }}
+              copy={alerts}
+              enabled={writable}
+            />
+            <div className="space-y-1.5 text-sm leading-6 text-muted-foreground">
+              <p>{alerts.digestTime.replace("{time}", digestTime)}</p>
+              <p>{alerts.contactNote}</p>
+            </div>
+            <div className="border-t border-border pt-8">
+              <AlertChecks copy={alerts} enabled={writable} />
+            </div>
+            <div className="border-t border-border pt-8">
+              <h3 className="text-base font-semibold">{alerts.history}</h3>
+              {alertHistory.length ? (
+                <ul className="mt-3 divide-y divide-border">
+                  {alertHistory.map((entry) => (
+                    <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="font-medium">{alerts.kinds[entry.kind] ?? entry.kind}</p>
+                        <p className="text-xs text-muted-foreground">{sentAt(entry.createdAt)}{entry.error ? ` · ${entry.error}` : ""}</p>
+                      </div>
+                      <Badge tone={entry.status === "sent" ? "success" : entry.status === "sending" ? "info" : "error"}>{alerts.logStatus[entry.status]}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-sm text-muted-foreground">{alerts.noHistory}</p>}
+            </div>
+          </div>
+        )}
+      </SectionCard>
 
       <SectionCard id="mcp" title={mcp.title} description={mcp.description}>
         {!mcpEnabled ? <FormStatus tone="info">{mcp.disabled}</FormStatus> : tokens === null ? <FormStatus tone="warning">{mcp.unavailable}</FormStatus> : (

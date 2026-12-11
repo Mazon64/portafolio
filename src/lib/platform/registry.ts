@@ -15,6 +15,7 @@ export const platformFields = {
   PROJECT_RAG_ENABLED: { group: "modules", format: "flag" },
   CHAT_ENABLED: { group: "modules", format: "flag" },
   CONTACT_DELIVERY_ENABLED: { group: "modules", format: "flag" },
+  EMAIL_ALERTS_ENABLED: { group: "modules", format: "flag" },
 
   GEMINI_API_KEYS: { group: "ai", format: "keys" },
   GEMINI_MODEL: { group: "ai", format: "model" },
@@ -31,6 +32,7 @@ export const platformFields = {
   CONTACT_FROM_EMAIL: { group: "email", format: "sender" },
   CONTACT_TO_EMAIL: { group: "email", format: "email" },
   APPLICATION_FROM_EMAIL: { group: "email", format: "sender" },
+  RESEND_WEBHOOK_SECRET: { group: "email", format: "secret" },
   TURNSTILE_SITE_KEY: { group: "email", format: "id" },
   TURNSTILE_SECRET_KEY: { group: "email", format: "secret" },
 
@@ -104,7 +106,7 @@ export const platformSections = {
     { id: "compatible", keys: ["OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_MODEL", "OPENAI_COMPATIBLE_API_KEY"] },
   ],
   email: [
-    { id: "resend", keys: ["RESEND_API_KEY", "CONTACT_FROM_EMAIL", "CONTACT_TO_EMAIL", "APPLICATION_FROM_EMAIL"] },
+    { id: "resend", keys: ["RESEND_API_KEY", "CONTACT_TO_EMAIL", "CONTACT_FROM_EMAIL", "APPLICATION_FROM_EMAIL", "RESEND_WEBHOOK_SECRET"] },
     { id: "turnstile", keys: ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"] },
   ],
   google: [{ id: "google", keys: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] }],

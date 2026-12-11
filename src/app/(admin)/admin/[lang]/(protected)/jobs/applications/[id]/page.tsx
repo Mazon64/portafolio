@@ -218,6 +218,7 @@ function TimelineItem({ event, application, locale, copy }: { event: Application
   else if (event.kind === "marked_sent") detail = typeof data.destination === "string" ? data.destination : null;
   else if (event.kind === "cv_viewed") detail = typeof data.document === "string" ? data.document : null;
   else if (event.kind === "email_received") detail = [data.from, data.subject].filter((value) => typeof value === "string").join(" · ");
+  else if (event.kind === "email_delivery") detail = [typeof data.status === "string" ? d.deliveryStatuses[data.status] ?? data.status : null, data.to, data.reason].filter((value) => typeof value === "string" && value).join(" · ");
   return (
     <li className="relative">
       <span className="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full border-2 border-background bg-foreground" aria-hidden="true" />

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { verifyMock, addEventMock, getApplicationMock, agents } = vi.hoisted(() => ({
+const { verifyMock, addEventMock, getApplicationMock, agents, alertLaterMock, notifyAgentTaskMock } = vi.hoisted(() => ({
+  alertLaterMock: vi.fn((task: () => Promise<unknown>) => void task()),
+  notifyAgentTaskMock: vi.fn(async () => "sent"),
   verifyMock: vi.fn(),
   addEventMock: vi.fn(),
   getApplicationMock: vi.fn(),
@@ -23,6 +25,8 @@ vi.mock("@/data/jobs", () => ({
   saveOpportunity: vi.fn(),
   saveOpportunityMatch: vi.fn(),
 }));
+vi.mock("@/lib/notifications/later", () => ({ alertLater: alertLaterMock }));
+vi.mock("@/lib/notifications/instant", () => ({ notifyAgentTask: notifyAgentTaskMock }));
 vi.mock("@/lib/documents/generate", () => ({ buildApplicationArtifacts: vi.fn(), documentSource: vi.fn() }));
 vi.mock("@/lib/documents/text-documents", () => ({ saveTextArtifact: vi.fn(), TextDocumentInvalidError: class extends Error {} }));
 
@@ -111,6 +115,13 @@ describe("MCP endpoint", () => {
     const done = await (await call({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "complete_agent_task", arguments: { taskId, summary: "Listo" } } })).json();
     expect(done.result.structuredContent).toEqual({ saved: true });
     expect(agents.finishAgentTask).toHaveBeenCalledWith(taskId, { status: "done", summary: "Listo" });
+    // The owner's alert goes out after the answer, and only for a task that was running.
+    expect(notifyAgentTaskMock).toHaveBeenCalledWith(taskId);
+    agents.finishAgentTask.mockResolvedValueOnce(false);
+    notifyAgentTaskMock.mockClear();
+    const late = await (await call({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "fail_agent_task", arguments: { taskId, reason: "Sin acceso" } } })).json();
+    expect(late.result.structuredContent).toEqual({ error: "not_running" });
+    expect(notifyAgentTaskMock).not.toHaveBeenCalled();
 
     const badEngine = await (await call({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "next_agent_task", arguments: { runner: "pc", engines: ["bash"] } } })).json();
     expect(badEngine.result.isError).toBe(true);
