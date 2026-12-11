@@ -70,8 +70,14 @@ Resend entrega tres tipos de correo: los mensajes del formulario de contacto, lo
 dueño y las postulaciones a reclutadores. Los tres salen del mismo dominio verificado.
 
 1. **Dominio de envío.** En Resend → Domains agrega el dominio del sitio (por ejemplo
-   `davidaranda.dev`) o un subdominio, y copia a Cloudflare solo sus registros de envío: el
-   TXT `resend._domainkey` (DKIM) y los registros `send` (SPF y MX de rebotes).
+   `davidaranda.dev`) o un subdominio. Con Cloudflare, **Auto configure** crea los registros
+   de envío; si los copias a mano, son el TXT `resend._domainkey` (DKIM) y el registro
+   `send`, que es el Return-Path (SPF y rebotes).
+   - **El Return-Path se elige al agregar el dominio y no se puede cambiar después.** Por
+     defecto es `send.<dominio>`; para otro nombre, como `mail`, escríbelo en
+     *Advanced options* antes de crear el dominio. Ese nombre debe estar libre en el DNS:
+     borra antes cualquier dominio o registro de Resend que lo use (por ejemplo, un dominio
+     de envío `mail.<dominio>` anterior).
    - **No actives Receiving** si el correo del dominio lo recibe otro proveedor (Google
      Workspace, por ejemplo): cambiaría el MX de la raíz.
    - No toques el MX, el SPF ni el DMARC que ya tenga la raíz.
@@ -87,13 +93,14 @@ dueño y las postulaciones a reclutadores. Los tres salen del mismo dominio veri
 3. **Pruebas.** En **Configuración → Avisos por correo** envía el aviso de prueba y la prueba
    del remitente de postulaciones; ambas llegan solo a tu correo. Envía también un mensaje
    desde el formulario en cada idioma y confirma que **Responder** apunta al visitante.
-4. **Return-Path con Forge (opcional).** En el dominio de Resend → *Activate Resend Forge*
-   escribe `mail` para que el Return-Path sea `mail.<dominio>` y añade en Cloudflare el CNAME
-   que muestre Resend, en modo **DNS only**.
-   - Si ese nombre ya era un dominio de envío en Resend, bórralo primero junto con sus
-     registros (`resend._domainkey.mail`, `send.mail` y `_dmarc.mail` si existe).
-   - Forge no tiene costo pero no se puede revertir, y desactiva el seguimiento de aperturas
-     y clics. El sitio no lo usa: las visitas al CV se miden con el enlace privado.
+4. **Forge.** Si el registro de Return-Path es un CNAME a `send.forge.rmta.net`, el dominio ya
+   envía con Resend Forge y no hay nada que hacer. Si en *Configuration* aparece
+   *Activate Resend Forge*, actívalo con un nombre libre y añade en Cloudflare el CNAME que
+   muestre Resend, en modo **DNS only** (nube gris).
+   - Forge no tiene costo pero no se puede revertir.
+   - Forge no admite seguimiento de aperturas ni clics: con el seguimiento encendido, el
+     dominio sigue enviando por la infraestructura anterior. El sitio no lo usa, porque las
+     visitas al CV se miden con el enlace privado.
 5. **Webhook (opcional).** En Resend → Webhooks crea un endpoint
    `<SITE_URL>/api/webhooks/resend` con los eventos `email.delivered`,
    `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` y
