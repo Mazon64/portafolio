@@ -47,6 +47,6 @@ describe("project integration UI state", () => {
     expect(container.querySelector('input[name="assets"]')).toBeNull();
     expect(container.querySelector('input[name="milestones"]')).toBeNull();
     expect(container.querySelector('textarea[name="sourcePaths"]')).toBeNull();
-    expect(container.textContent).toContain(projectIntegrationCopy.en.automaticHint);
+    expect(container.textContent).toContain(projectIntegrationCopy.en.jobs);
   });
 });

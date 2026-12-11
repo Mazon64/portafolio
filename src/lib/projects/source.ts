@@ -1,5 +1,5 @@
 import "server-only";
-import { findInstallation, githubAppConfigured, installationSource, resolveInstalledRepository } from "./github-app";
+import { findInstallation, GithubAppError, githubAppConfigured, installationSource, resolveInstalledRepository } from "./github-app";
 import { getRepository, publicSource, type RepositorySource } from "./github";
 
 // Opens a repository by its stable numeric ID. An App installation is preferred
@@ -22,4 +22,16 @@ export async function resolveRepository(identifier: string): Promise<RepositoryS
   const installed = await resolveInstalledRepository(value);
   if (installed) return openRepository(installed, value);
   return publicSource(await getRepository(value));
+}
+
+// Why a repository lookup failed, in terms the owner can act on. A 404, or a private
+// repository reached without the App, both mean GitHub will not show it to the site.
+export type RepositoryLookupFailure = "not-found" | "invalid" | "app-credentials" | "github-unavailable" | "unknown";
+export function repositoryLookupFailure(error: unknown): RepositoryLookupFailure {
+  if (error instanceof GithubAppError) return error.status === 401 ? "app-credentials" : error.status === 404 ? "not-found" : "github-unavailable";
+  if (!(error instanceof Error)) return "unknown";
+  if (error.message === "Invalid repository identifier") return "invalid";
+  if (error.message === "GitHub HTTP 404" || error.message === "Project sources must be public") return "not-found";
+  if (error.message.startsWith("GitHub HTTP") || error.name === "TimeoutError" || error.name === "AbortError") return "github-unavailable";
+  return "unknown";
 }

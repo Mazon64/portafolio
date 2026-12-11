@@ -70,8 +70,14 @@ Resend entrega tres tipos de correo: los mensajes del formulario de contacto, lo
 dueño y las postulaciones a reclutadores. Los tres salen del mismo dominio verificado.
 
 1. **Dominio de envío.** En Resend → Domains agrega el dominio del sitio (por ejemplo
-   `davidaranda.dev`) o un subdominio, y copia a Cloudflare solo sus registros de envío: el
-   TXT `resend._domainkey` (DKIM) y los registros `send` (SPF y MX de rebotes).
+   `davidaranda.dev`) o un subdominio. Con Cloudflare, **Auto configure** crea los registros
+   de envío; si los copias a mano, son el TXT `resend._domainkey` (DKIM) y el registro
+   `send`, que es el Return-Path (SPF y rebotes).
+   - **El Return-Path se elige al agregar el dominio y no se puede cambiar después.** Por
+     defecto es `send.<dominio>`; para otro nombre, como `mail`, escríbelo en
+     *Advanced options* antes de crear el dominio. Ese nombre debe estar libre en el DNS:
+     borra antes cualquier dominio o registro de Resend que lo use (por ejemplo, un dominio
+     de envío `mail.<dominio>` anterior).
    - **No actives Receiving** si el correo del dominio lo recibe otro proveedor (Google
      Workspace, por ejemplo): cambiaría el MX de la raíz.
    - No toques el MX, el SPF ni el DMARC que ya tenga la raíz.
@@ -87,13 +93,14 @@ dueño y las postulaciones a reclutadores. Los tres salen del mismo dominio veri
 3. **Pruebas.** En **Configuración → Avisos por correo** envía el aviso de prueba y la prueba
    del remitente de postulaciones; ambas llegan solo a tu correo. Envía también un mensaje
    desde el formulario en cada idioma y confirma que **Responder** apunta al visitante.
-4. **Return-Path con Forge (opcional).** En el dominio de Resend → *Activate Resend Forge*
-   escribe `mail` para que el Return-Path sea `mail.<dominio>` y añade en Cloudflare el CNAME
-   que muestre Resend, en modo **DNS only**.
-   - Si ese nombre ya era un dominio de envío en Resend, bórralo primero junto con sus
-     registros (`resend._domainkey.mail`, `send.mail` y `_dmarc.mail` si existe).
-   - Forge no tiene costo pero no se puede revertir, y desactiva el seguimiento de aperturas
-     y clics. El sitio no lo usa: las visitas al CV se miden con el enlace privado.
+4. **Forge.** Si el registro de Return-Path es un CNAME a `send.forge.rmta.net`, el dominio ya
+   envía con Resend Forge y no hay nada que hacer. Si en *Configuration* aparece
+   *Activate Resend Forge*, actívalo con un nombre libre y añade en Cloudflare el CNAME que
+   muestre Resend, en modo **DNS only** (nube gris).
+   - Forge no tiene costo pero no se puede revertir.
+   - Forge no admite seguimiento de aperturas ni clics: con el seguimiento encendido, el
+     dominio sigue enviando por la infraestructura anterior. El sitio no lo usa, porque las
+     visitas al CV se miden con el enlace privado.
 5. **Webhook (opcional).** En Resend → Webhooks crea un endpoint
    `<SITE_URL>/api/webhooks/resend` con los eventos `email.delivered`,
    `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` y
@@ -173,12 +180,42 @@ Se activa en **Configuración → Módulos** de Production, con el secreto del w
 (Configuración → GitHub), `CRON_SECRET` y un proveedor de IA. El token personal de
 GitHub es opcional y de solo lectura. Preview ignora estos ajustes y ninguna
 credencial se incorpora a builds.
+
+#### GitHub App
+
+La App es lo único que da acceso a repositorios privados o de organizaciones:
+
+1. En GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App**, usa el
+   dominio del sitio como homepage.
+2. **Permisos de repositorio** en *Read-only*: `Contents`, `Issues` y `Pull requests`
+   (`Metadata` se añade sola). GitHub solo muestra un evento después de elegir el permiso
+   que lo cubre: `Push` y `Release` dependen de `Contents`; `Issues` y `Milestone`, de
+   `Issues`; `Repository`, de `Metadata`.
+3. **Webhook:** `<SITE_URL>/api/webhooks/github-app` con un secreto aleatorio. Marca
+   `Push`, `Repository`, `Issues`, `Milestone` y `Release`; los eventos de instalación
+   llegan sin marcarlos.
+4. Tras crearla, genera la **clave privada** (`.pem`). En **Configuración → GitHub** guarda
+   el *App ID* numérico (no el Client ID), el slug (la última parte de
+   `github.com/settings/apps/<slug>`), el secreto del webhook y el contenido del `.pem`.
+5. **Install App** en tu cuenta con los repositorios que quieras. Para una organización,
+   primero **Advanced → Make public** y después instálala en ella; hacerla pública solo
+   permite instalarla en otras cuentas, nunca vincula repositorios ajenos.
+6. Comprueba la entrega: en **Advanced → Recent Deliveries** el `ping` debe responder `200`
+   (`403` es un secreto distinto; `503`, que falta el secreto o el módulo está apagado).
+
+El webhook por repositorio (`/api/webhooks/github`, «Secreto del webhook de repositorio»)
+es una alternativa sin App para repositorios públicos; cada endpoint valida solo su propio
+secreto.
 El cron de Vercel ejecuta `/api/cron/project-sync` diariamente a las 06:00 UTC.
 El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`;
 su secret de repositorio `PROJECT_SYNC_CRON_SECRET` debe coincidir con `CRON_SECRET`
 de Vercel. Este workflow y `Chat Retention` solo corren cuando el repositorio define las
 variables de Actions `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL` (por ejemplo
-`https://davidaranda.dev`), así un fork no llama a un dominio ajeno. No accede a la base ni ejecuta migraciones. El webhook inicia trabajo
+`https://davidaranda.dev`), así un fork no llama a un dominio ajeno. Sin ellas los dos
+workflows aparecen como omitidos en Actions; se crean con
+`gh variable set SITE_URL --body https://tu-dominio` y
+`gh variable set SCHEDULED_SYNC_ENABLED --body true`, y un *Run workflow* manual de
+**Project Sync Recovery** confirma que ya no se omite. No accede a la base ni ejecuta migraciones. El webhook inicia trabajo
 con `after()` y debe escuchar `push`, `repository`, `milestone`, `issues` y `release`.
 Vincular un repositorio inicia publicación automática; no hay paso manual de
 publicación del corpus. Los hitos se generan por IA y se guardan con evidencia en

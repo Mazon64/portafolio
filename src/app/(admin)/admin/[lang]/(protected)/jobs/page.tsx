@@ -36,7 +36,7 @@ export default async function OpportunitiesPage({ params, searchParams }: { para
             <input name="q" defaultValue={filters.q} placeholder={copy.opportunities.query} className={`${fieldClassName} mt-0`} />
           </label>
           <label className="text-sm font-medium">
-            <span className="sr-only">{copy.applications.search}</span>
+            <span className="sr-only">{copy.detail.status}</span>
             <select name="status" defaultValue={filters.status} className={`${fieldClassName} mt-0`}>
               {(["open", ...opportunityStatuses] as const).map((status) => <option key={status} value={status}>{copy.opportunityStatuses[status]}</option>)}
             </select>

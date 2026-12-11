@@ -122,7 +122,12 @@ y, para encargar tareas desde el panel, abre el programa de tareas en tu computa
 
 6. **Tareas programadas desde GitHub Actions** (opcional) — Los workflows de recuperación de
    proyectos y retención del chat solo corren si defines las variables de repositorio
-   `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL`, así un fork no llama a un dominio ajeno.
+   `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL`, así un fork no llama a un dominio ajeno, y el
+   secreto `PROJECT_SYNC_CRON_SECRET` con el mismo valor que `CRON_SECRET`.
+
+Cada sección de **Configuración** tiene un botón «?» con los pasos para obtener sus claves
+(por ejemplo, los permisos y eventos de la GitHub App o el URI de redirección de Google) con
+la dirección real de tu sitio ya escrita.
 
 ## 4. Lo Que Sigue En Archivos
 

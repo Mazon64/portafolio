@@ -242,8 +242,11 @@ después de promover el código y ejecutar una sincronización automática.
 
 ## Qué Debe Aportar Un Repositorio
 
-- **Obligatorio:** repositorio público accesible, con una rama predeterminada y un
-  commit legible. Solo se introduce `propietario/nombre` en el portafolio.
+- **Obligatorio:** un repositorio con rama predeterminada y un commit legible: público, o
+  privado o de organización con la GitHub App instalada en su cuenta y acceso a él (en una
+  organización, la App debe ser pública para poder instalarse). Solo se introduce
+  `propietario/nombre` en el portafolio. Si GitHub no lo muestra, el panel explica la causa
+  (no encontrado, credenciales de la App o GitHub sin responder) en lugar de un error genérico.
 - **Recomendado, no obligatorio:** README y documentación normal que expliquen
   propósito, alcance, decisiones y pendientes. El código muestra implementación;
   no puede revelar por sí solo objetivos de producto o una aceptación humana.
