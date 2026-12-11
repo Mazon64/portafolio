@@ -34,13 +34,27 @@ plantilla no se usan como portada. El diagrama local obsoleto y su directorio se
 Sin imágenes válidas, la card muestra el texto y las tecnologías sin una imagen
 inventada. Diagramas vectoriales pueden exportarse como PNG/WebP en `diagrams/`.
 
-Las capturas `interface/cover.webp` (1440×1000) y `features/project-detail.webp`
-(1440×1100) se actualizaron el 17 de octubre de 2026 desde el build local de
-producción `ea5b51f`, mediante Chromium headless y lectura del contenido público.
-Muestran la identidad DA aprobada, la portada y el atlas con fecha de sincronización
-y áreas de experiencia pública, administración de datos y operación. No son ilustraciones
-generadas ni capturas del CMS privado. Reflejan el contenido visible en ese momento;
-sincronizaciones posteriores pueden actualizar los textos del proyecto.
+### Capturas Actuales
+
+Las ocho capturas se tomaron el 11 de diciembre de 2026 con Chrome headless a
+1440 px de ancho (renderizadas al doble y reducidas, en WebP). Son pantallas reales,
+no ilustraciones generadas.
+
+| Archivo | Qué muestra | Origen |
+|---|---|---|
+| `interface/cover.webp` | Portada pública en tema oscuro | Producción |
+| `features/project-atlas.webp` | Atlas de este proyecto con contenido sincronizado desde GitHub | Producción |
+| `interface/cv.webp` | CV público imprimible | Producción |
+| `interface/admin-dashboard.webp` | Inicio del panel: configuración pendiente, avisos y postulaciones | Panel local |
+| `features/job-opportunities.webp` | Ofertas puntuadas por afinidad, importación y fuentes | Panel local |
+| `features/application-detail.webp` | Postulación con documentos y envío al asistente de la suscripción | Panel local |
+| `features/assistant-tasks.webp` | Tareas de Claude Code o Codex en curso y equipo conectado | Panel local |
+| `features/settings-help.webp` | Ayuda «?» con los pasos de la GitHub App | Panel local |
+
+Las pantallas públicas muestran el contenido real del sitio. Las del panel salen de
+una base local con datos de demostración (la persona «Ana López», empresas y
+correos ficticios), para no publicar postulaciones, correos ni datos privados del
+propietario. Las direcciones de la ayuda muestran el dominio de producción.
 
 No se requieren descripciones manuales. Gemini analiza los píxeles y devuelve
 texto alternativo y descripción visual ES/EN. El archivo sigue en GitHub; solo se

@@ -14,7 +14,7 @@ export default async function JobsLayout({ children, params }: { children: React
   const [overview, activeTasks] = await Promise.all([jobSearchOverview(), countActiveAgentTasks()]);
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} help={copy.help} />
       <JobsTabs
         locale={lang}
         labels={copy.tabs}

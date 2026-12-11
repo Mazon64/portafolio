@@ -25,7 +25,6 @@ export function AiSettingsForm({ settings, copy, enabled }: { settings: AdminAiS
           <TaskFields key={task} task={task} settings={settings} copy={copy} enabled={enabled} />
         ))}
       </div>
-      <p className="text-sm leading-6 text-muted-foreground">{copy.embeddingsNote}</p>
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" disabled={!enabled || pending}>
           <SaveIcon />

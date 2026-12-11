@@ -180,12 +180,42 @@ Se activa en **Configuración → Módulos** de Production, con el secreto del w
 (Configuración → GitHub), `CRON_SECRET` y un proveedor de IA. El token personal de
 GitHub es opcional y de solo lectura. Preview ignora estos ajustes y ninguna
 credencial se incorpora a builds.
+
+#### GitHub App
+
+La App es lo único que da acceso a repositorios privados o de organizaciones:
+
+1. En GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App**, usa el
+   dominio del sitio como homepage.
+2. **Permisos de repositorio** en *Read-only*: `Contents`, `Issues` y `Pull requests`
+   (`Metadata` se añade sola). GitHub solo muestra un evento después de elegir el permiso
+   que lo cubre: `Push` y `Release` dependen de `Contents`; `Issues` y `Milestone`, de
+   `Issues`; `Repository`, de `Metadata`.
+3. **Webhook:** `<SITE_URL>/api/webhooks/github-app` con un secreto aleatorio. Marca
+   `Push`, `Repository`, `Issues`, `Milestone` y `Release`; los eventos de instalación
+   llegan sin marcarlos.
+4. Tras crearla, genera la **clave privada** (`.pem`). En **Configuración → GitHub** guarda
+   el *App ID* numérico (no el Client ID), el slug (la última parte de
+   `github.com/settings/apps/<slug>`), el secreto del webhook y el contenido del `.pem`.
+5. **Install App** en tu cuenta con los repositorios que quieras. Para una organización,
+   primero **Advanced → Make public** y después instálala en ella; hacerla pública solo
+   permite instalarla en otras cuentas, nunca vincula repositorios ajenos.
+6. Comprueba la entrega: en **Advanced → Recent Deliveries** el `ping` debe responder `200`
+   (`403` es un secreto distinto; `503`, que falta el secreto o el módulo está apagado).
+
+El webhook por repositorio (`/api/webhooks/github`, «Secreto del webhook de repositorio»)
+es una alternativa sin App para repositorios públicos; cada endpoint valida solo su propio
+secreto.
 El cron de Vercel ejecuta `/api/cron/project-sync` diariamente a las 06:00 UTC.
 El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`;
 su secret de repositorio `PROJECT_SYNC_CRON_SECRET` debe coincidir con `CRON_SECRET`
 de Vercel. Este workflow y `Chat Retention` solo corren cuando el repositorio define las
 variables de Actions `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL` (por ejemplo
-`https://davidaranda.dev`), así un fork no llama a un dominio ajeno. No accede a la base ni ejecuta migraciones. El webhook inicia trabajo
+`https://davidaranda.dev`), así un fork no llama a un dominio ajeno. Sin ellas los dos
+workflows aparecen como omitidos en Actions; se crean con
+`gh variable set SITE_URL --body https://tu-dominio` y
+`gh variable set SCHEDULED_SYNC_ENABLED --body true`, y un *Run workflow* manual de
+**Project Sync Recovery** confirma que ya no se omite. No accede a la base ni ejecuta migraciones. El webhook inicia trabajo
 con `after()` y debe escuchar `push`, `repository`, `milestone`, `issues` y `release`.
 Vincular un repositorio inicia publicación automática; no hay paso manual de
 publicación del corpus. Los hitos se generan por IA y se guardan con evidencia en

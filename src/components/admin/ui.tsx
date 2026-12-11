@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { HelpTip } from "./help-tip";
 
 // Shared building blocks so every admin module reads the same way.
 
@@ -11,18 +12,25 @@ export function PageHeader({
   eyebrow,
   title,
   description,
+  help,
   actions,
 }: {
   eyebrow: string;
   title: string;
   description?: ReactNode;
+  // Longer explanation, shown on demand behind a "?" next to the title.
+  help?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-8">
       <div className="max-w-3xl">
         <p className="font-mono text-xs tracking-[0.2em] text-muted-foreground">{eyebrow}</p>
-        <h1 className="mt-3 text-4xl leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-5xl">{title}</h1>
+        {/* The help button sits beside the heading, not inside it, so the heading's name stays the title. */}
+        <div className="mt-3 flex items-start gap-2">
+          <h1 className="text-4xl leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-5xl">{title}</h1>
+          {help ? <HelpTip topic={title} className="mt-1.5 sm:mt-3">{help}</HelpTip> : null}
+        </div>
         {description ? <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -34,6 +42,7 @@ export function SectionCard({
   id,
   title,
   description,
+  help,
   actions,
   children,
   className,
@@ -41,6 +50,7 @@ export function SectionCard({
   id?: string;
   title: string;
   description?: ReactNode;
+  help?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -50,7 +60,10 @@ export function SectionCard({
     <section id={id} aria-labelledby={headingId} className={cn("scroll-mt-24 rounded-2xl border border-border bg-card p-6 text-card-foreground sm:p-8", className)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <h2 id={headingId} className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
+          <div className="flex items-center gap-1">
+            <h2 id={headingId} className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
+            {help ? <HelpTip topic={title}>{help}</HelpTip> : null}
+          </div>
           {description ? <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

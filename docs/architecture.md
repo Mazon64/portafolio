@@ -16,7 +16,7 @@ Mi portafolio utiliza una aplicación fullstack de Next.js (App Router) desplega
 ### 1.1 Internacionalización y Preferencias de Interfaz
 Los prefijos `/es` y `/en` son obligatorios para las rutas públicas. El Proxy interviene solo en `/`: selecciona español cuando es el idioma principal aceptado por el navegador e inglés para cualquier otro idioma. Cualquier otra ruta sin prefijo o con un idioma no soportado devuelve 404.
 
-Los textos de interfaz que no son contenido administrable permanecen en diccionarios JSON cargados exclusivamente en el servidor. El contenido profesional se consulta en PostgreSQL usando un idioma previamente validado. La preferencia visual inicial se obtiene del tema del sistema mediante `next-themes`; una selección manual tiene prioridad y queda persistida en el navegador.
+Los textos de interfaz que no son contenido administrable permanecen en diccionarios JSON cargados exclusivamente en el servidor. En el panel, cada página y sección muestra una descripción de una línea; las explicaciones y los pasos de configuración van en un popover accesible (`HelpTip`, botón «?» junto al título, fuera del encabezado para no alterar su nombre accesible). Los errores dicen la causa cuando se conoce (por ejemplo, un repositorio que la GitHub App no alcanza) y ofrecen la acción que lo resuelve. El contenido profesional se consulta en PostgreSQL usando un idioma previamente validado. La preferencia visual inicial se obtiene del tema del sistema mediante `next-themes`; una selección manual tiene prioridad y queda persistida en el navegador.
 
 ---
 
