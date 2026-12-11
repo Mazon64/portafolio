@@ -214,7 +214,7 @@ describe("Gemini document generation", () => {
         validator: z.object({ value: z.string() }),
       }),
     ).rejects.toThrow(
-      "Document generation failed: network or timeout, invalid structured response, HTTP_503",
+      "Document generation failed: NETWORK_ERROR, INVALID_RESPONSE, HTTP_503",
     );
     expect(
       fetchMock.mock.calls.map((call) => call[1].headers["x-goog-api-key"]),

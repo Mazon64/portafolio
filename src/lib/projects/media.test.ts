@@ -33,4 +33,28 @@ describe("repository image understanding", () => {
     generate.mockResolvedValue({ content: { images: [{ ...description, path: "invented.png" }] }, model: "vision-model" });
     await expect(analyzeRepositoryImages(publicSource(repo), "b".repeat(40), [image], [])).rejects.toThrow("match sources");
   });
+  it("describes each new image in its own request and keeps the source order", async () => {
+    readBlob.mockResolvedValue(await sharp({ create: { width: 640, height: 360, channels: 3, background: "white" } }).png().toBuffer());
+    const images = ["a", "b", "c"].map((name, index) => ({ ...image, path: `docs/portfolio/images/interface/${name}.png`, sha: String(index).repeat(40) }));
+    generate.mockImplementation(async (input) => ({ content: { images: [{ ...description, path: input.images[0].label }] }, model: "vision-model" }));
+    const assets = await analyzeRepositoryImages(publicSource(repo), "b".repeat(40), images, []);
+    expect(generate).toHaveBeenCalledTimes(3);
+    expect(generate.mock.calls.every(([input]) => input.images.length === 1)).toBe(true);
+    expect(assets.map((asset) => asset.sourcePath)).toEqual(images.map((item) => item.path));
+  });
+  it("leaves out an image that cannot be described and keeps the rest", async () => {
+    readBlob.mockResolvedValue(await sharp({ create: { width: 640, height: 360, channels: 3, background: "white" } }).png().toBuffer());
+    const other = { ...image, path: "docs/portfolio/images/features/flow.png", sha: "d".repeat(40) };
+    generate.mockImplementation(async (input) => {
+      if (input.images[0].label === other.path) throw new Error("TIMEOUT");
+      return { content: { images: [{ ...description, path: input.images[0].label }] }, model: "vision-model" };
+    });
+    const assets = await analyzeRepositoryImages(publicSource(repo), "b".repeat(40), [image, other], []);
+    expect(assets.map((asset) => asset.sourcePath)).toEqual([image.path]);
+  });
+  it("fails the sync when none of the new images can be described", async () => {
+    readBlob.mockResolvedValue(await sharp({ create: { width: 640, height: 360, channels: 3, background: "white" } }).png().toBuffer());
+    generate.mockRejectedValue(new Error("TIMEOUT"));
+    await expect(analyzeRepositoryImages(publicSource(repo), "b".repeat(40), [image, { ...image, path: "docs/portfolio/images/features/flow.png" }], [])).rejects.toThrow("TIMEOUT");
+  });
 });

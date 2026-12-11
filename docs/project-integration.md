@@ -62,6 +62,13 @@ como portadas; el antiguo diagrama local y su directorio se eliminaron.
 Sin imágenes válidas, la card usa composición de texto y tecnologías, sin portada
 inventada ni una foto de reemplazo. Diagramas SVG pueden exportarse a PNG/WebP.
 
+Cada imagen nueva o modificada se describe en su propia llamada al modelo, con dos
+llamadas a la vez como máximo; las que no cambiaron reutilizan su descripción. Si una
+imagen no se puede describir, la ficha se publica sin ella y se reintenta en la
+siguiente sincronización. La sincronización solo falla cuando no se pudo describir
+ninguna de las imágenes nuevas. El código de error del panel indica la causa, por
+ejemplo `IMAGE_ANALYSIS_FAILED:GENERATION_TIMEOUT` o `GENERATION_HTTP_429`.
+
 Sharp verifica formato y tamaño (20 megapíxeles como máximo), normaliza orientación,
 quita metadatos y prepara WebP de hasta 1280px y 1 MB para Gemini. Se envían los
 píxeles reales, junto con ruta, categoría y contexto del repositorio. Gemini devuelve
