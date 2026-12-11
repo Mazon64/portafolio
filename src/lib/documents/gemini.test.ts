@@ -6,7 +6,7 @@ const randomIntMock = vi.hoisted(() => vi.fn<(max: number) => number>(() => 0));
 vi.mock("server-only", () => ({}));
 vi.mock("node:crypto", () => ({ randomInt: randomIntMock }));
 
-import { DocumentGenerationError, generateStructuredDocument, providerRejectionCode } from "./gemini";
+import { DocumentGenerationError, generateStructuredDocument, providerRejectionCode, supportsThinkingLevel } from "./gemini";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -23,6 +23,23 @@ describe("Gemini document generation", () => {
       responseSchema: {}, validator: z.object({ value: z.literal("valid") }),
     })).rejects.toBeInstanceOf(DocumentGenerationError);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.maxOutputTokens).toBe(16_384);
+  });
+  it("asks Gemini 3 for low reasoning on project work only", async () => {
+    vi.stubEnv("GEMINI_API_KEYS", "thinking-key");
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json({ candidates: [{ content: { parts: [{ text: '{"value":"ok"}' }] } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const request = { instruction: "Describe a project.", source: {}, responseSchema: {}, validator: z.object({ value: z.string() }) };
+    await generateStructuredDocument({ ...request, domain: "projects", model: "gemini-3-flash-preview" });
+    await generateStructuredDocument({ ...request, domain: "projects", model: "gemini-2.5-flash" });
+    await generateStructuredDocument({ ...request, model: "gemini-3-flash-preview" });
+    const configs = fetchMock.mock.calls.map((call) => JSON.parse(call[1].body).generationConfig);
+    expect(configs[0].thinkingConfig).toEqual({ thinkingLevel: "low" });
+    expect(configs[1].thinkingConfig).toBeUndefined();
+    expect(configs[2].thinkingConfig).toBeUndefined();
+  });
+  it("recognizes which models take a thinking level", () => {
+    expect(["gemini-3-flash-preview", "gemini-3-pro-preview", "gemini-3.5-flash", "gemini-4-flash"].every(supportsThinkingLevel)).toBe(true);
+    expect(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-1.5-pro", "custom-model"].some(supportsThinkingLevel)).toBe(false);
   });
   it("does not repeat a cut-off answer with another key", async () => {
     vi.stubEnv("GEMINI_API_KEYS", "budget-a,budget-b");

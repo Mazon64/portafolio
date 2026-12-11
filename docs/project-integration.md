@@ -72,7 +72,11 @@ ejemplo `IMAGE_ANALYSIS_FAILED:GENERATION_TIMEOUT` o `GENERATION_HTTP_429`.
 Los resúmenes de fuentes se piden en lotes de hasta seis archivos con 16k tokens de
 salida, y la ficha con hitos dispone de 32k. Gemini 3 cuenta su razonamiento dentro
 de ese límite; con lotes de doce y 8k la respuesta se cortaba (`GENERATION_MAX_TOKENS`).
-Una respuesta cortada no se repite con otra clave porque fallaría igual.
+Una respuesta cortada no se repite con otra clave porque fallaría igual. En Gemini 3 y
+posteriores, el trabajo de proyectos pide razonamiento `low` (`thinkingConfig.thinkingLevel`)
+en lugar del `high` predeterminado, cada llamada tiene hasta 120 s y los resúmenes se
+procesan de dos lotes a la vez para que la sincronización completa quepa en los 300 s
+de la función.
 
 Sharp verifica formato y tamaño (20 megapíxeles como máximo), normaliza orientación,
 quita metadatos y prepara WebP de hasta 1280px y 1 MB para Gemini. Se envían los
