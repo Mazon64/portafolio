@@ -69,6 +69,11 @@ siguiente sincronización. La sincronización solo falla cuando no se pudo descr
 ninguna de las imágenes nuevas. El código de error del panel indica la causa, por
 ejemplo `IMAGE_ANALYSIS_FAILED:GENERATION_TIMEOUT` o `GENERATION_HTTP_429`.
 
+Los resúmenes de fuentes se piden en lotes de hasta seis archivos con 16k tokens de
+salida, y la ficha con hitos dispone de 32k. Gemini 3 cuenta su razonamiento dentro
+de ese límite; con lotes de doce y 8k la respuesta se cortaba (`GENERATION_MAX_TOKENS`).
+Una respuesta cortada no se repite con otra clave porque fallaría igual.
+
 Sharp verifica formato y tamaño (20 megapíxeles como máximo), normaliza orientación,
 quita metadatos y prepara WebP de hasta 1280px y 1 MB para Gemini. Se envían los
 píxeles reales, junto con ruta, categoría y contexto del repositorio. Gemini devuelve
