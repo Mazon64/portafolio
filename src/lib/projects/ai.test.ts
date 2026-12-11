@@ -13,7 +13,7 @@ describe("project embeddings and grounded answers", () => {
     generate.mockResolvedValue({ content: {}, model: "test" });
     await generateProjectNarrative([], { assets: [], previousMilestones: [], repositoryName: "Project" });
     const request = generate.mock.calls[0][0];
-    expect(request.projectOutputTokens).toBe(16_384);
+    expect(request.projectOutputTokens).toBe(32_768);
     expect(request.responseSchema.properties.milestones.items.required).toContain("citations");
     expect(request.responseSchema.properties.milestones.items.properties.status.enum).toEqual(["completed", "pending", "unverified"]);
     expect(JSON.stringify(request.responseSchema)).not.toMatch(/maxItems|maxLength|minItems|minLength/);
@@ -84,6 +84,14 @@ describe("two-stage project generation", () => {
     expect(generate.mock.calls[0][0].source.excerpts.map((e: { path: string }) => e.path)).toEqual(["README.md"]);
     expect(digests.find((d) => d.sourceHash === readme.sourceHash)?.quotes).toEqual(["The CMS stores bilingual project records in PostgreSQL."]);
     expect(digests.find((d) => d.sourceHash === cachedDoc.sourceHash)?.summary).toBe("Cached.");
+  });
+  it("summarizes at most six sources per request with room for reasoning", async () => {
+    const docs = Array.from({ length: 7 }, (_, index) => ({ ...long(`docs/file-${index}.md`, `Document ${index} describes the system.`), sourceHash: String(index).repeat(64) }));
+    generate.mockImplementation(async (input) => ({ model: "gemini-3-flash-preview", content: { sources: input.source.excerpts.map((excerpt: { id: string }) => ({ id: excerpt.id, summary: "Summary.", facts: [], quotes: [] })) } }));
+    const digests = await digestSources(docs, []);
+    expect(generate.mock.calls.map(([input]) => input.source.excerpts.length)).toEqual([6, 1]);
+    expect(generate.mock.calls.every(([input]) => input.projectOutputTokens === 16_384)).toBe(true);
+    expect(digests).toHaveLength(7);
   });
   it("sends each source once and lets digest quotes pass citation verification", async () => {
     const readme = long("README.md", "The CMS stores bilingual project records in PostgreSQL.");
