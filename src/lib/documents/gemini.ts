@@ -144,8 +144,8 @@ export async function generateStructuredDocument<T>({
           signal: AbortSignal.timeout(60_000),
         },
       );
-    } catch {
-      failures.push("network or timeout");
+    } catch (error) {
+      failures.push(error instanceof Error && error.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR");
       continue;
     }
 
@@ -167,7 +167,7 @@ export async function generateStructuredDocument<T>({
 
       return { content: validator.parse(JSON.parse(text)), model };
     } catch {
-      failures.push(finishReason || "invalid structured response");
+      failures.push(finishReason || "INVALID_RESPONSE");
     }
   }
 

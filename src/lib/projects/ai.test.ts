@@ -3,7 +3,8 @@ const { generate, attempts } = vi.hoisted(() => ({ generate: vi.fn(), attempts: 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/documents/gemini", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/documents/gemini")>(), getApiKeyAttempts: attempts }));
 vi.mock("@/lib/ai/structured", () => ({ generateStructured: generate, resolveStructuredTask: async () => ({ provider: "gemini", model: "gemini-3-flash-preview", effort: "medium" }) }));
-import { answerProjectQuestion, digestSources, embedTexts, generateProjectNarrative, synthesisSources, vectorLiteral } from "./ai";
+import { answerProjectQuestion, digestSources, embedTexts, generateProjectNarrative, projectAiFailureCode, synthesisSources, vectorLiteral } from "./ai";
+import { DocumentGenerationError } from "@/lib/documents/gemini";
 import { resolveMilestones } from "./milestones";
 afterEach(() => { vi.unstubAllGlobals(); generate.mockReset(); });
 
@@ -99,5 +100,17 @@ describe("two-stage project generation", () => {
     expect(JSON.stringify(request.source)).not.toContain("Context sentence");
     const goal = { previousId: null, title: { es: "Datos", en: "Data" }, status: "completed", reason: { es: "Hecho", en: "Done" }, citations: [{ sourceId: "source-0", quote }] };
     expect(resolveMilestones([goal], [readme, manifest, issue], [])[0].assessment?.citations[0].path).toBe("README.md");
+  });
+});
+
+describe("sync failure codes shown in the panel", () => {
+  it.each([
+    ["Document generation failed: TIMEOUT, TIMEOUT", "GENERATION_TIMEOUT"],
+    ["Document generation failed: NETWORK_ERROR, HTTP_503", "GENERATION_NETWORK_ERROR_HTTP_503"],
+    ["Document generation failed: INVALID_RESPONSE", "GENERATION_INVALID_RESPONSE"],
+    ["Generation failed: ANTHROPIC_RATE_LIMITED", "GENERATION_RATE_LIMITED"],
+    ["No AI provider is configured", "GENERATION_INVALID_OR_UNAVAILABLE"],
+  ])("names %s", (message, code) => {
+    expect(projectAiFailureCode(new DocumentGenerationError(message))).toBe(code);
   });
 });

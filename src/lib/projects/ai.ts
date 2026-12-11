@@ -16,7 +16,7 @@ export class ProjectProviderError extends Error {
 export function projectAiFailureCode(error: unknown): string {
   if (error instanceof ProjectProviderError) return error.code;
   if (error instanceof DocumentGenerationError) {
-    const codes = error.message.match(/HTTP_\d{3}(?:_[A-Z_]+)?|MAX_TOKENS/g) ?? [];
+    const codes = error.message.match(/HTTP_\d{3}(?:_[A-Z_]+)?|MAX_TOKENS|TIMEOUT|NETWORK_ERROR|INVALID_RESPONSE|EMPTY_RESPONSE|RATE_LIMITED|AUTHENTICATION|REFUSAL/g) ?? [];
     return `GENERATION_${codes.length ? [...new Set(codes)].join("_") : "INVALID_OR_UNAVAILABLE"}`.slice(0, 180);
   }
   if (error instanceof z.ZodError) return "SNAPSHOT_INVALID";
