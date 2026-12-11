@@ -51,11 +51,11 @@ export default async function AdminDashboardPage({ params }: { params: Promise<{
   const attention = [
     summary.attention.readOnly ? { text: dashboard.attention.readOnly, path: "/settings" } : null,
     summary.attention.missingAi ? { text: dashboard.attention.missingAi, path: "/settings" } : null,
-    summary.attention.staleDocuments ? { text: `${summary.attention.staleDocuments} ${dashboard.attention.staleDocuments}`, path: "/documents" } : null,
-    summary.attention.syncErrors ? { text: `${summary.attention.syncErrors} ${dashboard.attention.syncErrors}`, path: "/projects" } : null,
-    jobs?.followUps ? { text: `${jobs.followUps} ${dashboard.attention.followUps}`, path: "/jobs/applications" } : null,
-    jobs?.pendingMail ? { text: `${jobs.pendingMail} ${dashboard.attention.pendingMail}`, path: "/jobs/inbox" } : null,
-    jobs?.newMatches ? { text: `${jobs.newMatches} ${dashboard.attention.newMatches}`, path: "/jobs?min=70" } : null,
+    summary.attention.staleDocuments ? { text: dashboard.attention.staleDocuments(summary.attention.staleDocuments), path: "/documents" } : null,
+    summary.attention.syncErrors ? { text: dashboard.attention.syncErrors(summary.attention.syncErrors), path: "/projects" } : null,
+    jobs?.followUps ? { text: dashboard.attention.followUps(jobs.followUps), path: "/jobs/applications" } : null,
+    jobs?.pendingMail ? { text: dashboard.attention.pendingMail(jobs.pendingMail), path: "/jobs/inbox" } : null,
+    jobs?.newMatches ? { text: dashboard.attention.newMatches(jobs.newMatches), path: "/jobs?min=70" } : null,
   ].filter((item) => item !== null);
 
   return (

@@ -2,6 +2,23 @@
 
 Plataforma de portafolio profesional bilingüe (ES/EN) con panel de administración: sitio público, CV imprimible, documentos con IA, proyectos sincronizados desde GitHub, chat para visitantes y un módulo de búsqueda de empleo con seguimiento de postulaciones. Todo se personaliza desde el panel y el proyecto está pensado para que cualquiera lo use con un fork.
 
+## Qué Incluye
+
+| Parte | Qué hace |
+| --- | --- |
+| **Sitio público** | Portada, experiencia, educación, habilidades y proyectos en español e inglés, con CV imprimible y formulario de contacto protegido. |
+| **Proyectos desde GitHub** | Vinculas un repositorio (público, privado o de una organización con la GitHub App) y la IA genera la ficha, los hitos y la descripción de las capturas. Se actualiza sola con cada push. |
+| **Chat para visitantes** | Responde sobre tu perfil y tus proyectos citando las fuentes publicadas. Las conversaciones se guardan tres días, salvo las que fijes. |
+| **Documentos** | CV público, CV ATS y cartas generados a partir de tu contenido; tú revisas y publicas cada uno. |
+| **Búsqueda de empleo** | Ofertas de bolsas públicas, alertas de Gmail o enlaces pegados, puntuadas según tu perfil. Cada postulación tiene CV y carta adaptados, enlaces privados que caducan y una línea de tiempo con envíos, visitas y respuestas. |
+| **Asistentes con tu suscripción** | Claude, Claude Code o Codex se conectan por MCP; desde el panel les encargas evaluar una oferta o preparar una postulación y lo resuelven en tu computadora. |
+| **Avisos por correo** | Te escribe cuando abren tu CV, termina una tarea o rebota un correo, y te manda un resumen diario. Eliges qué llega al momento, qué va al resumen y qué no. |
+| **Panel de administración** | Todo lo anterior, la apariencia, los módulos y las claves de servicios se configuran desde `/admin`, sin tocar código. Las explicaciones largas quedan detrás de un botón «?» junto a cada sección. |
+
+![Portada pública del portafolio](docs/portfolio/images/interface/cover.webp)
+
+Más capturas en [docs/portfolio](docs/portfolio/README.md).
+
 ## Tecnologías Principales
 
 - **Framework:** Next.js 16 (App Router, Turbopack), React 19, TypeScript.
@@ -91,11 +108,13 @@ npm run db:validate   # Validación del esquema Prisma
 
 ## Proyectos Automáticos
 
-Solo se vincula un repositorio público mediante `propietario/nombre`. El servicio
-descubre sus fuentes habituales, genera la ficha ES/EN y los hitos con IA, y guarda
-estado, identidad y evidencia en PostgreSQL. No requiere JSON de hitos ni fichas
-especiales en el repositorio. README, roadmap, Issues/releases y capturas son
-fuentes opcionales; las limitaciones y requisitos se explican en
+Basta con escribir `propietario/nombre` en **Proyectos**. Un repositorio público se lee
+directamente; uno privado o de una organización necesita la GitHub App instalada en esa
+cuenta con acceso a ese repositorio (si no, el panel lo indica y ofrece el enlace de
+instalación). El servicio descubre sus fuentes habituales, genera la ficha ES/EN y los
+hitos con IA, y guarda estado, identidad y evidencia en PostgreSQL. No requiere JSON de
+hitos ni fichas especiales en el repositorio. README, roadmap, Issues/releases y capturas
+son fuentes opcionales; las limitaciones y requisitos se explican en
 [Integración Automática de Proyectos](docs/project-integration.md).
 
 ## Documentación Técnica

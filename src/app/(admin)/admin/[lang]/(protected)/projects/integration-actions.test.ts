@@ -6,6 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: m.revalidate, updateTag: m.tag })
 vi.mock("@/lib/auth/authorization", () => ({ requireAdmin: m.auth }));
 vi.mock("@/data/admin/project-integration", () => ({ saveProjectIntegration: m.save, connectProjectRepository: m.pilot, retryProjectSync: m.retry, initializePortfolioPilot: m.pilot }));
 vi.mock("@/lib/projects/sync", () => ({ enqueueProjectSync: m.enqueue, processProjectSync: m.process }));
+import { GithubAppError } from "@/lib/projects/github-app";
 import { projectIntegrationAction } from "./integration-actions";
 beforeEach(() => {
   vi.resetAllMocks(); m.auth.mockResolvedValue({ githubId: "1" });
@@ -25,6 +26,19 @@ describe("project integration action boundary", () => {
     const data = new FormData(); data.set("operation", "connect"); data.set("repositoryId", "42"); data.set("publishPrivate", "on");
     expect(await projectIntegrationAction({ status: "idle" }, data)).toEqual({ status: "success", projectId: "project" });
     expect(m.pilot).toHaveBeenCalledWith("42", { publishPrivate: true });
+  });
+  it.each([
+    [new Error("GitHub HTTP 404"), "not-found"],
+    [new Error("Project sources must be public"), "not-found"],
+    [new GithubAppError(401), "app-credentials"],
+    [new Error("GitHub HTTP 503"), "github-unavailable"],
+    [new Error("Invalid repository identifier"), "invalid"],
+    [new Error("Serialization failure"), "error"],
+  ])("explains why a repository could not be linked (%s)", async (error, status) => {
+    m.pilot.mockRejectedValue(error);
+    const data = new FormData(); data.set("operation", "connect"); data.set("repositoryFullName", "Empresa/Privado");
+    expect(await projectIntegrationAction({ status: "idle" }, data)).toEqual({ status });
+    expect(m.enqueue).not.toHaveBeenCalled();
   });
   it("reports a committed connection when initial enqueuing fails", async () => {
     m.pilot.mockResolvedValue("project"); m.enqueue.mockRejectedValue(new Error("Unavailable queue"));

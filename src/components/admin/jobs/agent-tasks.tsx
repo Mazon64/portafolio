@@ -48,11 +48,11 @@ export function RunnerStatus({ locale, runners, compact = false }: { locale: Loc
   const online = runners.find((runner) => runner.online);
   const setup = <Link href={`/admin/${locale}/settings#mcp`} className="underline underline-offset-4">{copy.setupLink}</Link>;
   if (online) {
+    // Inline like the offline state, so the dot stays beside the text when it wraps.
     return (
-      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-        {copy.online(online.name)}
-        {!compact ? <span>· {online.engines.map((engine) => copy.engines[engine]).join(", ")}</span> : null}
+      <p className="text-sm leading-6 text-muted-foreground">
+        <span className="mr-2 inline-block size-2 rounded-full bg-emerald-500 align-middle" aria-hidden="true" />
+        {copy.online(online.name, compact ? "" : new Intl.ListFormat(locale, { type: "conjunction" }).format(online.engines.map((engine) => copy.engines[engine])))}
       </p>
     );
   }

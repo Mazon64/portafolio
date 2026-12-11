@@ -7,11 +7,12 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { projectIntegrationEnabled } from "@/lib/projects/configuration";
 import { integrationSchema } from "@/lib/projects/schemas";
+import { repositoryLookupFailure } from "@/lib/projects/source";
 import { enqueueProjectSync, processProjectSync } from "@/lib/projects/sync";
 import { connectProjectRepository, initializePortfolioPilot, retryProjectSync, saveProjectIntegration } from "@/data/admin/project-integration";
 
 export type ProjectIntegrationState = {
-  status: "idle" | "success" | "queued" | "conflict" | "invalid" | "disabled" | "error" | "cache-error";
+  status: "idle" | "success" | "queued" | "conflict" | "invalid" | "disabled" | "error" | "cache-error" | "not-found" | "app-credentials" | "github-unavailable";
   projectId?: string;
   configurationUpdatedAt?: string;
 };
@@ -33,7 +34,15 @@ export async function projectIntegrationAction(_state: ProjectIntegrationState, 
     try {
       const identifier = String(data.get("repositoryId") || data.get("repositoryFullName") || "").trim();
       if (operation === "connect" && (!identifier || identifier.length > 300)) return { status: "invalid" };
-      const projectId = operation === "pilot" ? await initializePortfolioPilot() : await connectProjectRepository(identifier, { publishPrivate: data.get("publishPrivate") === "on" });
+      let projectId: string;
+      try {
+        projectId = operation === "pilot" ? await initializePortfolioPilot() : await connectProjectRepository(identifier, { publishPrivate: data.get("publishPrivate") === "on" });
+      } catch (error) {
+        // Tell the owner what to fix: a missing App installation reads as "not found".
+        const failure = repositoryLookupFailure(error);
+        if (failure === "unknown") throw error;
+        return { status: failure };
+      }
       let queued = true;
       try {
         await enqueueProjectSync(projectId, `connect:${randomUUID()}`, null);

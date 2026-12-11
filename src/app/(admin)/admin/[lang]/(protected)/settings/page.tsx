@@ -1,3 +1,4 @@
+import { HelpTip } from "@/components/admin/help-tip";
 import { Badge, FormStatus, PageHeader, SectionCard } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { getSiteUrl, isCmsWriteEnabled } from "@/config/env";
@@ -56,6 +57,8 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   const byField = new Map(fields.map((field) => [field.key, field]));
   const mcp = settings.mcp;
   const endpoint = new URL("/api/mcp", getSiteUrl() ?? "http://localhost:3000").href;
+  // Setup steps show the real addresses to paste into each service.
+  const siteOrigin = new URL(getSiteUrl() ?? (lang === "es" ? "https://tu-dominio.com" : "https://your-domain.com")).origin;
   const date = (value: string) => new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(value));
   const alerts = settings.alerts;
   const alertsState = moduleStatus.EMAIL_ALERTS_ENABLED.state;
@@ -108,12 +111,15 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
       </SectionCard>
 
       {credentialGroups.map((group) => (
-        <SectionCard key={group} id={group} title={platform.groups[group].title} description={platform.groups[group].description}>
+        <SectionCard key={group} id={group} title={platform.groups[group].title} description={platform.groups[group].description} help={platform.groups[group].help.replaceAll("{site}", siteOrigin)}>
           <CredentialsForm group={group} sections={groupFields(group)} copy={platform} enabled={writable} />
           {group === "ai" ? (
             <div className="mt-8 space-y-6 border-t border-border pt-8">
               <div>
-                <h3 className="text-base font-semibold">{settings.aiTitle}</h3>
+                <div className="flex items-center gap-1">
+                  <h3 className="text-base font-semibold">{settings.aiTitle}</h3>
+                  <HelpTip topic={settings.aiTitle}>{settings.aiHelp}</HelpTip>
+                </div>
                 <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">{settings.aiDescription}</p>
               </div>
               {!ai.available ? <FormStatus tone="warning">{settings.status.unavailable}</FormStatus> : null}
@@ -123,7 +129,8 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
         </SectionCard>
       ))}
 
-      <SectionCard id="alerts" title={alerts.title} description={alerts.description}>
+      <SectionCard id="alerts" title={alerts.title} description={alerts.description} help={`${alerts.help}
+${alerts.digestTime.replace("{time}", digestTime)}`}>
         {!alertSettings.available || alertHistory === null ? <FormStatus tone="warning">{alerts.unavailable}</FormStatus> : (
           <div className="space-y-8">
             {alertsState === "off" ? <FormStatus tone="info">{alerts.off}</FormStatus> : null}
@@ -134,10 +141,6 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
               copy={alerts}
               enabled={writable}
             />
-            <div className="space-y-1.5 text-sm leading-6 text-muted-foreground">
-              <p>{alerts.digestTime.replace("{time}", digestTime)}</p>
-              <p>{alerts.contactNote}</p>
-            </div>
             <div className="border-t border-border pt-8">
               <AlertChecks copy={alerts} enabled={writable} />
             </div>
@@ -161,11 +164,10 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
         )}
       </SectionCard>
 
-      <SectionCard id="mcp" title={mcp.title} description={mcp.description}>
+      <SectionCard id="mcp" title={mcp.title} description={mcp.description} help={mcp.help}>
         {!mcpEnabled ? <FormStatus tone="info">{mcp.disabled}</FormStatus> : tokens === null ? <FormStatus tone="warning">{mcp.unavailable}</FormStatus> : (
           <div className="space-y-6">
             <TokenForm copy={mcp} endpoint={endpoint} />
-            <p className="text-sm text-muted-foreground">{mcp.skills}</p>
             {tokens.length ? (
               <ul className="divide-y divide-border">
                 {tokens.map((token) => (

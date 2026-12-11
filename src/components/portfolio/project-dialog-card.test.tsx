@@ -33,7 +33,7 @@ describe("project detail modal", () => {
     const modal = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(modal.textContent).toContain("Unverified");
     expect(modal.textContent).toContain("No current evidence.");
-    expect(modal.textContent).toContain("AI-inferred milestones");
+    expect(modal.textContent).toContain("AI proposes the milestones");
   });
   it("keeps screenshots in a secondary gallery and preserves modal focus and dismissal", async () => {
     await act(async () => root.render(<ProjectDialogCard project={project} locale="en" copy={copy} extra={{ assets: [asset("interface", "Home screen"), asset("features", "Feature output")], milestones: [], progressPct: null, indexed: false, narrative: null, sources: [] }} />));
