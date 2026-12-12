@@ -20,8 +20,10 @@ export function projectAiFailureCode(error: unknown): string {
     return `GENERATION_${codes.length ? [...new Set(codes)].join("_") : "INVALID_OR_UNAVAILABLE"}`.slice(0, 180);
   }
   if (error instanceof z.ZodError) return "SNAPSHOT_INVALID";
-  if (error instanceof Error && error.message === "Milestone identities changed during generation") return "MILESTONE_IDENTITY";
-  return "OPERATION_FAILED";
+  // The error class (TypeError, SyntaxError...) narrows an unexpected failure without
+  // exposing its message, which may quote repository or provider content.
+  const name = error instanceof Error ? error.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 40) : "";
+  return name && name !== "ERROR" ? `OPERATION_FAILED_${name}` : "OPERATION_FAILED";
 }
 
 export function vectorLiteral(vector: number[]) {
