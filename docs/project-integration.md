@@ -104,9 +104,21 @@ En cada sincronización se entrega el estado anterior como contexto, no como pru
 Cada ID existente debe reaparecer exactamente una vez. Si falta evidencia actual,
 queda `unverified`; si hay trabajo explícito pendiente, `pending`; solo se marca
 `completed` cuando el contenido respalda el objetivo completo. La IA no puede borrar
-objetivos para elevar el porcentaje. Se rechazan identidades desconocidas/duplicadas,
-títulos EN duplicados, citas inventadas y objetivos nuevos sin fuentes. Los objetivos
-de otro repositorio no se reutilizan al cambiar la conexión por un ID de GitHub distinto.
+objetivos para elevar el porcentaje. Lo que el servidor no puede verificar nunca se
+publica, pero tampoco detiene la sincronización:
+
+- Se descartan las citas que no aparecen textualmente en su fuente, los objetivos
+  nuevos sin una cita verificada (o personales sin evidencia atribuida) y los títulos
+  EN repetidos.
+- Un objetivo existente que se queda sin evidencia verificada pasa a `unverified`, con
+  una justificación del servicio.
+- Un objetivo existente que la IA omite se conserva como `unverified`. Si vuelve sin
+  su ID o con uno inventado, se reconoce por su título EN.
+- El ámbito (`PROJECT` o `CONTRIBUTION`) de un objetivo existente no cambia.
+- Si los objetivos existentes llenan el límite de veinte, los nuevos esperan.
+
+Antes, una sola cita parafraseada rechazaba toda la ficha. Los objetivos de otro
+repositorio no se reutilizan al cambiar la conexión por un ID de GitHub distinto.
 
 Una captura, dependencia, nombre de archivo, conteo de commits o existencia de tests
 no certifica una funcionalidad. La clasificación semántica es una inferencia de IA,
