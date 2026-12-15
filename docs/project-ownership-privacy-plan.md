@@ -1,9 +1,13 @@
 # Plan De Propiedad, Participación Y Privacidad De Proyectos
 
-**Estado: implementación candidata en rama de desarrollo; no activada en producción.**
-El orden de migración, configuración externa, capacidades entregadas y verificación
-se describe en [project-disclosure-rollout.md](project-disclosure-rollout.md).
-Este documento conserva el diseño objetivo; no certifica la aceptación operativa.
+**Estado: activo en Production.** La migración `20261003100000_project_disclosure`
+se aplicó con el workflow protegido el 15 de octubre de 2026, y las políticas se aplican
+siempre porque el interruptor temporal de entrega se retiró. El orden de migración,
+configuración externa, capacidades entregadas y verificación se describe en
+[project-disclosure-rollout.md](project-disclosure-rollout.md). Este documento conserva
+el diseño objetivo. La configuración externa que depende del dueño, como instalar la
+GitHub App en cada organización o el bucket privado, se verifica en cada instalación y
+este documento no la certifica.
 
 ## 1. Objetivo
 
