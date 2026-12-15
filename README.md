@@ -122,13 +122,6 @@ son fuentes opcionales; las limitaciones y requisitos se explican en
 
 ## Documentación Técnica
 
-### Identidad visual y correo
-
-La marca (nombre, iniciales, logo, foto y portada) se configura en **Apariencia**. Los
-favicons y los recursos de correo se regeneran desde un maestro vectorial con
-`scripts/generate-brand.mjs`. Consulta [Identidad visual](docs/brand.md) e
-[Identidad de correo](docs/email-brand.md).
-
 Toda la especificación e información operativa detallada se encuentra en el directorio `docs/`:
 
 - [Personalización y forks](docs/customization.md)
@@ -144,3 +137,10 @@ Toda la especificación e información operativa detallada se encuentra en el di
 - [Transición del Esquema de Documentos](docs/document-schema-transition.md)
 - [Identidad visual](docs/brand.md) e [Identidad de correo](docs/email-brand.md)
 - [Material visual del proyecto](docs/portfolio/README.md)
+
+### Identidad visual y correo
+
+La marca (nombre, iniciales, logo, foto y portada) se configura en **Apariencia**. Los
+favicons y los recursos de correo se regeneran desde un maestro vectorial con
+`scripts/generate-brand.mjs`. Consulta [Identidad visual](docs/brand.md) e
+[Identidad de correo](docs/email-brand.md).
