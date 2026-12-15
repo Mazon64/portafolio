@@ -1,6 +1,6 @@
 # Documento de Arquitectura de Software
 ## Proyecto: Portafolio
-**Versión:** 1.3.0
+**Versión:** 1.4.0
 
 ---
 
@@ -11,7 +11,7 @@ Mi portafolio utiliza una aplicación fullstack de Next.js (App Router) desplega
 * **Aplicación y API:** Vercel con Next.js y Vercel Functions.
 * **Dominio relacional y vectorial:** PostgreSQL y pgvector alojados en Supabase.
 * **Correo:** Resend con plantillas React Email para el formulario de contacto, los avisos al propietario y las postulaciones.
-* **IA:** Google Gemini para documentos, proyectos y chat contextual. Las conversaciones se guardan en el PostgreSQL existente con RLS y retención de tres días.
+* **IA:** proveedor intercambiable por tarea (Gemini, Claude, OpenAI o un endpoint compatible) para documentos, fichas de proyectos, ofertas y asistente de empleo (sección 2.6); Gemini para el chat contextual y los embeddings. Las conversaciones se guardan en el PostgreSQL existente con RLS y retención de tres días.
 
 ### 1.1 Internacionalización y Preferencias de Interfaz
 Los prefijos `/es` y `/en` son obligatorios para las rutas públicas. El Proxy interviene solo en `/`: selecciona español cuando es el idioma principal aceptado por el navegador e inglés para cualquier otro idioma. Cualquier otra ruta sin prefijo o con un idioma no soportado devuelve 404.
@@ -39,7 +39,7 @@ El esquema ejecutable se encuentra en `prisma/schema.prisma`. Sus decisiones pri
 * Las categorías de habilidades localizan su título y una descripción breve editable. Las tecnologías se presentan con iconos permitidos y las capacidades abstractas como badges de ancho adaptable.
 * pgvector se habilita una vez con el administrador de Supabase. La primera migración verifica esta precondición; la migración de integración de proyectos añade posteriormente vectores de 768 dimensiones para el modelo seleccionado `gemini-embedding-001`.
 
-El seed inicial contiene perfil, una experiencia, una formación académica y tres categorías de habilidades: desarrollo de software e infraestructura con iconos, y habilidades de ingeniería con badges. No crea ni elimina proyectos, por lo que puede repetirse después de incorporar propuestas públicas.
+El seed solo crea un perfil de ejemplo neutro («Tu nombre») con sus traducciones ES/EN cuando todavía no existe; si ya hay un perfil no cambia nada, así que puede repetirse sobre una base con contenido real. El resto del contenido se captura desde el panel.
 
 Las consultas públicas deben filtrar por el `Locale` solicitado. El CMS no debe publicar una entidad mientras falte una traducción requerida; por ello, el fallback a inglés aplica al enrutamiento, no a registros incompletos dentro de la base de datos.
 
@@ -53,7 +53,7 @@ El DAL selecciona únicamente campos públicos, exige la traducción solicitada,
 
 `AiContext`, `JobApplication` y `DocumentArtifact` forman un subsistema privado. El contexto actual se actualiza en su misma fila; cada solicitud guardada conserva la vacante original y produce artefactos `ATS_CV` y `COVER_LETTER`. Los artefactos registran locale, modelo, hash de fuentes, estado y contenido JSONB validado, sin contadores internos. `AiContext` conserva el nombre físico de la tabla mediante un mapping; la migración final impone un único contexto actual. La transición de esquema se detalla en [document-schema-transition.md](document-schema-transition.md). El CMS permite filtrar y eliminar artefactos; cuando una solicitud sin seguimiento (sin oportunidad ni eventos) pierde su último artefacto, también elimina la fila huérfana; una postulación con seguimiento conserva su historial. No se almacena HTML generado.
 
-La generación es manual y requiere simultáneamente autorización, escrituras habilitadas, el módulo **Documentos con IA** activo y un proveedor de IA configurado en el panel. Gemini recibe las fuentes como JSON tratado como datos y devuelve JSON conforme a un schema cerrado. El servidor valida la respuesta con Zod, exige que los slugs coincidan exactamente y entrega al cliente únicamente un borrador narrativo efímero. El administrador puede editar ese contenido antes de guardarlo. La procedencia inmutable del borrador se firma con `AUTH_SECRET`, y su UUID actúa como clave idempotente ante reintentos. La acción de guardado vuelve a cargar las fuentes, rechaza el borrador si cambió su `sourceHash` y recompone fechas, empresas, URLs, habilidades e identidad desde el DTO canónico; así la IA y el editor solo controlan síntesis, descripciones y bullets.
+La generación es manual y requiere simultáneamente autorización, escrituras habilitadas, el módulo **Documentos con IA** activo y un proveedor de IA configurado en el panel. El proveedor de IA de la tarea recibe las fuentes como JSON tratado como datos y devuelve JSON conforme a un schema cerrado. El servidor valida la respuesta con Zod, exige que los slugs coincidan exactamente y entrega al cliente únicamente un borrador narrativo efímero. El administrador puede editar ese contenido antes de guardarlo. La procedencia inmutable del borrador se firma con `AUTH_SECRET`, y su UUID actúa como clave idempotente ante reintentos. La acción de guardado vuelve a cargar las fuentes, rechaza el borrador si cambió su `sourceHash` y recompone fechas, empresas, URLs, habilidades e identidad desde el DTO canónico; así la IA y el editor solo controlan síntesis, descripciones y bullets.
 
 Las claves de Gemini forman un pool server-only sin persistencia. Cada instancia activa selecciona un inicio aleatorio y asigna las solicitudes sucesivas por round-robin. Si una credencial recibe `401`, `403`, `408`, `425`, `429` o un error `5xx`, si falla la red, o si la respuesta no satisface el contrato estructurado, la misma solicitud prueba una vez cada clave restante en orden circular. También se permite continuar ante un `400` que identifique explícitamente una API key inválida, caducada o bloqueada; los demás errores `4xx` no se reintentan porque cambiar de credencial no puede corregir la solicitud. La coordinación es deliberadamente local a cada instancia serverless; el inicio aleatorio evita concentrar todos los cold starts en la primera clave sin introducir almacenamiento compartido.
 
@@ -63,9 +63,9 @@ El CV público se genera por locale en primera persona, se edita en el workspace
 
 Las cards usan una portada tipográfica con nombre, resumen, tecnologías y un mapa de áreas documentadas. El modal presenta un atlas: resumen y enlaces, tecnologías, problema/solución, experiencia pública, administración de datos y operación, arquitectura, hitos a todo el ancho y decisiones/resultados. Los tres campos de áreas son opcionales en el JSONB narrativo para conservar snapshots anteriores; se generan en ambos idiomas solo cuando las fuentes los respaldan. Las capturas forman una galería secundaria con proporciones uniformes, sin recorte y con ampliación al original, identificadas como evidencias de su versión de origen. Los hitos globales y personales se separan. En móvil el modal ocupa la pantalla. Su ámbito de foco está anclado al viewport sin transformaciones ni recorte; la burbuja conserva sus coordenadas y tamaño sobre la ficha.
 
-`ProjectIntegration` vincula un repositorio por ID estable: los públicos con el token compartido y los privados o de organizaciones mediante una instalación de la GitHub App (véase [project-disclosure-rollout.md](project-disclosure-rollout.md#vinculación-unificada)). El worker descubre metadatos, documentación, manifiestos, una muestra de código/pruebas, actividad de GitHub e imágenes. Gemini genera y reevalúa hitos fundamentados; el servicio valida citas textuales, conserva IDs y guarda estado, justificación ES/EN, extractos y hashes junto al snapshot en la columna JSONB `ProjectKnowledge.narrative`. No hay archivo de hitos requerido ni edición/publicación manual. Las imágenes se descubren en enlaces Markdown y carpetas habituales u opcionales por propósito; los binarios permanecen en GitHub. El avance cuenta objetivos completados con pesos iguales, incluyendo los no verificados en el denominador; no representa esfuerzo ni terminación total. Las comprobaciones de lease y fuentes protegen la sustitución atómica de la publicación anterior. Los hitos son pocas capacidades o etapas del producto (política `ai-v2`); los guardados con una política anterior se derivan de nuevo una sola vez y después conservan sus IDs, sin DDL adicional.
+`ProjectIntegration` vincula un repositorio por ID estable: los públicos con el token compartido y los privados o de organizaciones mediante una instalación de la GitHub App (véase [project-disclosure-rollout.md](project-disclosure-rollout.md#vinculación-unificada)). El worker descubre metadatos, documentación, manifiestos, una muestra de código/pruebas, actividad de GitHub e imágenes. La IA genera y reevalúa hitos fundamentados; el servicio valida citas textuales, conserva IDs y guarda estado, justificación ES/EN, extractos y hashes junto al snapshot en la columna JSONB `ProjectKnowledge.narrative`. No hay archivo de hitos requerido ni edición/publicación manual. Las imágenes se descubren en enlaces Markdown y carpetas habituales u opcionales por propósito; los binarios permanecen en GitHub. El avance cuenta objetivos completados con pesos iguales, incluyendo los no verificados en el denominador; no representa esfuerzo ni terminación total. Las comprobaciones de lease y fuentes protegen la sustitución atómica de la publicación anterior. Los hitos son pocas capacidades o etapas del producto (política `ai-v2`); los guardados con una política anterior se derivan de nuevo una sola vez y después conservan sus IDs, sin DDL adicional.
 
-Gemini redacta campos estructurados ES/EN y analiza imágenes reales normalizadas por Sharp; las clasifica por carpetas `interface`, `features`, `diagrams` y `results` y describe solo contenido observable. Reutiliza el análisis visual por hash/modelo/política. `gemini-embedding-001` produce vectores normalizados de 768 dimensiones; `ProjectKnowledgeChunk` los almacena en `extensions.vector(768)`. RAG recupera hasta seis fragmentos públicos, incluidas observaciones visuales identificadas como tales, valida citas y responde con referencias o abstención. Las cuotas no guardan conversaciones. La recuperación automática combina el webhook, el cron diario y un scheduler de quince minutos en GitHub Actions. Véase [project-integration.md](project-integration.md).
+El modelo de la tarea de proyectos (Gemini por defecto) redacta campos estructurados ES/EN y analiza imágenes reales normalizadas por Sharp; las clasifica por carpetas `interface`, `features`, `diagrams` y `results` y describe solo contenido observable. Reutiliza el análisis visual por hash/modelo/política. `gemini-embedding-001` produce vectores normalizados de 768 dimensiones; `ProjectKnowledgeChunk` los almacena en `extensions.vector(768)`. RAG recupera hasta ocho fragmentos públicos suficientemente cercanos, incluidas observaciones visuales identificadas como tales, valida citas y responde con referencias o abstención. Las cuotas no guardan conversaciones. La recuperación automática combina el webhook, el cron diario y un scheduler de quince minutos en GitHub Actions. Véase [project-integration.md](project-integration.md).
 
 ### 2.5 Apariencia Del Sitio
 
@@ -97,8 +97,6 @@ El módulo extiende el subsistema de documentos. `JobApplication` añade estado,
 * **Resumen diario:** `/api/cron/notifications` (14:00 UTC) arma el resumen desde la base y lo envía solo si hay algo nuevo.
 * **Webhook:** `/api/webhooks/resend` verifica la firma con `resend.webhooks.verify` y añade `EMAIL_DELIVERY` a la postulación cuyo evento `EMAIL_SENT` tiene ese `providerId`. Si el correo era un aviso, marca su registro como rebotado.
 
----
-
 ### 2.8 Ajustes Desde El Panel
 
 `PlatformSetting` guarda pares clave-valor con nombres estables (`RESEND_API_KEY`, `JOB_SEARCH_ENABLED`…). El registro `src/lib/platform/registry.ts` define cada clave, su grupo en Configuración y su formato (interruptor, secreto, URL, correo, remitente, modelo, PEM…), y valida la forma de cada valor antes de guardarlo.
@@ -109,6 +107,8 @@ El módulo extiende el subsistema de documentos. `JobApplication` añade estado,
 - **Preview:** ignora la tabla por completo y, con otro `AUTH_SECRET`, tampoco podría descifrarla. Guardar exige administrador y `isCmsWriteEnabled()`.
 - **Módulos:** `src/lib/platform/features.ts` combina el interruptor de escritura con cada módulo (`isJobSearchEnabled`, `isGmailSyncEnabled`, `isMcpEnabled`, `isDocumentGenerationEnabled`, `contactConfiguration`, `applicationSender`, `alertMailer`); chat y proyectos tienen sus equivalentes en sus módulos. Todas son asíncronas.
 - **Estado:** `getCapabilities()` calcula cada función con los valores efectivos y enumera lo que falta por nombre de ajuste; Configuración lo enlaza al campo correspondiente o muestra el nombre de la variable de despliegue.
+
+---
 
 ## 3. Estrategia de Autenticación y Autorización
 
@@ -130,7 +130,7 @@ El acceso al CMS se realiza exclusivamente mediante Single Sign-On con GitHub. N
 
 Las rutas `/admin/*` y `/api/auth/*` se redirigen primero al origen canónico (en Production, la dirección del sitio; `NEXTAUTH_URL` si se define) cuando un alias alternativo alcanza la aplicación. Esto evita iniciar OAuth en un host y recibir el callback en otro, donde no existiría la cookie de estado que protege el flujo.
 
-El origen se valida antes de redirigir: debe contener exclusivamente esquema y host, usar HTTPS fuera de loopback y coincidir con `davidaranda.dev` en Production o `preview.davidaranda.dev` en Preview. La aplicación publica además CSP, protección anti-framing, `nosniff`, política de permisos y referrer policy; `/api/auth/*` declara `noindex, nofollow`. La pantalla de acceso no recopila credenciales y comunica la minimización aplicada al perfil de GitHub.
+El origen se valida antes de redirigir: debe contener exclusivamente esquema y host, usar HTTPS fuera de loopback y, en Production, coincidir con la dirección del sitio; en Preview es el `NEXTAUTH_URL` configurado (por ejemplo, el Preview estable). La aplicación publica además CSP, protección anti-framing, `nosniff`, política de permisos y referrer policy; `/api/auth/*` declara `noindex, nofollow`. La pantalla de acceso no recopila credenciales y comunica la minimización aplicada al perfil de GitHub.
 
 NextAuth.js no presenta su página de acceso integrada. Tanto un inicio directo como la recuperación posterior a un callback interrumpido pasan por `/admin/auth-error`, recuperan el locale guardado y vuelven a la pantalla de acceso propia; así no se mezclan estilos, recursos externos ni formularios de fallback con el CMS.
 
@@ -164,7 +164,7 @@ En el hosting solo quedan las variables necesarias para arrancar y entrar al pan
 | --- | --- |
 | `DATABASE_URL` | Conexión agrupada de Prisma a PostgreSQL/Supabase. |
 | `DIRECT_URL` | Pooler de sesión usado por Prisma CLI y migraciones (solo en el workflow de migraciones). |
-| `AUTH_SECRET` | Cifrado e integridad de sesiones JWT de Auth.js y derivación de la clave de los secretos del panel. |
+| `AUTH_SECRET` | Cifrado e integridad de sesiones JWT de NextAuth.js y derivación de la clave de los secretos del panel. |
 | `AUTH_GITHUB_ID` | Identificador OAuth de GitHub. |
 | `AUTH_GITHUB_SECRET` | Secreto OAuth de GitHub. |
 | `ADMIN_GITHUB_ID` | Identificador estable autorizado para el CMS. |

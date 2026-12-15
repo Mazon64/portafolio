@@ -83,9 +83,10 @@ procesan de dos lotes a la vez para que la sincronización completa quepa en los
 de la función.
 
 Sharp verifica formato y tamaño (20 megapíxeles como máximo), normaliza orientación,
-quita metadatos y prepara WebP de hasta 1280px y 1 MB para Gemini. Se envían los
-píxeles reales, junto con ruta, categoría y contexto del repositorio. Gemini devuelve
-texto alternativo y descripción visual ES/EN para los identificadores exactos.
+quita metadatos y prepara WebP de hasta 1280px y 1 MB para el modelo de la tarea de
+proyectos. Se envían los píxeles reales, junto con ruta, categoría y contexto del
+repositorio. El modelo devuelve texto alternativo y descripción visual ES/EN para los
+identificadores exactos.
 La imagen no demuestra por sí sola tecnología interna, rendimiento o finalización.
 
 Los archivos permanecen en el repositorio y se sirven por URL fijada al commit;
@@ -136,8 +137,9 @@ Una captura, dependencia, nombre de archivo, conteo de commits o existencia de t
 no certifica una funcionalidad. La clasificación semántica es una inferencia de IA,
 no una certificación externa: el CMS muestra la justificación y los extractos para
 inspeccionarla. Los documentos de aceptación pendiente prevalecen sobre la mera
-existencia del código. No se considera aceptado el panel de conversaciones del
-portafolio hasta la comprobación con la sesión real del propietario.
+existencia del código. Una aceptación humana (por ejemplo, que el dueño revise un panel
+con su sesión real) solo cuenta cuando la documentación la registra; publicar una
+interfaz no basta.
 
 Cada objetivo evaluado usa peso 1 y el porcentaje es
 `round(objetivos completados / objetivos totales * 100)`. Los no verificados cuentan
@@ -182,7 +184,8 @@ partir de los hashes de contenido de cada fragmento, el modelo configurado y la
 versión del prompt; no depende del commit. Si coincide con la del snapshot publicado,
 el trabajo termina como `UNCHANGED`, sin embeddings ni generación, y solo actualiza
 `lastTelemetryAt`. Un push que no altera las fuentes muestreadas, un evento duplicado
-o la reconciliación diaria no consumen tokens. Cambiar `GEMINI_MODEL` o la versión
+o la reconciliación diaria no consumen tokens. Cambiar el proveedor o el modelo de la
+tarea de proyectos (con Gemini, `GEMINI_MODEL` si la tarea no fija uno) o la versión
 del prompt regenera cada proyecto una vez. Los snapshots sin huella se regeneran en
 su próxima sincronización.
 
@@ -193,8 +196,8 @@ su próxima sincronización.
    `narrative.digests` del snapshot, indexado por hash de contenido, modelo y versión.
    Las citas se verifican literalmente contra el fragmento antes de guardarse; las que
    no coinciden se descartan. Solo los fragmentos nuevos o modificados se envían, en
-   lotes de hasta seis fragmentos o 24 000 caracteres. `GEMINI_DIGEST_MODEL` permite
-   un modelo más ligero para esta etapa.
+   lotes de hasta seis fragmentos o 24 000 caracteres. Con Gemini,
+   `GEMINI_DIGEST_MODEL` permite un modelo más ligero para esta etapa.
 2. **Síntesis.** La ficha ES/EN y los hitos se generan a partir de esos resúmenes,
    los fragmentos cortos tal cual y la lista determinista de tecnologías. Cada fuente
    aparece una sola vez (antes se enviaba dos veces, como documentación y como
@@ -265,10 +268,11 @@ La primera integración se activó por PR #47, con consultas ES/EN y deduplicaci
 real verificadas. La publicación automática reemplaza el modo de revisión de esa
 primera entrega; el contrato actual es el descrito arriba.
 
-Para activar en otra instalación: aplicar primero el esquema desde `main`, configurar
-flags y secretos exclusivamente en Production, registrar los eventos del webhook,
-configurar el secret del scheduler y vincular el repositorio. Mantener ambos flags
-de proyectos en `false` en Preview: la aplicación bloquea allí escrituras y Gemini.
+Para activar en otra instalación: aplicar primero el esquema desde `main`; en
+Configuración de Production, guardar un proveedor de IA y el secreto del webhook y
+activar **Proyectos desde GitHub** (y **Preguntas sobre proyectos** para el chat);
+registrar los eventos del webhook, configurar el secret del scheduler y vincular el
+repositorio. Preview ignora el panel, así que allí no se sincroniza ni se llama a la IA.
 Validar un push que cambie texto, una imagen y un hito, comprobar publicación sin
 intervención, navegación del modal, captions visuales y citas al commit de origen.
 

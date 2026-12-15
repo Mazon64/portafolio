@@ -1,10 +1,14 @@
 # Identidad de correo
 
-La notificación automática de contacto (`src/emails/contact-notification.tsx`)
-usa el isotipo PNG público, nombre como texto y cabecera localizada ES/EN. Su
-imagen se publica junto con la aplicación en `/brand/avatar.png`; usa la URL
-absoluta de producción para que pueda cargar desde los clientes de correo.
-Los datos del visitante siguen escapados y el botón responde a su dirección.
+Los correos que el sitio escribe al dueño (la notificación de contacto y los avisos)
+comparten el marco `src/emails/email-frame.tsx`: cabecera con la marca de
+**Apariencia**, nombre como texto, textos ES/EN y versión de texto plano. El logo se
+pide en PNG (`/api/site-media/<id>?format=png`), porque los clientes de correo no
+muestran SVG de forma fiable; sin logo, la cabecera usa las iniciales. La imagen usa la
+dirección absoluta del sitio para que cargue desde el cliente de correo. Los datos del
+visitante se escapan y **Responder** apunta a su dirección. El correo de postulación
+(`src/emails/application-email.tsx`) no lleva imágenes: solo el texto revisado, los
+enlaces y la firma.
 
 Las firmas personales se prepararon para `contacto@davidaranda.dev` y
 `david@davidaranda.dev`: normal para nuevos mensajes, compacta para respuestas.

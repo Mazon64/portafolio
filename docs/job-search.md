@@ -12,8 +12,8 @@ borradores, detectar respuestas en el correo) y tú decides a quién se envía q
    datos compartes por defecto (correo, portafolio, redes) y la caducidad de los enlaces.
    Añade fuentes: tableros de Greenhouse, Lever o Ashby (pega la URL del tablero) o
    cualquier feed RSS, Atom o JSON Feed.
-2. **Oportunidades** — Llegan de las fuentes, de las alertas de Gmail, de tu asistente conectado, del
-   asistente o de una URL o texto que importes. Un filtro determinista descarta lo que choca
+2. **Oportunidades** — Llegan de las fuentes, de las alertas de Gmail, de tu asistente
+   conectado por MCP, del asistente del panel o de una URL o texto que importes. Un filtro determinista descarta lo que choca
    con tus exclusiones, modalidad o ubicación; la IA puntúa el resto (0–100) con fortalezas
    y brechas concretas. Guarda, descarta o pulsa **Preparar postulación**.
 3. **Postulación** — Reúne la vacante, los documentos y la línea de tiempo:
@@ -180,10 +180,11 @@ más de 30 días. Nunca envía nada a terceros. **Buscar ahora** en Oportunidade
 bajo demanda.
 
 Con el módulo **Avisos por correo**, el sitio te escribe solo a ti:
-- **Al momento:** cuando abren tu CV, cuando el asistente termina una tarea y cuando una
-  postulación rebota.
-- **En un resumen diario a las 14:00 UTC:** las ofertas nuevas, los seguimientos y el correo
-  importante.
+- **Al momento:** cuando abren tu CV, cuando el asistente termina o no termina una tarea y
+  cuando el correo de una postulación rebota o se marca como spam.
+- **En un resumen diario a las 14:00 UTC:** las ofertas nuevas sobre tu puntuación mínima,
+  los seguimientos, el correo importante de Gmail (solo asunto y resumen) y los problemas
+  del sistema, como Gmail desconectado o una fuente con error.
 Eliges cada uno en **Configuración → Avisos por correo**
 ([deployment.md](deployment.md#avisos-por-correo)).
 
