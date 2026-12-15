@@ -19,8 +19,13 @@ import { contributionSources } from "./contributions";
 import { canPublishPrivateRepository, defaultDisclosure, disclosureSchema } from "./disclosure";
 
 const LEASE_MS = 10 * 60_000;
+// Routes that sync allow 300 s. A job must record its outcome well before the platform
+// ends the function; a job ended from outside would only repeat the same work later.
+const JOB_BUDGET_MS = 240_000;
+// Another queued job starts only while this much of the shared budget remains.
+const MIN_JOB_MS = 150_000;
 // Bump when the prompt or output contract changes so every project regenerates once.
-const GENERATION_POLICY = "narrative-v3";
+const GENERATION_POLICY = "narrative-v4";
 
 // Depends only on content hashes, never on the commit, so a push that leaves the
 // sampled sources unchanged (or a daily reconcile) reuses the published snapshot.
@@ -65,14 +70,15 @@ export async function reconcileProjectQueue() {
     const pending = await getPrisma().projectSyncJob.count({ where: { projectId: config.projectId, status: { in: ["QUEUED", "PROCESSING"] } } });
     if (!pending) await enqueueProjectSync(config.projectId, `reconcile:${config.projectId}:${Math.floor(Date.now() / 86400_000)}`, null);
   }
-  const deadline = Date.now() + 180_000;
-  let processed = 0;
-  while (processed < 3 && Date.now() < deadline) {
-    const result = await processProjectSync();
+  const deadline = Date.now() + JOB_BUDGET_MS;
+  // Outcomes and failure codes (never content) let the recovery workflow log show why a job retries.
+  const results: Array<{ status: string; error?: string }> = [];
+  while (results.length < 3 && deadline - Date.now() > MIN_JOB_MS) {
+    const result = await processProjectSync(undefined, deadline);
     if (result.status === "idle" || result.status === "disabled") break;
-    processed++;
+    results.push(result);
   }
-  return { status: "processed", processed };
+  return { status: "processed", processed: results.length, results };
 }
 
 async function claimJob(projectId?: string) {
@@ -100,7 +106,7 @@ async function claimJob(projectId?: string) {
   return null;
 }
 
-export async function processProjectSync(projectId?: string) {
+export async function processProjectSync(projectId?: string, deadline = Date.now() + JOB_BUDGET_MS): Promise<{ status: string; error?: string }> {
   if (!(await projectAiEnabled())) return { status: "disabled" };
   const job = await claimJob(projectId);
   if (!job) return { status: "idle" };
@@ -175,10 +181,10 @@ export async function processProjectSync(projectId?: string) {
       const embedded = await embedTexts(missing.map(({ c }) => c.content), "RETRIEVAL_DOCUMENT");
       missing.forEach(({ i }, index) => { vectors[i] = embedded[index]; });
     }
-    const digests = await digestSources(chunks, cachedSnapshot.success ? cachedSnapshot.data.digests : []);
+    const digests = await digestSources(chunks, cachedSnapshot.success ? cachedSnapshot.data.digests : [], deadline);
     const generated = await generateProjectNarrative(chunks, {
       assets, previousMilestones, repositoryName: repository.name || repository.full_name.split("/")[1],
-      digests, technologies: discovered.metadata.techStack,
+      digests, technologies: discovered.metadata.techStack, deadline,
     });
     const milestones = resolveMilestones(generated.content.milestones, chunks, previousMilestones);
     const snapshot = projectSnapshotSchema.parse({
@@ -242,13 +248,14 @@ export async function processProjectSync(projectId?: string) {
       return { status: "withdrawn" };
     }
     const exhausted = job.attempts >= MAX_ATTEMPTS;
+    const code = `${failure}:${projectAiFailureCode(error)}`;
     await getPrisma().projectSyncJob.updateMany({
       where: { id: job.id, leaseToken: job.leaseToken, status: "PROCESSING" },
-      data: { status: exhausted ? "FAILED" : "QUEUED", error: `${failure}:${projectAiFailureCode(error)}`,
+      data: { status: exhausted ? "FAILED" : "QUEUED", error: code,
         availableAt: new Date(Date.now() + 60_000 * 2 ** job.attempts),
         finishedAt: exhausted ? new Date() : null, leaseToken: null, leaseUntil: null },
     });
-    return { status: exhausted ? "failed" : "retrying" };
+    return { status: exhausted ? "failed" : "retrying", error: code };
   }
 }
 

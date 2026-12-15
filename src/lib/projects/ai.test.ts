@@ -25,7 +25,11 @@ describe("project embeddings and grounded answers", () => {
     const atlas = request.validator.parse({ ...valid, narrative: { es: extended, en: extended } });
     expect(atlas.narrative.en.administration).toBe(extended.administration);
     expect(request.responseSchema.properties.narrative.properties.en.properties).toHaveProperty("operations");
-    expect(request.validator.safeParse({ ...valid, milestones: Array(21).fill(goal) }).success).toBe(false);
+    // Extra goals give way in resolveMilestones instead of rejecting the whole answer.
+    expect(request.validator.safeParse({ ...valid, milestones: Array(21).fill(goal) }).success).toBe(true);
+    expect(request.validator.safeParse({ ...valid, milestones: Array(41).fill(goal) }).success).toBe(false);
+    expect(request.validator.safeParse({ ...valid, milestones: [{ ...goal, citations: [{ sourceId: "source-0", quote: "Estado: entregado." }] }] }).success).toBe(true);
+    expect(request.instruction).toContain("each narrative field at most 1,500 characters");
     expect(request.validator.safeParse({ ...valid, milestones: [{ ...goal, title: { es: "x".repeat(2001), en: "Goal" } }] }).success).toBe(false);
     expect(request.validator.safeParse({ ...valid, milestones: [{ ...goal, status: "invented" }] }).success).toBe(false);
     expect(request.validator.safeParse({ ...valid, narrative: { ...valid.narrative, en: { ...text, summary: "" } } }).success).toBe(false);
@@ -93,6 +97,29 @@ describe("two-stage project generation", () => {
     expect(generate.mock.calls.every(([input]) => input.projectOutputTokens === 16_384)).toBe(true);
     expect(digests).toHaveLength(7);
   });
+  it("leaves a rejected or unaffordable batch as raw excerpts instead of failing the sync", async () => {
+    const docs = Array.from({ length: 7 }, (_, index) => ({ ...long(`docs/raw-${index}.md`, `Document ${index} describes the system.`), sourceHash: String(index).repeat(64) }));
+    generate.mockRejectedValueOnce(new DocumentGenerationError("Document generation failed: INVALID_RESPONSE_TOO_BIG_SOURCES_SUMMARY"));
+    generate.mockImplementation(async (input) => ({ model: "gemini-3-flash-preview", content: { sources: input.source.excerpts.map((excerpt: { id: string }) => ({ id: excerpt.id, summary: "Summary.", facts: [], quotes: [] })) } }));
+    const digests = await digestSources(docs, []);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(digests.map((digest) => digest.sourceHash)).toEqual([docs[6].sourceHash]);
+    generate.mockClear();
+    await expect(digestSources(docs, [], Date.now() + 100_000)).resolves.toEqual([]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+  it("drops out-of-bounds facts and quotes one by one and keeps a long summary's source raw", async () => {
+    const readme = long("README.md", "The CMS stores bilingual project records in PostgreSQL.");
+    const srs = { ...long("docs/srs.md", "Owner acceptance remains pending for the chat."), sourceHash: "e".repeat(64) };
+    generate.mockResolvedValue({ model: "gemini-3-flash-preview", content: { sources: [
+      { id: "e0", summary: "Stores projects.", facts: ["PostgreSQL storage", "x".repeat(301), ...Array(9).fill("Fact")], quotes: ["The CMS stores bilingual project records in PostgreSQL."] },
+      { id: "e1", summary: "s".repeat(801), facts: [], quotes: [] },
+    ] } });
+    const digests = await digestSources([readme, srs], []);
+    expect(generate.mock.calls[0][0].responseSchema.properties.sources.items.properties.summary.maxLength).toBe(800);
+    expect(digests).toHaveLength(1);
+    expect(digests[0].facts).toEqual(["PostgreSQL storage", ...Array(7).fill("Fact")]);
+  });
   it("sends each source once and lets digest quotes pass citation verification", async () => {
     const readme = long("README.md", "The CMS stores bilingual project records in PostgreSQL.");
     const manifest = { ...long("package.json", "{}"), sourceHash: "d".repeat(64) };
@@ -116,6 +143,8 @@ describe("sync failure codes shown in the panel", () => {
     ["Document generation failed: TIMEOUT, TIMEOUT", "GENERATION_TIMEOUT"],
     ["Document generation failed: NETWORK_ERROR, HTTP_503", "GENERATION_NETWORK_ERROR_HTTP_503"],
     ["Document generation failed: INVALID_RESPONSE", "GENERATION_INVALID_RESPONSE"],
+    ["Document generation failed: INVALID_RESPONSE_TOO_SMALL_MILESTONES_CITATIONS_QUOTE, DEADLINE", "GENERATION_INVALID_RESPONSE_TOO_SMALL_MILESTONES_CITATIONS_QUOTE_DEADLINE"],
+    ["Generation failed: DEADLINE", "GENERATION_DEADLINE"],
     ["Generation failed: ANTHROPIC_RATE_LIMITED", "GENERATION_RATE_LIMITED"],
     ["No AI provider is configured", "GENERATION_INVALID_OR_UNAVAILABLE"],
   ])("names %s", (message, code) => {

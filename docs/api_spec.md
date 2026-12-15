@@ -121,7 +121,7 @@ documentos generados y cortan las respuestas del chat pendientes. Respuestas: `p
 
 ### 4.3 `GET /api/cron/project-sync`
 
-Exige `Authorization: Bearer <CRON_SECRET>` y escrituras habilitadas. Limpia contadores/trabajos caducados, reconcilia conexiones y procesa hasta tres trabajos elegibles dentro de su presupuesto. Responde `401` sin autorización, `503` si está deshabilitado o no disponible, o `200` con `{ status: "processed", processed: <n> }` (`disabled` si faltan credenciales de IA). El cron diario y el workflow de recuperación de quince minutos usan este endpoint; el CMS conserva controles operativos opcionales.
+Exige `Authorization: Bearer <CRON_SECRET>` y escrituras habilitadas. Limpia contadores/trabajos caducados, reconcilia conexiones y procesa hasta tres trabajos elegibles dentro de un presupuesto de 240 s. Responde `401` sin autorización, `503` si está deshabilitado o no disponible, o `200` con `{ status: "processed", processed: <n>, results: [{ status, error? }], private: {…} }` (`disabled` si faltan credenciales de IA). Cada resultado es `succeeded`, `unchanged`, `superseded`, `withdrawn`, `retrying` o `failed`; los dos últimos incluyen el código de fallo (por ejemplo `AI_UNAVAILABLE:GENERATION_DEADLINE`), nunca contenido del repositorio ni del proveedor. El cron diario y el workflow de recuperación de quince minutos usan este endpoint; el CMS conserva controles operativos opcionales.
 
 ### 4.4 `POST /api/projects/[slug]/ask`
 

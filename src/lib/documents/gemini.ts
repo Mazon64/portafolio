@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomInt } from "node:crypto";
-import type { ZodType } from "zod";
+import { ZodError, type ZodType } from "zod";
 
 import { geminiKeyList } from "@/lib/ai/providers";
 import type { StructuredDomain } from "@/lib/ai/tasks";
@@ -9,6 +9,17 @@ import { platformValue } from "@/lib/platform/settings";
 
 const DEFAULT_MODEL = "gemini-3-flash-preview";
 const RETRYABLE_STATUSES = new Set([401, 403, 408, 425, 429]);
+// A call with less time than this before its deadline would only be cut off.
+const MIN_ATTEMPT_MS = 20_000;
+
+// Names the schema rule a generated answer broke (rule and field path, never the
+// generated text) so a rejected answer can be diagnosed from its failure code.
+export function invalidResponseCode(error: unknown) {
+  const issue = error instanceof ZodError ? error.issues[0] : undefined;
+  if (!issue) return "INVALID_RESPONSE";
+  const field = issue.path.filter((part) => typeof part === "string").join("_");
+  return `INVALID_RESPONSE_${issue.code}${field ? `_${field}` : ""}`.toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 80);
+}
 
 let poolSignature = "";
 let nextApiKeyIndex = 0;
@@ -97,6 +108,7 @@ export async function generateStructuredDocument<T>({
   projectOutputTokens = 8_192,
   projectReasoning = "low",
   model: modelOverride,
+  deadline,
 }: {
   instruction: string;
   source: unknown;
@@ -109,6 +121,8 @@ export async function generateStructuredDocument<T>({
   projectReasoning?: "low" | "medium";
   // A lighter model for bounded extraction work; defaults to the configured model.
   model?: string;
+  // Epoch milliseconds by which the caller must have an outcome; no attempt runs past it.
+  deadline?: number;
 }): Promise<{ content: T; model: string }> {
   const model = modelOverride?.trim() || (await getDocumentGenerationModel());
   if (!/^[\w.-]{1,100}$/.test(model)) throw new DocumentGenerationError("Invalid model");
@@ -143,6 +157,8 @@ export async function generateStructuredDocument<T>({
   const failures: string[] = [];
 
   for (const apiKey of await getApiKeyAttempts()) {
+    const remaining = deadline === undefined ? Infinity : deadline - Date.now();
+    if (remaining < MIN_ATTEMPT_MS) { failures.push("DEADLINE"); break; }
     let response: Response;
     try {
       response = await fetch(
@@ -155,7 +171,7 @@ export async function generateStructuredDocument<T>({
           },
           body: requestBody,
           // Project answers can run to tens of thousands of tokens.
-          signal: AbortSignal.timeout(domain === "projects" ? 120_000 : 60_000),
+          signal: AbortSignal.timeout(Math.min(domain === "projects" ? 120_000 : 60_000, remaining)),
         },
       );
     } catch (error) {
@@ -180,8 +196,8 @@ export async function generateStructuredDocument<T>({
       if (!text) throw new Error("Empty Gemini response");
 
       return { content: validator.parse(JSON.parse(text)), model };
-    } catch {
-      failures.push(finishReason || "INVALID_RESPONSE");
+    } catch (error) {
+      failures.push(finishReason || invalidResponseCode(error));
       // Another key gets the same cut-off answer; only a larger budget helps.
       if (finishReason === "MAX_TOKENS") break;
     }

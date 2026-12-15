@@ -14,8 +14,10 @@ export const generatedMilestonesSchema = z.array(z.object({
   title: localizedText,
   status: z.enum(["completed", "pending", "unverified"]),
   reason: localizedText,
-  citations: z.array(z.object({ sourceId: z.string(), quote: z.string().trim().min(20).max(800) })).max(3),
-})).max(20);
+  // A citation too short to prove anything is dropped when it is verified, not by rejecting
+  // the whole answer; extra goals give way in resolveMilestones, which keeps at most 20.
+  citations: z.array(z.object({ sourceId: z.string(), quote: z.string().trim().min(1).max(800) })).max(3),
+})).max(40);
 
 function evidenceText(path: string, content: string) {
   // Compare readable Markdown text rather than its inline code/link delimiters.
@@ -86,7 +88,7 @@ export function resolveMilestones(value: unknown, chunks: SourceChunk[], previou
     const verified = milestone.citations.flatMap(({ sourceId, quote }) => {
       const source = sources.get(sourceId);
       const readableQuote = source ? evidenceText(source.path, quote) : quote;
-      if (!source || !normalize(source.content).includes(normalize(readableQuote))) return [];
+      if (!source || normalize(readableQuote).length < 20 || !normalize(source.content).includes(normalize(readableQuote))) return [];
       return [{ source, citation: { path: source.path, url: source.sourceUrl, sourceHash: source.sourceHash, quote: readableQuote } }];
     });
     const attributed = verified.some(({ source }) => source.contributorId);

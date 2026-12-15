@@ -21,6 +21,7 @@ type Request<T> = {
   validator: ZodType<T>;
   model: string;
   maxTokens: number;
+  signal?: AbortSignal;
 };
 
 // OpenAI: Responses API with a JSON schema. Strict mode is off because the shared
@@ -43,11 +44,12 @@ export async function generateOpenAiStructured<T>(request: Request<T>): Promise<
         ],
       }],
       text: { format: { type: "json_schema", name: "structured_output", schema: request.jsonSchema, strict: false } },
-    });
+    }, { signal: request.signal });
     if (response.status === "incomplete") throw new DocumentGenerationError("Generation failed: MAX_TOKENS");
     if (!response.output_text) throw new DocumentGenerationError("Generation failed: OPENAI_EMPTY_RESPONSE");
     return { content: request.validator.parse(JSON.parse(response.output_text)), model: response.model };
   } catch (error) {
+    if (request.signal?.aborted) throw new DocumentGenerationError("Generation failed: DEADLINE");
     throw failure(error, "OPENAI");
   }
 }
@@ -79,13 +81,14 @@ export async function generateCompatibleStructured<T>(request: Request<T>): Prom
           ],
         },
       ],
-    });
+    }, { signal: request.signal });
     const choice = completion.choices[0];
     if (choice?.finish_reason === "length") throw new DocumentGenerationError("Generation failed: MAX_TOKENS");
     const text = choice?.message.content;
     if (!text) throw new DocumentGenerationError("Generation failed: COMPATIBLE_EMPTY_RESPONSE");
     return { content: request.validator.parse(JSON.parse(text)), model: completion.model || request.model };
   } catch (error) {
+    if (request.signal?.aborted) throw new DocumentGenerationError("Generation failed: DEADLINE");
     throw failure(error, "COMPATIBLE");
   }
 }
