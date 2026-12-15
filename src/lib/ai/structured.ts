@@ -23,7 +23,17 @@ export type StructuredRequest<T> = {
   model?: string;
   // Preresolved routing, so a multi-call job uses one provider throughout.
   resolved?: ResolvedAiTask | null;
+  // Epoch milliseconds by which the caller needs an outcome (a sync's time budget).
+  deadline?: number;
 };
+
+// Abort a provider call at the caller's deadline instead of letting the platform end the function.
+function deadlineSignal(deadline?: number) {
+  if (deadline === undefined) return undefined;
+  const remaining = deadline - Date.now();
+  if (remaining < 20_000) throw new DocumentGenerationError("Generation failed: DEADLINE");
+  return AbortSignal.timeout(remaining);
+}
 
 export async function resolveStructuredTask(domain: StructuredDomain): Promise<ResolvedAiTask | null> {
   return resolveAiTask(domain);
@@ -42,6 +52,7 @@ export async function generateStructured<T>(request: StructuredRequest<T>): Prom
   if (resolved.provider === "gemini") {
     return generateStructuredDocument({ ...request, domain, images, model: request.model || resolved.model });
   }
+  const signal = deadlineSignal(request.deadline);
   const shared = {
     system: structuredSystemInstruction(request.instruction, domain),
     source: request.source,
@@ -49,6 +60,7 @@ export async function generateStructured<T>(request: StructuredRequest<T>): Prom
     jsonSchema: request.responseSchema,
     validator: request.validator,
     model: resolved.model,
+    signal,
   };
   const prefixed = (result: { content: T; model: string }) => ({ content: result.content, model: `${resolved.provider}:${result.model}` });
   switch (resolved.provider) {

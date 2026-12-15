@@ -86,8 +86,14 @@ describe("durable project processing", () => {
   });
   it("does not withdraw a public project just because one source file is missing", async () => {
     mocks.discover.mockRejectedValue(new Error("GitHub HTTP 404"));
-    expect(await processProjectSync()).toEqual({ status: "retrying" });
+    expect(await processProjectSync()).toMatchObject({ status: "retrying", error: expect.stringMatching(/^[A-Z_]+:[A-Z_]+$/) });
     expect(mocks.hideProject).not.toHaveBeenCalled();
+  });
+  it("gives the digest and narrative stages the job's deadline", async () => {
+    const deadline = Date.now() + 200_000;
+    expect(await processProjectSync(undefined, deadline)).toEqual({ status: "succeeded" });
+    expect(mocks.digest.mock.calls[0][2]).toBe(deadline);
+    expect(mocks.narrative.mock.calls[0][1].deadline).toBe(deadline);
   });
   it("derives goals stored under an earlier milestone policy again", async () => {
     const previous = [{ id: "tests", title: { es: "Pruebas", en: "Tests" }, completed: true, weight: 1, evidence: "" }];
@@ -139,7 +145,7 @@ describe("durable project processing", () => {
   });
   it("keeps failed provider work queued with a bounded retry instead of losing it", async () => {
     mocks.embed.mockRejectedValue(new Error("synthetic failure"));
-    expect(await processProjectSync()).toEqual({ status: "retrying" });
+    expect(await processProjectSync()).toMatchObject({ status: "retrying", error: expect.stringMatching(/^[A-Z_]+:[A-Z_]+$/) });
     expect(mocks.updateJob).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "QUEUED", error: "AI_UNAVAILABLE:TEST_FAILURE", leaseToken: null }) }));
     expect(mocks.createDraft).not.toHaveBeenCalled();
   });

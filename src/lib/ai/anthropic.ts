@@ -34,6 +34,7 @@ export async function generateAnthropicStructured<T>({
   model,
   effort,
   maxTokens,
+  signal,
 }: {
   system: string;
   source: unknown;
@@ -43,6 +44,7 @@ export async function generateAnthropicStructured<T>({
   model: string;
   effort: AiEffort;
   maxTokens: number;
+  signal?: AbortSignal;
 }): Promise<{ content: T; model: string }> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [
     ...images.flatMap((image): Anthropic.Beta.BetaContentBlockParam[] => [
@@ -67,7 +69,7 @@ export async function generateAnthropicStructured<T>({
       ...(FALLBACK_MODELS.has(model)
         ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
         : {}),
-    });
+    }, { signal });
     const message = await stream.finalMessage();
     if (message.stop_reason === "refusal") throw new DocumentGenerationError("Generation failed: ANTHROPIC_REFUSAL");
     if (message.stop_reason === "max_tokens") throw new DocumentGenerationError("Generation failed: MAX_TOKENS");
@@ -75,6 +77,7 @@ export async function generateAnthropicStructured<T>({
     if (!text) throw new DocumentGenerationError("Generation failed: ANTHROPIC_EMPTY_RESPONSE");
     return { content: validator.parse(JSON.parse(text)), model: message.model };
   } catch (error) {
+    if (signal?.aborted) throw new DocumentGenerationError("Generation failed: DEADLINE");
     throw failure(error);
   }
 }
