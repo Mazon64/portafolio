@@ -8,19 +8,21 @@ const goal = { previousId: null, title: { es: "API", en: "API" }, status: "compl
 
 describe("AI milestones owned by the portfolio service", () => {
   it("requires identity-attributed evidence for contribution goals and keeps global progress separate", () => {
-    expect(() => resolveMilestones([{ ...goal, scope: "CONTRIBUTION" }], [source], [])).toThrow("contribution evidence");
-    expect(() => resolveMilestones([{ ...goal, scope: "CONTRIBUTION" }], [{ ...source, path: "contributions/fake.md" }], [])).toThrow("contribution evidence");
+    expect(resolveMilestones([{ ...goal, scope: "CONTRIBUTION" }], [source], [])).toEqual([]);
+    expect(resolveMilestones([{ ...goal, scope: "CONTRIBUTION" }], [{ ...source, path: "contributions/fake.md" }], [])).toEqual([]);
     const personal = resolveMilestones([{ ...goal, scope: "CONTRIBUTION" }], [{ ...source, path: "contributions/pull-42.md", contributorId: "42" }], []);
     expect(milestoneProgress(personal)).toBeNull();
-    expect(() => resolveMilestones([{ ...goal, previousId: personal[0].id, scope: "PROJECT" }], [source], personal)).toThrow("scope changed");
+    // The scope is kept, and without attributed evidence the personal goal becomes unverified.
+    const moved = resolveMilestones([{ ...goal, previousId: personal[0].id, scope: "PROJECT" }], [source], personal);
+    expect(moved[0]).toMatchObject({ id: personal[0].id, scope: "CONTRIBUTION", completed: false, assessment: { status: "unverified", citations: [] } });
   });
   it("accepts readable Markdown quotations without accepting paraphrases or rewriting source code", () => {
     const formatted = { ...source, content: "Activated with `CHAT_ENABLED=true`; see [release 61](https://github.com/owner/repo/pull/61). Owner acceptance remains pending." };
     const citation = { sourceId: "source-0", quote: "Activated with CHAT_ENABLED=true; see release 61." };
     const result = resolveMilestones([{ ...goal, citations: [citation] }], [formatted], []);
     expect(result[0].assessment?.citations[0]).toMatchObject({ quote: citation.quote, sourceHash: formatted.sourceHash });
-    expect(() => resolveMilestones([{ ...goal, citations: [{ ...citation, quote: "Activated with CHAT_ENABLED=false; see release 61." }] }], [formatted], [])).toThrow("unsupported");
-    expect(() => resolveMilestones([{ ...goal, citations: [citation] }], [{ ...formatted, path: "src/config.ts" }], [])).toThrow("unsupported");
+    expect(resolveMilestones([{ ...goal, citations: [{ ...citation, quote: "Activated with CHAT_ENABLED=false; see release 61." }] }], [formatted], [])).toEqual([]);
+    expect(resolveMilestones([{ ...goal, citations: [citation] }], [{ ...formatted, path: "src/config.ts" }], [])).toEqual([]);
   });
   it("assigns identity and evidence server-side and reevaluates the same goal across syncs", () => {
     const first = resolveMilestones([goal], [source], []);
@@ -31,19 +33,37 @@ describe("AI milestones owned by the portfolio service", () => {
     expect(second[0].completed).toBe(false);
     expect(milestoneProgress(second)).toBe(0);
   });
-  it("rejects invented source IDs, invented quotes, unknown identities and duplicate goals", () => {
-    expect(() => resolveMilestones([{ ...goal, citations: [{ sourceId: "invented", quote: source.content }] }], [source], [])).toThrow("unsupported");
-    expect(() => resolveMilestones([{ ...goal, citations: [{ sourceId: "source-0", quote: "Everything is accepted." }] }], [source], [])).toThrow("unsupported");
-    expect(() => resolveMilestones([{ ...goal, previousId: "invented" }], [source], [])).toThrow("identities");
-    expect(() => resolveMilestones([goal, goal], [source], [])).toThrow("Duplicate");
+  it("never publishes invented sources, invented quotes, unknown identities or duplicate goals", () => {
+    expect(resolveMilestones([{ ...goal, citations: [{ sourceId: "invented", quote: source.content }] }], [source], [])).toEqual([]);
+    expect(resolveMilestones([{ ...goal, citations: [{ sourceId: "source-0", quote: "Everything is accepted." }] }], [source], [])).toEqual([]);
+    expect(resolveMilestones([{ ...goal, previousId: "invented" }], [source], [])[0].id).toMatch(/^goal-/);
+    expect(resolveMilestones([goal, goal], [source], [])).toHaveLength(1);
+  });
+  it("keeps the verified quotes of a goal and drops the invented ones", () => {
+    const result = resolveMilestones([{ ...goal, citations: [{ sourceId: "source-0", quote: "Everything was accepted by the owner." }, ...goal.citations] }], [source], []);
+    expect(result[0]).toMatchObject({ completed: true, evidence: source.sourceUrl });
+    expect(result[0].assessment?.citations.map((citation) => citation.quote)).toEqual(["The API is implemented."]);
+  });
+  it("matches a previous goal returned without its identity by title", () => {
+    const previous = resolveMilestones([goal], [source], []);
+    const result = resolveMilestones([{ ...goal, status: "pending", citations: [{ sourceId: "source-0", quote: "Owner acceptance remains pending." }] }], [source], previous);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ id: previous[0].id, completed: false, assessment: { status: "pending" } });
+  });
+  it("lets new goals give way when previous goals fill the limit", () => {
+    const previous = resolveMilestones(Array.from({ length: 20 }, (_, index) => ({ ...goal, title: { es: `Meta ${index}`, en: `Goal ${index}` } })), [source], []);
+    const result = resolveMilestones([{ ...goal, title: { es: "Nueva", en: "New" } }], [source], previous);
+    expect(result).toHaveLength(20);
+    expect(result.map((milestone) => milestone.id)).toEqual(previous.map((milestone) => milestone.id));
+    expect(result.every((milestone) => milestone.assessment?.status === "unverified")).toBe(true);
   });
   it("does not drop existing goals or count unavailable evidence as completed", () => {
     const previous = resolveMilestones([goal], [source], []);
-    expect(() => resolveMilestones([], [], previous)).toThrow("identities");
-    expect(() => resolveMilestones([{ ...goal, previousId: previous[0].id, citations: [] }], [], previous)).toThrow("missing");
+    expect(resolveMilestones([], [], previous)[0]).toMatchObject({ id: previous[0].id, completed: false, evidence: "", assessment: { status: "unverified", reason: { en: "It was not reevaluated in this sync, so it stays unverified." } } });
+    expect(resolveMilestones([{ ...goal, previousId: previous[0].id, citations: [] }], [], previous)[0]).toMatchObject({ id: previous[0].id, completed: false, assessment: { status: "unverified", reason: { en: "The cited evidence could not be verified in this sync." } } });
     const unverified = resolveMilestones([{ ...goal, previousId: previous[0].id, status: "unverified", citations: [] }], [], previous);
     expect(unverified[0]).toMatchObject({ completed: false, evidence: "", assessment: { status: "unverified" } });
-    expect(() => resolveMilestones([{ ...goal, previousId: null, status: "unverified", citations: [] }], [], [])).toThrow("missing");
+    expect(resolveMilestones([{ ...goal, previousId: null, status: "unverified", citations: [] }], [], [])).toEqual([]);
   });
   it("can migrate legacy goal IDs without treating their old completion flag as proof", () => {
     const previous: ProjectMilestones = [{ id: "legacy-cms", title: goal.title, weight: 10, completed: true, evidence: "https://example.com/old" }];

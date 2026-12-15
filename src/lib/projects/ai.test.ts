@@ -121,4 +121,9 @@ describe("sync failure codes shown in the panel", () => {
   ])("names %s", (message, code) => {
     expect(projectAiFailureCode(new DocumentGenerationError(message))).toBe(code);
   });
+  it("names the class of an unexpected error without its message", () => {
+    expect(projectAiFailureCode(new TypeError("Cannot read properties of undefined (reading 'secret')"))).toBe("OPERATION_FAILED_TYPEERROR");
+    expect(projectAiFailureCode(new Error("Anything"))).toBe("OPERATION_FAILED");
+    expect(projectAiFailureCode("text")).toBe("OPERATION_FAILED");
+  });
 });

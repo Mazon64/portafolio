@@ -100,11 +100,11 @@ describe("durable project processing", () => {
     expect(saved.milestones[0]).toMatchObject({ id: "admin", weight: 1, completed: false, assessment: { status: "pending" } });
     expect(mocks.updateProject).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ progressPct: 0 }) }));
   });
-  it("preserves the previous publication when generated milestones omit an existing goal", async () => {
-    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: [{ id: "admin", title: { es: "Admin", en: "Admin" }, completed: false, weight: 1, evidence: "" }], metadata } });
-    expect(await processProjectSync()).toEqual({ status: "retrying" });
-    expect(mocks.deleteDraft).not.toHaveBeenCalled();
-    expect(mocks.updateProject).not.toHaveBeenCalled();
+  it("keeps an existing goal the generated milestones omit, as unverified", async () => {
+    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: [{ id: "admin", title: { es: "Admin", en: "Admin" }, completed: true, weight: 1, evidence: "" }], metadata } });
+    expect(await processProjectSync()).toEqual({ status: "succeeded" });
+    const saved = mocks.createDraft.mock.calls[0][0].data.narrative;
+    expect(saved.milestones).toContainEqual(expect.objectContaining({ id: "admin", completed: false, assessment: expect.objectContaining({ status: "unverified" }) }));
   });
   it("does not carry milestone identity across different repository IDs", async () => {
     mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Otro", en: "Other" }, es: text, en: text, assets: [], milestones: [{ id: "other", title: { es: "Otro", en: "Other" }, completed: true, weight: 1, evidence: "" }], metadata: { ...metadata, repositoryId: "99" } } });

@@ -34,39 +34,77 @@ export function quoteSupported(path: string, content: string, quote: string) {
   return readable.length >= 20 && normalize(evidenceText(path, content)).includes(readable);
 }
 
+const UNSUPPORTED_REASON = {
+  es: "La evidencia citada no se pudo verificar en esta sincronización.",
+  en: "The cited evidence could not be verified in this sync.",
+};
+const NOT_REEVALUATED_REASON = {
+  es: "No se reevaluó en esta sincronización; queda sin verificar.",
+  en: "It was not reevaluated in this sync, so it stays unverified.",
+};
+
+type ResolvedMilestone = ProjectMilestones[number];
+
+const unverifiedGoal = (goal: ProjectMilestones[number], reason: typeof UNSUPPORTED_REASON): ResolvedMilestone => ({
+  scope: goal.scope ?? "PROJECT", id: goal.id, title: goal.title, weight: 1, completed: false, evidence: "",
+  assessment: { status: "unverified", reason, citations: [] },
+});
+
+// Unsupported model output is dropped or downgraded, never published and never fatal:
+// one paraphrased quote must not block the whole snapshot. New goals need verified
+// quotes; previous goals keep their identity and fall back to unverified.
 export function resolveMilestones(value: unknown, chunks: SourceChunk[], previous: ProjectMilestones): ProjectMilestones {
   const generated = generatedMilestonesSchema.parse(value);
   const sources = new Map(milestoneSources(chunks).map((source) => [source.id, source]));
+  const titleKey = (title: { en: string }) => normalize(title.en).toLowerCase();
   const previousById = new Map(previous.map((milestone) => [milestone.id, milestone]));
+  const previousByTitle = new Map(previous.map((milestone) => [titleKey(milestone.title), milestone.id]));
   const seen = new Set<string>();
-  const titles = new Set<string>();
-  const result = generated.map((milestone) => {
-    if (milestone.previousId !== null) {
-      if (!previousById.has(milestone.previousId) || seen.has(milestone.previousId)) throw new Error("Milestone identities changed during generation");
-      seen.add(milestone.previousId);
+  // Titles of every previous goal, so a repeated goal cannot appear again as new.
+  const titles = new Set(previous.map((milestone) => titleKey(milestone.title)));
+  const result: ResolvedMilestone[] = [];
+  const newIds = new Set<string>();
+  for (const milestone of generated) {
+    let previousId = milestone.previousId !== null && previousById.has(milestone.previousId) ? milestone.previousId : null;
+    // A previous goal returned without (or with an invented) identity keeps its own.
+    if (previousId === null) previousId = previousByTitle.get(titleKey(milestone.title)) ?? null;
+    if (previousId !== null && seen.has(previousId)) continue;
+    if (previousId === null) {
+      if (titles.has(titleKey(milestone.title))) continue;
+      titles.add(titleKey(milestone.title));
+    } else {
+      seen.add(previousId);
+      titles.add(titleKey(milestone.title));
     }
-    const titleKey = normalize(milestone.title.en).toLowerCase();
-    if (titles.has(titleKey)) throw new Error("Duplicate generated milestone");
-    titles.add(titleKey);
-    const citations = milestone.citations.map(({ sourceId, quote }) => {
+    const previousGoal = previousId === null ? undefined : previousById.get(previousId);
+    // Previous scopes are preserved; the model cannot move a goal between them.
+    const scope = previousGoal ? previousGoal.scope ?? "PROJECT" : milestone.scope ?? "PROJECT";
+    const verified = milestone.citations.flatMap(({ sourceId, quote }) => {
       const source = sources.get(sourceId);
       const readableQuote = source ? evidenceText(source.path, quote) : quote;
-      if (!source || !normalize(source.content).includes(normalize(readableQuote))) throw new Error("Milestone evidence is unsupported");
-      return { path: source.path, url: source.sourceUrl, sourceHash: source.sourceHash, quote: readableQuote };
+      if (!source || !normalize(source.content).includes(normalize(readableQuote))) return [];
+      return [{ source, citation: { path: source.path, url: source.sourceUrl, sourceHash: source.sourceHash, quote: readableQuote } }];
     });
-    if (!citations.length && (milestone.previousId === null || milestone.status !== "unverified")) throw new Error("Milestone evidence is missing");
-    const scope = milestone.scope ?? "PROJECT";
-    const previousScope = milestone.previousId ? previousById.get(milestone.previousId)?.scope ?? "PROJECT" : null;
-    if (previousScope && previousScope !== scope) throw new Error("Milestone scope changed");
-    if (scope === "CONTRIBUTION" && milestone.status !== "unverified" && !milestone.citations.some((citation) => sources.get(citation.sourceId)?.contributorId)) throw new Error("Personal contribution evidence is missing");
-    return {
-      scope,
-      id: milestone.previousId ?? `goal-${randomUUID()}`, title: milestone.title,
+    const attributed = verified.some(({ source }) => source.contributorId);
+    const grounded = verified.length > 0 && (scope !== "CONTRIBUTION" || attributed || milestone.status === "unverified");
+    if (!previousGoal) {
+      if (!grounded) continue;
+    } else if (!grounded && milestone.status !== "unverified") {
+      result.push(unverifiedGoal(previousGoal, UNSUPPORTED_REASON));
+      continue;
+    }
+    const citations = verified.map(({ citation }) => citation);
+    const id = previousGoal?.id ?? `goal-${randomUUID()}`;
+    if (!previousGoal) newIds.add(id);
+    result.push({
+      scope, id, title: milestone.title,
       weight: 1, completed: milestone.status === "completed", evidence: citations[0]?.url ?? "",
       assessment: { status: milestone.status, reason: milestone.reason, citations },
-    };
-  });
+    });
+  }
   // A smaller discovery window must not silently remove unfinished goals or inflate progress.
-  if (seen.size !== previous.length) throw new Error("Milestone identities changed during generation");
-  return milestonesSchema.parse(result);
+  const kept = [...result, ...previous.filter((milestone) => !seen.has(milestone.id)).map((milestone) => unverifiedGoal(milestone, NOT_REEVALUATED_REASON))];
+  // Previous goals always fit (they were stored within the limit); new ones give way.
+  for (let index = kept.length - 1; kept.length > 20 && index >= 0; index -= 1) if (newIds.has(kept[index].id)) kept.splice(index, 1);
+  return milestonesSchema.parse(kept);
 }
