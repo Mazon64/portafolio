@@ -1,56 +1,65 @@
-# Unversioned Documents: Expand And Contract
+# Documentos Sin Versiones: Expand Y Contract
 
-## Rollout
+**Estado: completado en Production** (las tres fases siguientes). Se conserva como
+registro y como guía para una base que todavía tenga el esquema anterior.
 
-1. Compatibility: PR #40, Production `d169827`, applied by protected workflow
-   [34361635706](https://github.com/Mazon64/portafolio/actions/runs/34361635706).
-   The old required counter received a default and its unique index was removed.
-2. Application cutover: PR #41, Production commit `9d254a3`. The application no
-   longer reads or writes counters. Context saves update the current row, with
-   serializable retries for concurrent initial saves. Filter navigation preserves
-   drafts; publication/context refresh and stale-deletion checks are included.
-3. Contract: `20260909150000_contract_unversioned_documents` removes the unused
-   column and retains only the current context. Apply exclusively from `main`
-   through the protected Production migration workflow after the checks below.
-   Merging the migration does not apply it; workflow completion is authoritative.
-   Completed in Production through PR #43 (`31be868`) and protected workflow
+## Entrega
+
+1. Compatibilidad: PR #40, Production `d169827`, aplicada con el workflow protegido
+   [34361635706](https://github.com/Mazon64/portafolio/actions/runs/34361635706)
+   (`20260908120000_expand_unversioned_documents`). El antiguo contador obligatorio
+   recibió un valor por defecto y se retiró su índice único.
+2. Cambio de aplicación: PR #41, commit de Production `9d254a3`. La aplicación ya no
+   lee ni escribe contadores. Guardar el contexto actualiza la fila actual, con
+   reintentos serializables para guardados iniciales simultáneos. Cambiar los filtros
+   conserva los borradores; se incluyen el refresco de publicación y contexto y la
+   comprobación de borrados obsoletos.
+3. Contract: `20260909150000_contract_unversioned_documents` elimina la columna sin uso
+   y conserva solo el contexto actual. Se aplica exclusivamente desde `main` mediante el
+   workflow protegido de migraciones de Production, después de las comprobaciones de
+   abajo. Fusionar la migración no la aplica; lo que cuenta es que el workflow termine.
+   Completado en Production con el PR #43 (`31be868`) y el workflow protegido
    [34408680867](https://github.com/Mazon64/portafolio/actions/runs/34408680867).
-   Read-only verification confirmed the column removal, singleton index,
-   publication constraint and zero orphan artifacts.
+   Una verificación de solo lectura confirmó que la columna ya no existe, el índice de
+   fila única, la restricción de publicación y cero artefactos huérfanos.
 
-## Contract Preconditions
+## Requisitos Del Contract
 
-- Production and stable Preview must run the cutover application. Legacy
-  deployments that read counters or append context revisions must be retired.
-- Preserve a protected snapshot of the three affected tables and verify that it
-  can be restored into an isolated PostgreSQL instance. Never commit source text
-  or generated documents. The rest of the portfolio schema is unaffected.
-- Verify the current context, artifact contents, source hashes and application
-  relationships. The migration obtains exclusive locks before its snapshot,
-  drains conflicting database transactions, and blocks new writes until commit.
-  A five-second lock timeout aborts instead of waiting indefinitely.
+- Production y el Preview estable deben ejecutar la aplicación posterior al cambio. Se
+  retiran los deployments antiguos que leen contadores o añaden revisiones de contexto.
+- Conserva una copia protegida de las tres tablas afectadas y comprueba que se puede
+  restaurar en un PostgreSQL aislado. Nunca se versionan textos de origen ni documentos
+  generados. El resto del esquema del portafolio no cambia.
+- Verifica el contexto actual, el contenido de los artefactos, los hashes de origen y
+  las relaciones con las solicitudes. La migración toma bloqueos exclusivos antes de su
+  copia, espera a que terminen las transacciones en conflicto y bloquea nuevas
+  escrituras hasta el commit. Un `lock_timeout` de cinco segundos aborta en lugar de
+  esperar indefinidamente.
 
-## Contract Guarantees
+## Garantías Del Contract
 
-The migration keeps the latest context by `createdAt DESC, id DESC` and enforces
-one current row with a unique expression index. Its legacy physical table name
-`AiContextVersion` is retained through Prisma's `AiContext` mapping; the name no
-longer represents versioned storage. The expression index is managed in SQL.
+La migración conserva el contexto más reciente por `createdAt DESC, id DESC` e impone
+una sola fila actual con un índice único de expresión. El nombre físico heredado de la
+tabla, `AiContextVersion`, se mantiene mediante el mapping `AiContext` de Prisma; el
+nombre ya no representa almacenamiento versionado. El índice de expresión se administra
+en SQL.
 
-Before committing, the migration compares all artifact fields except the removed
-counter, all application fields, and the complete current context against its
-locked snapshot. Any difference aborts the transaction. Document JSON, sources,
-publication constraints, IDs and other CMS concurrency safeguards are preserved.
+Antes del commit, la migración compara todos los campos de los artefactos salvo el
+contador eliminado, todos los campos de las solicitudes y el contexto actual completo
+con su copia bloqueada. Cualquier diferencia aborta la transacción. Se conservan el JSON
+de los documentos, las fuentes, las restricciones de publicación, los IDs y las demás
+protecciones de concurrencia del CMS.
 
-## Verification And Recovery
+## Verificación Y Recuperación
 
-After the protected run, check migration status, absence of `version`, the
-singleton index, readiness for both environments, and public CV routes. Verify
-context update/creation, document save/publication and stale deletion through
-tests and authenticated operation as available; HTTP smoke tests alone do not
-prove administrative interactions.
+Después de la ejecución protegida, comprueba el estado de las migraciones, la ausencia de
+`version`, el índice de fila única, la disponibilidad de ambos entornos y las rutas
+públicas del CV. Verifica la actualización y creación del contexto, el guardado y la
+publicación de documentos y el borrado obsoleto con pruebas y con operación autenticada
+cuando sea posible; las pruebas HTTP por sí solas no demuestran las interacciones
+administrativas.
 
-Do not redeploy a pre-cutover binary after contract. Restore the affected schema
-and its protected data snapshot together before attempting such a rollback.
-The cutover binary itself is compatible with the final schema because its Prisma
-client already ignores the removed column.
+No vuelvas a desplegar un binario anterior al cambio después del contract. Para un
+rollback, restaura juntos el esquema afectado y su copia protegida de datos. El binario
+posterior al cambio es compatible con el esquema final porque su cliente Prisma ya
+ignora la columna eliminada.

@@ -1,7 +1,7 @@
 # Especificación de Requisitos de Software (SRS)
 ## Proyecto: Portafolio
-**Versión:** 1.3.0
-**Fecha:** 31 de agosto de 2026
+**Versión:** 1.4.0
+**Fecha:** 15 de diciembre de 2026
 
 ---
 
@@ -14,12 +14,13 @@ Este documento define las especificaciones y requisitos de mi portafolio, núcle
 Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance abarca:
 
 1. **Identidad Profesional:** CV web interactivo e imprimible.
-2. **Telemetría de Ingeniería:** Sistema RAG alimentado por webhooks de GitHub para reportar el avance real de proyectos.
+2. **Proyectos Desde GitHub:** Fichas, hitos y corpus RAG generados por IA a partir de los repositorios vinculados y actualizados por webhooks y sincronización periódica.
 3. **Auditoría y Gestión:** Panel privado para administrar contenido y auditar conversaciones del chatbot.
 4. **Continuidad de Experiencia:** Rastreo de sesiones para retomar conversaciones previas.
 5. **Experiencia Bilingüe:** Contenido e interfaz disponibles en español e inglés mediante rutas localizadas.
 6. **Plataforma Personalizable:** Marca, imágenes, textos públicos y motor de IA configurables desde el panel, de modo que cualquier persona pueda desplegar un fork con sus propias cuentas.
 7. **Búsqueda De Empleo:** Descubrimiento y evaluación de ofertas, preparación y envío aprobado de postulaciones, y seguimiento con correo y con el asistente que el dueño conecte (Claude, Claude Code o Codex).
+8. **Avisos Al Propietario:** Correos al dueño sobre lo que ocurre en el sitio, al momento o en un resumen diario, según sus preferencias.
 
 ---
 
@@ -36,8 +37,8 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-04.4: Carta Por Vacante.** La carta de presentación solo debe generarse dentro de una solicitud concreta, permitir edición previa al guardado y permanecer privada.
 * **RF-04.5: Gestión De Documentos.** Los documentos generados deben poder filtrarse por texto, tipo, idioma y estado, presentarse paginados y eliminarse desde el CMS con confirmación explícita. La interfaz debe actualizarse después de cada mutación sin una recarga manual.
 * **RF-04.6: Privacidad.** El contexto, las vacantes, los CV ATS y las cartas deben requerir autorización administrativa para lectura o descarga y nunca formar parte del DTO público.
-* **RF-04.7: Contexto Actual Y Sin Contadores.** Los guardados de contexto deben actualizar el contenido actual sin crear revisiones; los artefactos no deben asignar contadores internos. La retirada fisica de los datos legacy debe seguir expand-contract sin perder el contexto actual ni los documentos.
-* **RF-04.8: Continuidad Y Borrado Seguro.** Aplicar o limpiar filtros debe conservar borradores sin guardar. El borrado debe comprobar el estado y timestamp de publicacion observados por el usuario dentro de la transaccion, rechazando una pestaña obsoleta.
+* **RF-04.7: Contexto Actual Y Sin Contadores.** Los guardados de contexto deben actualizar el contenido actual sin crear revisiones; los artefactos no deben asignar contadores internos. La retirada física de los datos legacy debe seguir expand-contract sin perder el contexto actual ni los documentos.
+* **RF-04.8: Continuidad Y Borrado Seguro.** Aplicar o limpiar filtros debe conservar borradores sin guardar. El borrado debe comprobar el estado y timestamp de publicación observados por el usuario dentro de la transaccion, rechazando una pestaña obsoleta.
 * **RF-05: Proyectos Expandibles.** Cada proyecto debe mostrar un resumen y permitir consultar información detallada combinada con el estado generado por telemetría.
 * **RF-05.1: Repositorios Opcionales.** Un proyecto debe poder publicarse sin URL ni identificador de repositorio; la vinculación con GitHub solo aplica cuando exista un repositorio visible o autorizado para telemetría.
 * **RF-05.2: Presentación de Habilidades.** Las habilidades deben organizarse en categorías ordenadas que se presenten como cuadrículas de iconos o colecciones de badges.
@@ -57,7 +58,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 
 ### 2.3 Módulo de Telemetría por Webhooks
 * **RF-11: Recepción de Eventos.** Debe existir un endpoint `/api/webhooks/github` para recibir eventos de GitHub.
-* **RF-12: Procesamiento Semántico.** El sistema debe generar resúmenes y embeddings mediante Google Gemini.
+* **RF-12: Procesamiento Semántico.** El sistema debe generar resúmenes con el proveedor de IA configurado para proyectos y embeddings con Google Gemini.
 * **RF-13: Persistencia Vectorial.** El sistema debe persistir embeddings de fuentes públicas y observaciones visuales en Supabase con pgvector. Estado y progreso se derivan de metadatos e hitos documentados, no de cantidad de commits. El corpus usa `gemini-embedding-001` a 768 dimensiones; cambios de modelo/dimensión requieren reindexación.
 
 ### 2.4 Módulo de Autenticación y Panel de Administración
@@ -65,10 +66,10 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RF-15: Autorización Estricta.** El acceso a `/admin` debe restringirse a mi cuenta mediante el ID numérico estable de GitHub. La autorización debe repetirse en el DAL y en cada mutación, sin depender únicamente de layouts o controles de cliente.
 * **RF-16: Gestión de Contenido.** El CMS debe permitir crear, consultar, actualizar y eliminar perfil, experiencias, educación, categorías de habilidades, habilidades, proyectos y sus traducciones. Las mutaciones deben conservar completas las versiones en español e inglés.
 * **RF-16.1: Interfaz Administrativa Bilingüe.** El CMS debe ofrecer interfaz en español e inglés mediante `/admin/es` y `/admin/en`, sin duplicar los datos editables.
-* **RF-16.2: Ayuda Contextual Y Errores Accionables.** Cada sección del CMS debe describirse en una línea y ofrecer, bajo demanda, su explicación o los pasos de configuración de su servicio. Un error con causa conocida debe nombrarla y, cuando exista, ofrecer la acción que lo resuelve (por ejemplo, instalar la GitHub App para un repositorio privado).
 * **RF-16.2: Aislamiento De Escrituras.** Las mutaciones deben requerir una habilitación explícita del servidor. Preview puede compartir la base de Production únicamente con escrituras, migraciones y seeds deshabilitados; `VERCEL_ENV=preview` debe bloquear escrituras incluso si el flag se configura erróneamente.
 * **RF-16.3: Consistencia De Edición.** El CMS debe rechazar formularios basados en una versión obsoleta, invalidar la caché pública solo después del commit y distinguir un fallo de invalidación de un fallo de persistencia.
 * **RF-16.4: Periodos Por Mes.** Experiencia y educación deben capturar y mostrar periodos por mes y año. Cada registro debe declarar explícitamente si continúa vigente; si no está vigente, debe incluir un mes final, sin presuponer que exista empleo o formación actual.
+* **RF-16.5: Ayuda Contextual Y Errores Accionables.** Cada sección del CMS debe describirse en una línea y ofrecer, bajo demanda, su explicación o los pasos de configuración de su servicio. Un error con causa conocida debe nombrarla y, cuando exista, ofrecer la acción que lo resuelve (por ejemplo, instalar la GitHub App para un repositorio privado).
 * **RF-17: Gestión de Chats.** El CMS debe permitir buscar y visualizar conversaciones con sus mensajes, fuentes y contexto; eliminarlas y fijar conversaciones completas o mensajes individuales.
 * **RF-17.1: Chat Global Contextual.** Una burbuja independiente de los proyectos debe responder sobre el perfil público y los proyectos visibles. La sección/proyecto observado es solo una pista: la pregunta explícita y el historial prevalecen; ante ambigüedad se pide aclaración.
 * **RF-17.2: Funciones Automáticas.** La IA debe inferir el tema del mensaje y ejecutar funciones públicas permitidas para consultar información específica, buscar proyectos y devolver acciones al CV, repositorios, demos y redes sociales. Las peticiones combinadas se resuelven sin un selector de tema ni preguntas adicionales cuando la intención es clara. Los enlaces se validan y resuelven en el servidor.
@@ -121,7 +122,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 ### 3.1 Seguridad
 * **RNF-01:** El webhook de GitHub debe validar la firma `X-Hub-Signature-256`.
 * **RNF-01.1:** El webhook de Resend debe validar la firma Standard Webhooks (`svix-*`) sobre el cuerpo sin modificar y acotar su tamaño; sin secreto configurado no procesa nada.
-* **RNF-02:** Las API keys de Supabase y Gemini deben permanecer exclusivamente en el servidor.
+* **RNF-02:** Las credenciales de Supabase y de los proveedores de IA deben permanecer exclusivamente en el servidor.
 * **RNF-02.1:** Las claves de Gemini deben operar como un pool con distribución round-robin y failover acotado entre credenciales, sin exponer valores ni multiplicar errores de solicitud no recuperables.
 * **RNF-03:** Las cookies de sesión deben utilizar `HttpOnly`, `Secure` y `SameSite=Lax`.
 * **RNF-03.1:** Las descargas de URLs externas deben limitarse a HTTPS hacia direcciones públicas, con resolución DNS verificada, redirecciones, tiempo y tamaño acotados.
@@ -130,7 +131,7 @@ Mi portafolio es una aplicación fullstack desarrollada en Next.js. Su alcance a
 * **RNF-03.4:** Las credenciales guardadas desde el panel se cifran con una clave que nunca se almacena en la base y que difiere por entorno; Preview no lee ni descifra esos ajustes.
 
 ### 3.2 Rendimiento
-* **RNF-04:** El webhook futuro debe responder en menos de 2000 ms y delegar el procesamiento semántico prolongado.
+* **RNF-04:** Los webhooks deben responder en menos de 2000 ms y delegar el procesamiento semántico prolongado.
 
 ### 3.3 Diseño y Usabilidad
 * **RNF-05:** El CV impreso debe mantener contraste AAA y evitar elementos huérfanos.

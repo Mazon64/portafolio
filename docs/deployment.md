@@ -56,11 +56,11 @@ Los cambios de variables en Vercel solo se aplican a deployments nuevos. Despué
 
 Las claves de Gemini se guardan en **Configuración → IA** y debe haber al menos una. El servidor descarta entradas vacías y duplicadas, reparte solicitudes por round-robin dentro de cada instancia activa y prueba las claves restantes ante `401`, `403`, `408`, `425`, `429`, errores `5xx`, fallos de red o una respuesta estructural inválida. También prueba la siguiente clave ante un `400` que identifique explícitamente una API key inválida o caducada; los demás errores `4xx` detienen el intento. Al agregar, revocar o rotar claves, reemplaza el valor completo; el cambio se aplica en segundos.
 
-Basta con un proveedor de IA. En **Admin → Configuración → IA** se elige el proveedor, el modelo y el esfuerzo de cada tarea (documentos y fichas de proyectos); solo se ofrecen los proveedores con credenciales. El chat público y la búsqueda semántica de proyectos (embeddings) siguen en Gemini. Las claves de API de Claude y OpenAI se facturan por uso, aparte de los planes de claude.ai y ChatGPT; para trabajar con una suscripción se conecta el asistente en **Configuración → Asistentes** (sección de búsqueda de empleo).
+Basta con un proveedor de IA. En **Admin → Configuración → IA** se elige el proveedor, el modelo y el esfuerzo de cada tarea (documentos, fichas de proyectos, análisis de ofertas y asistente de empleo); solo se ofrecen los proveedores con credenciales. El chat público y la búsqueda semántica de proyectos (embeddings) siguen en Gemini. Las claves de API de Claude y OpenAI se facturan por uso, aparte de los planes de claude.ai y ChatGPT; para trabajar con una suscripción se conecta el asistente en **Configuración → Asistentes** (sección de búsqueda de empleo).
 
 El modelo de Gemini se elige en Configuración; por defecto es `gemini-3-flash-preview`. Si Google retira una versión, cámbialo allí sin volver a desplegar.
 
-Las integraciones de contacto se limitan a Production mediante el módulo **Formulario de contacto**, porque Preview ignora el panel. En Preview la interfaz permanece disponible, pero `/api/contact` no expone la site key ni llama a Turnstile o Resend y rechaza cualquier intento de entrega con el error genérico del formulario. La generación documental aplica la misma separación con su módulo: Preview puede revisar la interfaz y el fallback del CV, pero nunca envía contexto o vacantes a Gemini.
+Las integraciones de contacto se limitan a Production mediante el módulo **Formulario de contacto**, porque Preview ignora el panel. En Preview la interfaz permanece disponible, pero `/api/contact` no expone la site key ni llama a Turnstile o Resend y rechaza cualquier intento de entrega con el error genérico del formulario. La generación documental aplica la misma separación con su módulo: Preview puede revisar la interfaz y el fallback del CV, pero nunca envía contexto o vacantes al proveedor de IA.
 
 La dirección del sitio es la de producción también en Preview, para que canonical y alternates nunca anuncien una URL temporal. Vercel evita por defecto que sus Preview Deployments sean indexados. Si el formulario debe probarse fuera de local, se deben crear credenciales separadas de Resend y Turnstile para Preview; nunca se copian los secretos de Production.
 
@@ -144,37 +144,68 @@ Para preparar Preview:
 3. Configura `AUTH_SECRET`, las credenciales OAuth y `ADMIN_GITHUB_ID` solo para Preview (y, opcional, `NEXTAUTH_URL`).
 4. Configura `CMS_WRITES_ENABLED=false` y comprueba que el formulario rechace mutaciones.
 5. Verifica autenticación, autorización, lectura del perfil y cierre de sesión sin editar datos.
-6. Revisa `/admin/es/documents`: antes de la migración debe mostrar el estado pendiente sin romper el resto del CMS.
+6. Revisa `/admin/es/documents`: debe leerse y rechazar la generación.
 
 ## 3. Migraciones
 
+### Procedimiento
+
+En GitHub usa únicamente el environment protegido `production` para migraciones:
+
+| Nombre | Tipo | Valor |
+| --- | --- | --- |
+| `DIRECT_URL` | Secret | Session Pooler del único proyecto Supabase, puerto `5432` |
+
+El workflow manual **Database Migrations** ejecuta `prisma migrate deploy`, comprueba el estado final y solo acepta ejecuciones desde `main`. Configura el environment `production` con revisores requeridos y una regla de deployment branches limitada a `main`. Preview no almacena `DIRECT_URL`.
+
+En una instalación nueva, una sola ejecución aplica todas las migraciones en orden. Vercel nunca aplica migraciones durante el build. Para un cambio de esquema en una base que ya está en uso:
+
+1. Crea una migración expand compatible con la versión publicada.
+2. Integra en `main` únicamente la migración compatible, sin código que todavía dependa de ella.
+3. Ejecuta **Database Migrations** desde `main` después de la aprobación requerida.
+4. Verifica que Production y Preview continúen funcionando con el esquema expandido.
+5. Promueve en un cambio posterior el código que utiliza el nuevo esquema.
+6. Realiza eliminaciones contract incompatibles solo después de retirar todos sus usos.
+
+Las notas siguientes describen cada migración de módulo y cómo se comporta el código mientras falta.
+
+### Documentos
+
+`20260902090000_add_generated_documents` es expand-only. El código captura exclusivamente el error de tabla inexistente y conserva el CV actual, así que es compatible antes y después de la migración. El módulo **Documentos con IA** se activa en Configuración después de confirmar las tablas.
+
+La retirada de contadores documentales e historial de contexto se hizo en fases
+separadas (`20260908120000_expand_unversioned_documents` y
+`20260909150000_contract_unversioned_documents`): consulta
+[document-schema-transition.md](document-schema-transition.md). La migración expand
+precede al código de escritura; la migración contract solo se ejecuta después del
+cambio de aplicación y del retiro de deployments antiguos. Su inclusión en Git no
+equivale a su ejecución en la base compartida.
+
 ### Chat Contextual
 
-La interfaz puede integrarse en `develop` antes de aplicar el esquema para revisión
-visual: el chat ofrece el aviso y contexto en modo Preview de solo lectura y el
-listado administrativo informa si falta la migración. La entrega del esquema a
-`main` conserva un snapshot de `develop` anterior a la aplicación; no se promueve
-el código dependiente a Production hasta aplicar y verificar esa migración.
-
-Promover primero la migración expand `20260915100000_contextual_chat` y aplicarla
-por el workflow protegido desde `main`. El rol migrador y servidor `prisma` es
-propietario de las tablas; RLS bloquea a roles públicos de Supabase. Desplegar luego
-el código y activar **Chat** en Configuración de Production. Preview ignora el
-panel y rechaza escrituras incluso si se configura erróneamente.
+`20260915100000_contextual_chat` es expand-only y se entregó antes que el código
+que la usa: primero la migración, aplicada por el workflow protegido desde `main`, y
+después la aplicación. Mientras falta, el listado administrativo informa de la
+migración pendiente. El rol migrador y servidor `prisma` es propietario de las
+tablas; RLS bloquea a roles públicos de Supabase. El chat se activa con el módulo
+**Chat público** en Configuración → Módulos de Production. Preview ignora el panel y
+rechaza escrituras incluso si se configura erróneamente.
 
 El workflow `Chat Retention` llama a `/api/cron/chat-cleanup` cada quince minutos
 usando el secret existente `PROJECT_SYNC_CRON_SECRET`/`CRON_SECRET`; Vercel mantiene
-una ejecución diaria de respaldo. No depende de Gemini ni de que el chat esté
+una ejecución diaria de respaldo a las 06:15 UTC. No depende de Gemini ni de que el chat esté
 habilitado, para conservar la retención durante una pausa del servicio. Las
 comprobaciones y el contrato de cookie se describen en [chat.md](chat.md).
 
 ### Integración De Proyectos
 
-El rollout de las cinco etapas y del piloto (el repositorio del propio despliegue, tomado de
-`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG`) está descrito en
-[project-integration.md](project-integration.md). Promueve y aplica primero
-`20260909220000_project_integration` por el workflow protegido, antes del código
-dependiente. `extensions.vector` ya debe existir; la migración no instala extensiones.
+`20260909220000_project_integration` crea la integración, la cola y el corpus
+vectorial; `20261003100000_project_disclosure` añade las políticas de divulgación, los
+repositorios privados y la evidencia interna (orden de entrega en
+[project-disclosure-rollout.md](project-disclosure-rollout.md)). Las dos se aplicaron
+antes del código dependiente. `extensions.vector` ya debe existir; las migraciones no
+instalan extensiones. El contrato y la operación del módulo están en
+[project-integration.md](project-integration.md).
 
 Se activa en **Configuración → Módulos** de Production, con el secreto del webhook
 (Configuración → GitHub), `CRON_SECRET` y un proveedor de IA. El token personal de
@@ -324,38 +355,13 @@ se aplique, los módulos quedan apagados y el panel avisa de que guardar no est�
 - Rotar `AUTH_SECRET` invalida las claves guardadas y el token de Gmail: el panel lo indica y
   basta con volver a escribirlas y reconectar Gmail.
 
-En GitHub usa únicamente el environment protegido `production` para migraciones:
-
-| Nombre | Tipo | Valor |
-| --- | --- | --- |
-| `DIRECT_URL` | Secret | Session Pooler del único proyecto Supabase, puerto `5432` |
-
-El workflow manual **Database Migrations** ejecuta `prisma migrate deploy`, comprueba el estado final y solo acepta ejecuciones desde `main`. Configura el environment `production` con revisores requeridos y una regla de deployment branches limitada a `main`. Preview no almacena `DIRECT_URL`.
-
-Vercel nunca aplica migraciones durante el build. Para un cambio de esquema:
-
-1. Crea una migración expand compatible con la versión publicada.
-2. Integra en `main` únicamente la migración compatible, sin código que todavía dependa de ella.
-3. Ejecuta **Database Migrations** desde `main` después de la aprobación requerida.
-4. Verifica que Production y Preview continúen funcionando con el esquema expandido.
-5. Promueve en un cambio posterior el código que utiliza el nuevo esquema.
-6. Realiza eliminaciones contract incompatibles solo después de retirar todos sus usos.
-
-La migración `add_generated_documents` es expand-only. Su commit puede promoverse y ejecutarse primero en `main`; el commit de aplicación permanece compatible tanto antes como después de la migración porque captura exclusivamente el error de tabla inexistente y conserva el CV actual. No habilites `DOCUMENT_GENERATION_ENABLED` hasta confirmar las tablas desde el workflow protegido.
-
 ## 4. Flujo De Ramas Y Promoción
-
-La retirada de contadores documentales e historial de contexto requiere fases
-separadas: consulta [document-schema-transition.md](document-schema-transition.md).
-La migración expand precede al código de escritura; la migración contract final
-solo debe ejecutarse después del cambio de aplicación y del retiro de deployments
-antiguos. Su inclusión en Git no equivale a su ejecución en la base compartida.
 
 - `develop` es la rama de integración y `https://preview.davidaranda.dev` siempre apunta al último Preview de esa rama.
 - Las ramas `feature/*` y `fix/*` parten de `develop` y vuelven a ella mediante pull request.
 - Los pushes a `feature/*` crean un Preview efímero protegido. GitHub Actions valida los PRs hacia `develop`/`main` y los pushes a esas dos ramas; un push de feature sin PR no dispara ese workflow. `ignoreCommand` continúa evitando deployments de `fix/*` y otros prefijos; `develop` conserva el Preview estable y `main` es el único origen de Production.
 - `main` está protegida contra pushes directos y solo recibe promociones revisadas desde `develop`.
-- El check `verify` debe aprobar pruebas, lint y build antes de fusionar en `main`.
+- El check `verify` debe aprobar pruebas, lint y build, junto con el análisis de CodeQL, antes de fusionar en `main`.
 - Antes de promover, se revisan `/es`, `/en`, `/admin/es`, `/admin/en`, navegación responsive, autenticación y lectura administrativa sin mutaciones, y los endpoints de salud en Preview.
 - La promoción de `develop` a `main` requiere aprobación manual explícita después de revisar Preview.
 - Los cambios de esquema siguen la estrategia expand-contract y se aplican con el workflow manual antes de publicar código que dependa de ellos.

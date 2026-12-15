@@ -1,5 +1,10 @@
 # Entrega De Divulgación Y Acciones Del Chat
 
+**Estado: entregado.** La migración `20261003100000_project_disclosure` se aplicó en
+Production con el workflow protegido el 15 de octubre de 2026 y el código que la usa está
+publicado. El orden siguiente se conserva para actualizar una base anterior a esa
+migración; una instalación nueva aplica todas las migraciones de una vez.
+
 ## Orden Obligatorio
 
 1. Promover **solo** `20261003100000_project_disclosure/migration.sql` mediante
@@ -34,7 +39,7 @@ Metadata y Contents sigue funcionando: se leen documentación y código, y se om
 issues, releases y contribuciones hasta aceptar los permisos nuevos en GitHub.
 
 En **Configuración → GitHub** se guardan el ID de la App, su clave privada (PEM), el
-secreto del webhook y, opcional, el slug para el enlace de instalación del CMS. Webhook: `https://davidaranda.dev/api/webhooks/github-app`,
+secreto del webhook y, opcional, el slug para el enlace de instalación del CMS. Webhook: `<SITE_URL>/api/webhooks/github-app`,
 eventos `installation`, `installation_repositories`, `push`, `repository`, `issues`,
 `milestone` y `release`. Los pushes se agrupan por commit, por lo que el webhook de
 repositorio y el de la App pueden coexistir sin sincronizar dos veces.
@@ -67,7 +72,7 @@ vinculación nunca amplía una política ya guardada.
 ### Fuentes Internas Seleccionadas
 
 La evidencia se guarda en `ProjectEvidence`, nunca en `ProjectKnowledgeChunk`.
-PRIVATE_SELECTED permite producir propuestas internas mediante Gemini; NONE y
+PRIVATE_SELECTED permite producir propuestas internas mediante el proveedor de IA; NONE y
 PUBLIC_ONLY nunca envían archivos internos al proveedor. Las propuestas internas
 se muestran en administración y no se publican automáticamente. La política contiene
 los hechos autorizados ES/EN usados por ficha, chat y documentos.
