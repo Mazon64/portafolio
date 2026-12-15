@@ -124,9 +124,10 @@ combinada de CV, LinkedIn y repositorio; intención personal con un proyecto abi
 acción que abre el modal; respuesta RAG con citas; persistencia tras recargar y
 continuidad en móvil EN mediante cookie HttpOnly/Secure/SameSite=Lax. No hubo
 errores JavaScript. `Chat Retention` se ejecutó correctamente en `35464208677`.
-El fijado, desfijado, cascadas y expiración exacta tienen pruebas automatizadas;
-queda pendiente la aceptación del panel con la sesión GitHub real del propietario.
-No se considera completado ese hito solo por publicar su interfaz.
+El fijado, desfijado, cascadas y expiración exacta tienen pruebas automatizadas.
+El propietario revisó el panel de conversaciones con su sesión GitHub real y confirmó
+que funciona el 15 de diciembre de 2026; con eso queda aceptado. Publicar una interfaz
+no basta para dar por aceptado un panel: hace falta esa confirmación del dueño.
 
 ### Secuencia De Entrega
 

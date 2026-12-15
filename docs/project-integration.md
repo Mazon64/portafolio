@@ -329,6 +329,6 @@ de 16k y 32k, razonamiento acotado) y la validación dejó de rechazar toda la f
 una cita no verificable. Con la política `ai-v2` los hitos se derivan de nuevo una vez,
 así que esa sincronización asigna IDs nuevos; las siguientes los conservan.
 
-La aceptación administrativa del chat sigue independiente: requiere que el dueño
-revise el panel de conversaciones con su sesión GitHub real, y solo se registra cuando
-él la confirma.
+La aceptación administrativa del chat es independiente de esta entrega: el dueño
+confirmó el 15 de diciembre de 2026 que el panel de conversaciones funciona con su
+sesión GitHub real (véase [chat.md](chat.md#verificación-de-la-activación)).
