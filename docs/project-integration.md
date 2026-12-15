@@ -309,31 +309,26 @@ schedulers se configuran una vez en el servicio de portafolio.
 ## Estado De La Entrega De Hitos IA
 
 El código se promovió a Production mediante el PR #65 (`8926b5b`), con readiness,
-rutas ES/EN, CV y CI verificados. La primera reevaluación publicada por el proveedor
-real sigue pendiente. La comprobación de lectura del 22 de septiembre
-de 2026 sobre el repositorio existente descubrió documentación, código/pruebas y dos
-imágenes sin leer el JSON de hitos. Gemini devolvió `503 UNAVAILABLE` en los intentos
-de generación, por lo que no se certificó una generación real ni se escribió en la
-base durante esa comprobación. La suite automatizada comprueba identidad entre
-sincronizaciones, citas, estados no verificados y conservación de la publicación
-anterior ante respuestas inválidas.
+rutas ES/EN, CV y CI verificados. La primera comprobación del 22 de septiembre de 2026
+no pudo certificar una generación real: Gemini devolvió `503 UNAVAILABLE` y después
+`400 INVALID_ARGUMENT` por el esquema combinado de narrativa e hitos con todos sus
+límites anidados. Desde entonces se envía al proveedor el esquema estructural compacto
+y la validación Zod completa (longitudes, cardinalidades y estados) se hace en el
+servidor. Las citas Markdown se comparan como texto legible, sin delimitadores de
+código inline ni sintaxis de enlaces; no se aceptan paráfrasis ni coincidencias
+aproximadas.
 
-El diagnóstico posterior aisló además un `400 INVALID_ARGUMENT`: Gemini rechazaba
-el esquema combinado de narrativa e hitos con todos sus límites anidados. Un sondeo
-real obtuvo `200` al enviar el esquema estructural compacto. La aplicación conserva
-la validación Zod completa de longitudes, cardinalidades y estados en el servidor;
-solo omite esos límites del esquema enviado al proveedor. Una respuesta que exceda
-los límites sigue sin poder publicarse. Las citas Markdown se comparan como texto
-legible, sin delimitadores de código inline ni sintaxis de enlaces; se conservan
-palabras, puntuación y el hash del fragmento original. No se aceptan paráfrasis ni
-coincidencias aproximadas. Los errores `503` corresponden a demanda
-del modelo y siguen usando los reintentos acotados existentes.
-La respuesta conjunta de narrativa ES/EN e hitos dispone de hasta 16 384 tokens;
-el análisis de imágenes conserva su presupuesto de 8 192. Las respuestas truncadas
-o inválidas nunca reemplazan la publicación anterior.
+**Generación y reevaluación reales verificadas (diciembre de 2026).** Production publicó
+snapshots generados por `gemini-3-flash-preview` el 9 y el 14 de diciembre. El del 14
+reevaluó los hitos del anterior: con la validación de entonces, cualquier ID perdido,
+inventado o repetido rechazaba la publicación, así que publicarlo prueba que se
+conservaron. La ficha pública muestra las ocho capturas de `docs/portfolio/images/`
+analizadas por el mismo modelo y su evidencia. Para llegar ahí se corrigieron los
+cortes y tiempos agotados de Gemini 3 (análisis de una imagen por petición, presupuestos
+de 16k y 32k, razonamiento acotado) y la validación dejó de rechazar toda la ficha por
+una cita no verificable. Con la política `ai-v2` los hitos se derivan de nuevo una vez,
+así que esa sincronización asigna IDs nuevos; las siguientes los conservan.
 
-Antes de cerrar esta entrega: revisar Preview, obtener la aprobación de promoción,
-validar generación y reevaluación reales conservando IDs, y verificar el snapshot
-publicado y su evidencia. Preview permanece de solo lectura y no se vincula otro
-repositorio para esta entrega. La aceptación administrativa del chat continúa
-independiente y requiere la sesión GitHub real del propietario.
+La aceptación administrativa del chat sigue independiente: requiere que el dueño
+revise el panel de conversaciones con su sesión GitHub real, y solo se registra cuando
+él la confirma.
