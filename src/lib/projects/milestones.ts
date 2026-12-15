@@ -4,6 +4,10 @@ import { z } from "zod";
 import type { SourceChunk } from "./github";
 import { localizedText, milestonesSchema, type ProjectMilestones } from "./schemas";
 
+// ai-v2: product-level goals. Goals stored under an earlier policy are derived again once
+// instead of being carried forward, because that policy allowed implementation details.
+export const MILESTONE_POLICY = "ai-v2";
+
 export const generatedMilestonesSchema = z.array(z.object({
   scope: z.enum(["PROJECT", "CONTRIBUTION"]).optional(),
   previousId: z.string().nullable(),

@@ -225,6 +225,19 @@ opcionales por propósito y se analizan sin guardar binarios en PostgreSQL.
 El webhook acelera los cambios, pero la reconciliación diaria también sincroniza
 repositorios sin webhook: el usuario solo necesita vincular `propietario/nombre`.
 
+### Apariencia E IA Por Tarea
+
+`20261210100000_site_settings_and_ai` es expand-only: crea `SiteSettings`,
+`SiteSettingsTranslation` y `SiteMedia` (marca, textos de portada, metadatos, logo, foto y
+portada) y `AiSettings` (proveedor, modelo y esfuerzo por tarea), todas con RLS y sin acceso
+para `anon` ni `authenticated`. El código puede publicarse antes o después:
+
+- Hasta que se aplique, el sitio público usa los valores que deriva del perfil, y
+  **Apariencia** y la sección de IA de **Configuración** muestran los valores actuales, pero
+  avisan de que guardar no está disponible.
+- Cada tarea de IA usa el primer proveedor configurado, con Gemini primero, y su modelo
+  predeterminado.
+
 ### Búsqueda De Empleo
 
 `20261211100000_job_search` es expand-only: crea las tablas del módulo (oportunidades,

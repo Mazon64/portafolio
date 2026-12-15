@@ -111,7 +111,7 @@ export const projectSnapshotSchema = narrativeSchema.extend({
     techStack: z.array(z.string().min(1).max(80)).max(20),
     status: z.enum(["IN_PROGRESS", "COMPLETED", "ARCHIVED"]),
     sourcePaths: z.array(z.string()),
-    milestonePolicy: z.literal("ai-v1").optional(),
+    milestonePolicy: z.enum(["ai-v1", "ai-v2"]).optional(),
     // Fingerprint of the generation input; an identical corpus skips the AI call.
     corpusHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   }),

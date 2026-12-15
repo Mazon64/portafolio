@@ -18,6 +18,7 @@ export type StructuredRequest<T> = {
   domain?: StructuredDomain;
   images?: StructuredImage[];
   projectOutputTokens?: 8_192 | 16_384 | 32_768;
+  projectReasoning?: "low" | "medium";
   // A lighter Gemini model for bounded extraction work; other providers use their task model.
   model?: string;
   // Preresolved routing, so a multi-call job uses one provider throughout.

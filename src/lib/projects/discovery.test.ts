@@ -78,6 +78,23 @@ describe("automatic repository discovery", () => {
     expect(result).not.toHaveProperty("milestones");
     expect(result.chunks.some((chunk) => chunk.path === "GitHub release #4")).toBe(true);
   });
+  it("gives every document its opening window before any document gets more", async () => {
+    const long = (word: string) => `${word} module overview. ` + `${word} details. `.repeat(3_000);
+    const names = Array.from({ length: 14 }, (_, index) => `docs/module-${String(index).padStart(2, "0")}.md`);
+    const files = names.map((path, index) => ({ ...file(path), sha: String(index % 10).repeat(40), size: 39_000 }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/git/trees/")) return Response.json({ tree: files, truncated: false });
+      if (url.includes("/git/blobs/")) {
+        const content = long(`M${url.slice(-1)}`);
+        return Response.json({ encoding: "base64", size: content.length, content: Buffer.from(content).toString("base64") });
+      }
+      if (/\/(milestones|issues|releases)\?/.test(url)) return Response.json([]);
+      return Response.json({});
+    }));
+    const result = await discoverProject(publicSource(repo), "c".repeat(40));
+    const openings = new Set(result.chunks.filter((chunk) => chunk.ordinal === 0).map((chunk) => chunk.path));
+    expect(names.every((path) => openings.has(path))).toBe(true);
+  });
   it("samples a long README without crowding out pending acceptance or reading a custom JSON file", async () => {
     const readme = "Implemented public API. ".repeat(1_000) + "Owner acceptance remains pending.";
     const guide = "The login feature requires owner acceptance before completion.";

@@ -32,10 +32,12 @@ describe("Gemini document generation", () => {
     await generateStructuredDocument({ ...request, domain: "projects", model: "gemini-3-flash-preview" });
     await generateStructuredDocument({ ...request, domain: "projects", model: "gemini-2.5-flash" });
     await generateStructuredDocument({ ...request, model: "gemini-3-flash-preview" });
+    await generateStructuredDocument({ ...request, domain: "projects", model: "gemini-3-flash-preview", projectReasoning: "medium" });
     const configs = fetchMock.mock.calls.map((call) => JSON.parse(call[1].body).generationConfig);
     expect(configs[0].thinkingConfig).toEqual({ thinkingLevel: "low" });
     expect(configs[1].thinkingConfig).toBeUndefined();
     expect(configs[2].thinkingConfig).toBeUndefined();
+    expect(configs[3].thinkingConfig).toEqual({ thinkingLevel: "medium" });
   });
   it("recognizes which models take a thinking level", () => {
     expect(["gemini-3-flash-preview", "gemini-3-pro-preview", "gemini-3.5-flash", "gemini-4-flash"].every(supportsThinkingLevel)).toBe(true);
