@@ -4,40 +4,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "../src/generated/prisma/client";
 
-const categorySlugs = [
-  "software-development",
-  "infrastructure-delivery",
-  "engineering-skills",
-];
-
-const replacedCategorySlugs = [
-  "backend-data",
-  "frontend-mobile",
-  "devops-version-control",
-  "architecture-engineering",
-  "applied-ai",
-];
-
-const skillSlugs = [
-  "nodejs",
-  "expressjs",
-  "javascript",
-  "mysql",
-  "vuejs",
-  "react-native",
-  "ionic",
-  "docker",
-  "git",
-  "github",
-  "api-development",
-  "software-architecture",
-  "single-sign-on",
-  "ci-cd",
-  "agile",
-  "large-language-models",
-  "prompt-engineering",
-  "deterministic-llm-programming",
-];
+// Read-only check of a migrated and seeded database: pgvector is usable and the
+// profile the site reads exists in both languages. It reports the content counts
+// without expecting particular records, so it works for any installation.
 
 function getConnectionString() {
   const connectionString = process.env.DATABASE_URL;
@@ -63,63 +32,28 @@ async function main() {
         ) AS enabled,
         has_schema_privilege(current_user, 'extensions', 'USAGE') AS usable
     `;
-    const [profiles, experiences, education, projects, categories, replacedCategories, skills, categorizedSkills] =
-      await Promise.all([
-        prisma.profile.count({ where: { slug: "main-profile" } }),
-        prisma.experience.count({
-          where: { slug: "universidad-colima-backend-internship" },
-        }),
-        prisma.education.count({
-          where: { slug: "universidad-colima-software-engineering" },
-        }),
-        prisma.project.count(),
-        prisma.skillCategory.count({ where: { slug: { in: categorySlugs } } }),
-        prisma.skillCategory.count({
-          where: { slug: { in: replacedCategorySlugs } },
-        }),
-        prisma.skill.count({ where: { slug: { in: skillSlugs } } }),
-        prisma.skill.count({
-          where: { category: { slug: { in: categorySlugs } } },
-        }),
-      ]);
-    const translationCounts = await Promise.all([
-      prisma.profileTranslation.count({
-        where: { profile: { slug: "main-profile" } },
-      }),
-      prisma.experienceTranslation.count({
-        where: { experience: { slug: "universidad-colima-backend-internship" } },
-      }),
-      prisma.educationTranslation.count({
-        where: { education: { slug: "universidad-colima-software-engineering" } },
-      }),
-      prisma.skillCategoryTranslation.count({
-        where: { category: { slug: { in: categorySlugs } } },
-      }),
-      prisma.skillTranslation.count({
-        where: { skill: { slug: { in: skillSlugs } } },
-      }),
-    ]);
-
     if (!extension?.enabled) throw new Error("pgvector is not enabled.");
     if (!extension.usable) throw new Error("The prisma role cannot use pgvector.");
-    if (profiles !== 1 || experiences !== 1 || education !== 1) {
-      throw new Error("Core seed records are incomplete.");
-    }
-    if (
-      categories !== 3 ||
-      replacedCategories !== 0 ||
-      skills !== 18 ||
-      categorizedSkills !== 18
-    ) {
-      throw new Error("Skill seed records are incomplete.");
-    }
-    const expectedTranslationCounts = [2, 2, 2, 6, 36];
-    if (translationCounts.some((count, index) => count !== expectedTranslationCounts[index])) {
-      throw new Error("Bilingual seed translations are incomplete.");
+
+    const profile = await prisma.profile.findUnique({
+      where: { slug: "main-profile" },
+      select: { translations: { select: { locale: true } } },
+    });
+    if (!profile) throw new Error("The main profile is missing: run npm run db:seed.");
+    const locales = new Set(profile.translations.map(({ locale }) => locale));
+    if (!locales.has("ES") || !locales.has("EN")) {
+      throw new Error("The main profile needs its Spanish and English translations.");
     }
 
+    const [experiences, education, categories, skills, projects] = await Promise.all([
+      prisma.experience.count(),
+      prisma.education.count(),
+      prisma.skillCategory.count(),
+      prisma.skill.count(),
+      prisma.project.count(),
+    ]);
     console.log(
-      `Database ready: ${profiles} profile, ${experiences} experience, ${education} education, ${categories} skill categories, ${skills} skills, ${projects} projects.`,
+      `Database ready: profile ES/EN, ${experiences} experience, ${education} education, ${categories} skill categories, ${skills} skills, ${projects} projects.`,
     );
   } finally {
     await prisma.$disconnect();

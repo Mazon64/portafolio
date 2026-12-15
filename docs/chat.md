@@ -131,7 +131,9 @@ no basta para dar por aceptado un panel: hace falta esa confirmación del dueño
 
 ### Secuencia De Entrega
 
-La interfaz se entrega a `develop` antes de activar el servicio: Preview muestra la
+Así se entregó en esta instalación; sirve de guía para actualizar una base anterior al
+chat. En una instalación nueva basta con aplicar las migraciones, guardar la clave de
+Gemini y activar el módulo. La interfaz se entregó a `develop` antes de activar el servicio: Preview muestra la
 burbuja, el aviso de cookie, el contexto observado y el nuevo modal. El botón de
 inicio permanece deshabilitado y el servidor no crea cookies, mensajes ni llamadas
 a Gemini. Administración conserva su cabecera y filtros si falta la migración,
@@ -142,21 +144,23 @@ diseño sin ejecutar migraciones en Preview.
    protegido desde `main`. La migración es expand-only, sin datos de prueba. La
    promoción del esquema usa el snapshot revisado de `develop` que contiene solo
    la migración, antes de promover la aplicación dependiente a Production.
-2. Desplegar la aplicación, guardar la clave de Gemini y activar **Chat** en
+2. Desplegar la aplicación, guardar la clave de Gemini y activar **Chat público** en
    **Configuración → Módulos** de Production. Preview ignora esos ajustes; el código
    bloquea allí sesiones, cookies nuevas, mensajes y limpieza.
 3. El módulo **Preguntas sobre proyectos** controla la recuperación vectorial de
    fuentes de proyectos.
    El chat personal y la política de retención son independientes de la sincronización.
 4. `Chat Retention` reutiliza el secret de GitHub `PROJECT_SYNC_CRON_SECRET`, cuyo
-   valor coincide con `CRON_SECRET` de Vercel. La limpieza no requiere Gemini ni el
+   valor coincide con `CRON_SECRET` de Vercel, y solo corre con las variables de
+   Actions `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL`. La limpieza no requiere Gemini ni el
    flag de chat activo. El único requisito operacional es permitir escrituras de
    mantenimiento en Production.
 5. Verificar consentimiento, cookie, reanudación, pregunta personal con proyecto
    abierto, cambio explícito de proyecto, referencia ambigua, fijado y expiración.
 
 Las cuotas separan creación de sesiones y mensajes, protegen identificadores con
-HMAC y se almacenan en contadores temporales. El límite inicial de mensajes es ocho
-por cliente/minuto, treinta globales/minuto y doscientos globales/día. No son cookies
+HMAC y se almacenan en contadores temporales. Los mensajes admiten ocho por
+cliente/minuto, treinta globales/minuto y doscientos globales/día; las sesiones, tres
+por cliente/minuto, treinta globales/minuto y cien globales/día. No son cookies
 de analítica. Los mensajes se envían a Gemini para responder; la retención descrita
 aquí corresponde al almacenamiento de esta aplicación.

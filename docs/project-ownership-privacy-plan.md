@@ -134,7 +134,7 @@ Usar una **GitHub App**, separada del OAuth utilizado para iniciar sesión en el
 Una empresa puede tener que autorizar la instalación. Poder iniciar sesión como
 colaborador no permite conceder acceso a cualquier repositorio empresarial.
 
-**Leer una fuente y enviarla a Gemini son permisos independientes.** La política
+**Leer una fuente y enviarla al proveedor de IA son permisos independientes.** La política
 elige entre no usar IA para datos privados, usar solo información ya publicable o
 permitir procesar fuentes privadas seleccionadas. La selección se aplica antes de
 preparar prompts, embeddings o análisis visual, incluyendo exclusión de archivos.
@@ -190,28 +190,26 @@ trabajo automático del servicio.
 
 ## 10. Datos Y Cambios En La Arquitectura
 
-Modelo propuesto, a concretar antes de migrar:
+Modelo implementado por `20261003100000_project_disclosure`:
 
 | Entidad | Responsabilidad |
 | --- | --- |
 | `Project` | Identidad interna, identidad pública y ciclo de vida del producto |
-| `ProjectRepository` | Cero o más repositorios por proyecto, acceso, instalación y configuración de sincronización |
-| `ProjectOrganization` | Empleadora, cliente, titular o equipo y su presentación permitida |
-| `ProjectParticipation` | Roles, periodos, identidades y alcance de la contribución personal |
-| `ProjectDisclosurePolicy` | Reglas por dato, fuente, IA y destino; revisión/hash de política |
-| `ProjectEvidence` | Hechos y evidencia interna con procedencia y atribución |
-| `ProjectPublication` | Snapshot sanitizado ES/EN ligado a la política vigente |
-| `ProjectMedia` | Recursos internos/publicables y política de marca |
+| `ProjectDisclosurePolicy` | Política validada con Zod en JSONB: modo de divulgación, relación, titular, participación (rol, periodo, contribución, estado e identidades de GitHub), organizaciones con su logo, campos y destinos permitidos, IA externa, fuentes privadas y embargo; `revision` cambia con cada guardado |
+| `ProjectRepository` | Cero o más repositorios por proyecto, con visibilidad, instalación de la GitHub App, rutas y estado de sincronización |
+| `ProjectEvidence` | Evidencia interna por repositorio, commit y ruta, ligada a la revisión de política |
+| `ProjectMedia` | Logos y capturas en el bucket privado, servidos por el gateway |
+| `ProjectKnowledge` | Snapshot publicado ES/EN y su corpus RAG público |
 
-Se pueden conservar JSONB tipados para contenido flexible, pero identidad, permisos,
-conexiones y referencias de publicación necesitan relaciones explícitas. Los
-fragmentos RAG públicos se relacionan únicamente con publicaciones permitidas.
+Organización y participación viven dentro de la política en lugar de tablas propias: se
+leen y se cambian siempre juntas, y la revisión de la política protege su publicación.
 
-Puntos actuales a modificar: `ProjectIntegration` es uno a uno con `Project`;
-`getRepository()` rechaza privados; `githubJson()` usa un token global opcional;
-el worker fija URLs públicas y publica fuentes originales; el DAL del chat consulta
-`ProjectKnowledgeChunk` directamente. El soporte privado requiere esa separación,
-no solamente retirar la comprobación `repository.private`.
+Antes de esta entrega, `ProjectIntegration` era uno a uno con `Project`,
+`getRepository()` rechazaba privados, `githubJson()` usaba un token global, el worker
+publicaba fuentes originales y el chat leía `ProjectKnowledgeChunk` sin filtro. Ahora
+los privados se leen con tokens de instalación de la App, su evidencia se guarda en
+`ProjectEvidence` y nunca en el corpus público, y el chat excluye los proyectos cuya
+política no permite usar sus fuentes.
 
 ## 11. Cambios De Política Y Revocación
 
@@ -233,6 +231,8 @@ del servicio no se pueden retirar retroactivamente.
 
 ## 12. Entrega Por Fases
 
+Las cinco fases están entregadas; la lista conserva el orden que se siguió.
+
 1. **Dominio y publicación:** relación, participación, políticas, identidad pública,
    proyección única para ficha/chat/CV y compatibilidad de los proyectos existentes.
    No inferir que todos los proyectos actuales son de autoría exclusiva.
@@ -248,7 +248,7 @@ del servicio no se pueden retirar retroactivamente.
 
 Cada fase con DDL sigue expand-contract: esquema compatible desde `main` por el
 workflow protegido, después código dependiente. Preview conserva lectura, sin
-migraciones, ingestión privada, llamadas a Gemini ni escrituras en la base compartida.
+migraciones, ingestión privada, llamadas a la IA ni escrituras en la base compartida.
 
 ## 13. Criterios De Aceptación
 
@@ -259,7 +259,7 @@ migraciones, ingestión privada, llamadas a Gemini ni escrituras en la base comp
 - Un caso sin título publicable usa un descriptor neutro y slug coherente.
 - Un proyecto privado no filtra URLs, rutas, texto, imágenes ni embeddings internos
   por la ficha, el chat, el CV, un error o una respuesta cacheada.
-- El modo sin IA privada no envía código ni capturas privadas a Gemini.
+- El modo sin IA privada no envía código ni capturas privadas al proveedor de IA.
 - Un cambio de política durante un trabajo impide publicar con permisos antiguos.
 - Revocar una fuente o retirar un hecho actualiza también documentos y respuestas
   previas controladas por el servicio, no solo el componente visual.

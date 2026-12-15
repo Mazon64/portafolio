@@ -5,9 +5,8 @@ en un archivo: los genera y reevalúa la IA dentro del servicio de portafolio, q
 guarda identidad, estado, justificación y evidencia en PostgreSQL. Consulta
 [el contrato automático](../project-integration.md).
 
-La documentación normal sigue describiendo hechos y pendientes: el chat global y
-la retención se activaron según [chat.md](../chat.md), mientras la aceptación del
-panel de conversaciones con la sesión GitHub del propietario continúa pendiente.
+La documentación normal describe hechos y pendientes: el chat global, la retención
+y el panel de conversaciones están activos y aceptados según [chat.md](../chat.md).
 No se fija un porcentaje manual en este repositorio.
 
 ## Imágenes Por Propósito
@@ -56,7 +55,8 @@ una base local con datos de demostración (la persona «Ana López», empresas y
 correos ficticios), para no publicar postulaciones, correos ni datos privados del
 propietario. Las direcciones de la ayuda muestran el dominio de producción.
 
-No se requieren descripciones manuales. Gemini analiza los píxeles y devuelve
-texto alternativo y descripción visual ES/EN. El archivo sigue en GitHub; solo se
-conservan referencias, hashes y metadatos generados. No se infieren rendimiento,
+No se requieren descripciones manuales. El modelo de la tarea de proyectos (Gemini
+por defecto) analiza los píxeles y devuelve texto alternativo y descripción visual
+ES/EN. El archivo sigue en GitHub; solo se conservan referencias, hashes y metadatos
+generados. No se infieren rendimiento,
 tecnologías internas o funcionalidad implementada únicamente a partir de una foto.

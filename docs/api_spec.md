@@ -1,6 +1,6 @@
 # Especificación De APIs
 ## Proyecto: Portafolio
-**Versión:** 1.3.0
+**Versión:** 1.4.0
 
 ---
 
@@ -107,16 +107,28 @@ X-Hub-Signature-256: sha256=<hash_hmac>
 
 El payload común usa `repository.id`, `repository.private` y `repository.default_branch`; `push` exige además `ref` y `after` y contempla `deleted`. Los eventos sin commit solicitan sincronizar el HEAD actual. Un `ping` firmado devuelve `200`; un evento aceptado, duplicado o ignorado devuelve `202`. Firma inválida: `403`; payload inválido: `400`; cuerpo excesivo: `413`; integración deshabilitada, cola llena o persistencia no disponible: `503`. No espera a Gemini para responder; el objetivo de recepción es menos de dos segundos, sujeto a la latencia de la base.
 
-### 4.2 `GET /api/cron/project-sync`
+### 4.2 `POST /api/webhooks/github-app`
+
+Webhook de la GitHub App, con su propio secreto (`GITHUB_APP_WEBHOOK_SECRET`). Valida la
+firma igual que el webhook de repositorio y acepta los mismos eventos (`push`,
+`repository`, `milestone`, `issues` y `release`) de los repositorios instalados, también
+privados; los pushes se agrupan por commit con los del webhook de repositorio.
+`installation` (borrada o suspendida) e `installation_repositories` (repositorios
+retirados) desactivan esas fuentes, pasan sus fichas a `INTERNAL`, archivan los
+documentos generados y cortan las respuestas del chat pendientes. Respuestas: `ping` →
+`200`; aceptado o ignorado → `202`; firma inválida → `403`; cuerpo mayor de 1 MB →
+`413`; payload inválido → `400`; sin secreto o con el módulo apagado → `503`.
+
+### 4.3 `GET /api/cron/project-sync`
 
 Exige `Authorization: Bearer <CRON_SECRET>` y escrituras habilitadas. Limpia contadores/trabajos caducados, reconcilia conexiones y procesa hasta tres trabajos elegibles dentro de su presupuesto. Responde `401` sin autorización, `503` si está deshabilitado o no disponible, o `200` con `{ status: "processed", processed: <n> }` (`disabled` si faltan credenciales de IA). El cron diario y el workflow de recuperación de quince minutos usan este endpoint; el CMS conserva controles operativos opcionales.
 
-### 4.3 `POST /api/projects/[slug]/ask`
+### 4.4 `POST /api/projects/[slug]/ask`
 
 Retirado. Las consultas pertenecen a la burbuja global y se procesan mediante
 `/api/chat/messages`, con continuidad y persistencia de conversaciones.
 
-### 4.4 Acciones Administrativas
+### 4.5 Acciones Administrativas
 
 `projectIntegrationAction` autoriza y verifica flags para vincular un repositorio (`connect`), guardar conexión/habilitación (`save`), encolar (`sync`), procesar o reintentar. No acepta imágenes, captions, hitos, textos generados ni operaciones manuales `publish`/`discard`. La conexión inicial genera una ficha oculta hasta su primera publicación válida. Guardar usa `updatedAt` observado; cambios concurrentes producen `conflict`.
 
@@ -130,6 +142,15 @@ extractos que el servidor valida. Los snapshots legacy sin `assessment` siguen
 siendo legibles y se reevalúan automáticamente en la siguiente sincronización.
 
 El contrato operativo, límites, modelo de embeddings y activación del piloto se describen en [project-integration.md](project-integration.md).
+
+### 4.6 `GET /api/project-media/[id]`
+
+Sirve una imagen de proyecto guardada en el bucket privado de Supabase Storage (logos y
+capturas subidos desde el CMS). Comprueba en cada petición la política, el proyecto, el
+embargo y la autorización del recurso, y repite la revisión después de leer Storage.
+Responde WebP con `Cache-Control: private, no-store`, `404` si el recurso no es público y
+`503` si Storage no responde. Detalle en
+[project-disclosure-rollout.md](project-disclosure-rollout.md#imágenes-y-logos).
 
 ## 5. Chat Contextual
 
@@ -177,3 +198,90 @@ permiten búsqueda, paginación, lectura de contexto/tema/fuentes, fijado por me
 o conversación y borrado. Cada mutación reautoriza y verifica timestamps. Los
 roles públicos de Supabase no pueden leer directamente las tablas del chat.
 El contrato completo de consentimiento, retención y aislamiento está en [chat.md](chat.md).
+
+## 6. Búsqueda De Empleo
+
+Las páginas y Server Actions de `/admin/[lang]/jobs` siguen las reglas de la sección 3.
+La guía de uso está en [job-search.md](job-search.md).
+
+### 6.1 `GET /api/cron/jobs`
+
+Requiere el módulo **Búsqueda de empleo** activo (si no, `503` con `status: disabled`) y
+`Authorization: Bearer <CRON_SECRET>` (si no, `401`). Lee las fuentes, puntúa hasta 20
+ofertas nuevas, sincroniza Gmail si su módulo está activo y borra los enlaces privados
+caducados o revocados hace más de 30 días. Devuelve
+`{ sources: [{ label, inserted, failed }], scored, mail, prunedLinks }` con
+`Cache-Control: no-store`, o `503` con `status: unavailable` si falla. Nunca envía nada.
+
+### 6.2 `POST /api/mcp`
+
+Servidor MCP JSON-RPC 2.0 sin estado para Claude, Claude Code y Codex. Requiere el módulo
+**Asistentes con tu suscripción** (si no, `404`) y `Authorization: Bearer <token>` con un
+token de Configuración → Asistentes vigente y sin revocar (si no, `401` con
+`WWW-Authenticate`). Rechaza un `Origin` distinto del sitio con `403`. Métodos:
+`initialize`, `ping`, `tools/list` y `tools/call`; las notificaciones sin `id` reciben
+`202`. JSON inválido: `400` (`-32700`); petición inválida: `400` (`-32600`); método
+desconocido: `-32601`. `GET` y `DELETE` responden `405`.
+
+Herramientas: `get_candidate_profile`, `search_opportunities`, `get_opportunity`,
+`create_opportunity`, `save_opportunity_score`, `list_applications`, `get_application`,
+`prepare_application`, `save_application_documents`, `save_document_draft`,
+`add_application_note`, `report_task_progress`, `complete_agent_task` y
+`fail_agent_task`. `next_agent_task` no aparece en la lista: la usa el programa de tareas
+para reclamar trabajo. Ninguna envía correo ni cambia el estado de una postulación.
+
+### 6.3 `GET /api/integrations/google/start` y `GET /api/integrations/google/callback`
+
+Conexión de Gmail con permiso `gmail.readonly`. Ambas exigen la sesión del administrador
+(`401`) y el módulo **Gmail (solo lectura)** (`404`). `start` redirige a Google con un
+`state` aleatorio que también guarda en una cookie HttpOnly de diez minutos; `callback`
+lo compara, guarda el token de actualización cifrado y vuelve a
+`/admin/[lang]/jobs/inbox` con el resultado en `?gmail=`.
+
+### 6.4 `GET /api/admin/jobs/attachments/[id]`
+
+Devuelve una imagen adjunta en el asistente de empleo. Exige la sesión del administrador
+(`401`); un ID inválido o inexistente responde `404`.
+
+### 6.5 Enlaces Privados
+
+`/[lang]/cv/s/[token]` es una página, no una API: muestra un solo documento, caduca, puede
+revocarse, declara `noindex` y `no-referrer` y cuenta visitas únicas sin bots ni al
+administrador. La primera visita de cada visitante puede generar el aviso «Abrieron tu CV».
+
+## 7. Avisos Por Correo
+
+### 7.1 `GET /api/cron/notifications`
+
+Requiere `Authorization: Bearer <CRON_SECRET>` (si no, `401`). Envía el resumen diario
+solo si hay algo nuevo y borra el historial de avisos de más de 90 días. Devuelve
+`{ digest: { status, items }, pruned }` con `Cache-Control: no-store`; `status` es
+`disabled` (módulo apagado o configuración incompleta), `unavailable` (falta la
+migración), `empty` (nada nuevo) o el resultado del envío. Un fallo responde `503`.
+
+### 7.2 `POST /api/webhooks/resend`
+
+Recibe los eventos de entrega de Resend. Sin secreto configurado (o en Preview) responde
+`503` sin procesar nada. Verifica la firma Standard Webhooks (cabeceras `svix-*` o
+`webhook-*`) sobre el cuerpo sin modificar, de hasta 128 KB: firma ausente o inválida →
+`401`; cuerpo mayor → `413`. Un evento de una postulación añade `EMAIL_DELIVERY` a su línea
+de tiempo, sin duplicar entregas reintentadas, y un rebote, queja, fallo o supresión genera
+un aviso; si el correo era un aviso o del formulario, marca su registro como rebotado.
+Responde `200` con `status: recorded` o `ignored`.
+
+## 8. Medios Del Sitio
+
+### 8.1 `GET /api/site-media/[id]`
+
+Sirve el logo, la foto o la portada de **Apariencia** desde PostgreSQL con
+`Cache-Control: public, max-age=31536000, immutable`, porque cada subida crea un ID nuevo.
+`?format=png` entrega una versión PNG para los correos, que no muestran SVG ni WebP de
+forma fiable. Un ID inexistente o un formato distinto responde `404`; sin base, `503`.
+
+## 9. Salud
+
+- `GET /api/health/live`: `204` sin consultar dependencias. Es el health check de la
+  imagen Docker.
+- `GET /api/health/ready`: comprueba PostgreSQL, el perfil y sus traducciones públicas.
+  Devuelve `{ status: "ready", version }` con el SHA desplegado, o `503`. Ambas usan
+  `Cache-Control: no-store`.
