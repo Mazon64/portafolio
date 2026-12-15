@@ -53,7 +53,7 @@ export function discoverFiles(files: TreeFile[]) {
     .sort((a, b) => {
       const priority = (p: string) => { const index = sourcePriority.findIndex((value) => value.toLowerCase() === p.toLowerCase()); return index < 0 ? 100 : index; };
       return priority(a.path) - priority(b.path) || a.path.localeCompare(b.path);
-    }).slice(0, 12);
+    }).slice(0, 20);
   const manifests = regular.filter((f) => /(^|\/)(package\.json|pyproject\.toml|requirements\.txt|go\.mod|Cargo\.toml|pom\.xml|composer\.json)$/.test(f.path) &&
     f.path.split("/").length <= 3 && !/(^|\/)(node_modules|vendor|dist|build)\//.test(f.path) && f.size <= 25_000).slice(0, 8);
   const code = regular.filter((f) => /\.(tsx?|jsx?|py|go|rs|java|cs|php|sql|prisma)$/i.test(f.path) &&
@@ -120,6 +120,7 @@ export async function discoverProject(source: RepositorySource, sha: string) {
   const documents: Array<{ path: string; content: string }> = [];
   let codeBytes = 0;
   let manifestBytes = 0;
+  const deferred: SourceChunk[][] = [];
   for (const file of [...selection.manifests, ...selection.code, ...selection.documents]) {
     const code = selection.code.includes(file);
     const manifest = selection.manifests.includes(file);
@@ -131,7 +132,11 @@ export async function discoverProject(source: RepositorySource, sha: string) {
     const pending = fullParts.findIndex((part) => /queda pendiente|sigue pendiente|remains pending|acceptance[^.\n]*pending|pending[^.\n]*acceptance/i.test(part.content));
     const sampled = new Set([0, pending > 0 ? pending : 1, fullParts.length - 1]);
     if (sampled.size < 3) sampled.add(1);
-    const parts = !code && !manifest && fullParts.length > 3 ? fullParts.filter((_, index) => sampled.has(index)) : fullParts;
+    const sampledParts = !code && !manifest && fullParts.length > 3 ? fullParts.filter((_, index) => sampled.has(index)) : fullParts;
+    // A document first contributes its opening (and any pending-acceptance) window, so a
+    // long guide cannot crowd a whole module out of the sample; the rest waits its turn.
+    const document = selection.documents.includes(file);
+    const parts = document ? sampledParts.filter((part) => part.ordinal === 0 || part.ordinal === pending) : sampledParts;
     const sourceBytes = parts.reduce((size, part) => size + Buffer.byteLength(part.content), 0);
     if (bytes + sourceBytes > MAX_SOURCE_BYTES - 60_000 || chunks.length + parts.length > MAX_CHUNKS - 19 ||
       (code && codeBytes + sourceBytes > 12_000) || (manifest && manifestBytes + sourceBytes > 12_000)) continue;
@@ -139,8 +144,15 @@ export async function discoverProject(source: RepositorySource, sha: string) {
     if (code) codeBytes += sourceBytes;
     if (manifest) manifestBytes += sourceBytes;
     chunks.push(...parts);
+    if (document && sampledParts.length > parts.length) deferred.push(sampledParts.filter((part) => !parts.includes(part)));
     if (selection.manifests.includes(file)) manifests.push({ path: file.path, content });
-    if (selection.documents.includes(file)) documents.push({ path: file.path, content });
+    if (document) documents.push({ path: file.path, content });
+  }
+  for (const parts of deferred) {
+    const sourceBytes = parts.reduce((size, part) => size + Buffer.byteLength(part.content), 0);
+    if (bytes + sourceBytes > MAX_SOURCE_BYTES - 60_000 || chunks.length + parts.length > MAX_CHUNKS - 19) continue;
+    bytes += sourceBytes;
+    chunks.push(...parts);
   }
   if (source.activity) chunks.push(...await discoverActivity(source));
   const languageMap = z.record(z.string(), z.number()).parse(await source.json("/languages"));

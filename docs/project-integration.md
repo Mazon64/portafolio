@@ -30,13 +30,15 @@ véase [project-disclosure-rollout.md](project-disclosure-rollout.md#vinculació
 - GitHub Milestones, Issues y releases aportan contexto opcional: hasta cuatro
   milestones, cuatro issues recientes (se excluyen PRs) y dos releases. Sus cuerpos
   se acotan; cerrar un issue por sí solo no demuestra implementación ni aceptación.
-- La selección está limitada a doce Markdown, ocho manifiestos y 64 fragmentos.
+- La selección está limitada a veinte Markdown, ocho manifiestos y 64 fragmentos.
   Los archivos aportan hasta 60 KB de fragmentos, con topes de 12 KB para código y
   manifiestos por separado; se reserva el resto para actividad, metadatos e imágenes
   dentro de 120 KB totales. Los Markdown largos se muestrean en hasta tres fragmentos
   literales (introducción, aceptación pendiente cuando se detecta y cierre), con sus
-  ordinales originales; no se presentan como una lectura exhaustiva. Los archivos
-  o muestras que no caben se omiten. Un fallo de
+  ordinales originales; no se presentan como una lectura exhaustiva. Primero entra la
+  introducción de cada documento (y su aceptación pendiente, si la hay); los demás
+  fragmentos se añaden después si queda espacio. Así una guía larga no deja fuera a un
+  módulo entero. Los archivos o muestras que no caben se omiten. Un fallo de
   lectura/proveedor no se interpreta como desaparición de los objetivos anteriores.
 
 ## Imágenes Por Propósito
@@ -73,8 +75,10 @@ Los resúmenes de fuentes se piden en lotes de hasta seis archivos con 16k token
 salida, y la ficha con hitos dispone de 32k. Gemini 3 cuenta su razonamiento dentro
 de ese límite; con lotes de doce y 8k la respuesta se cortaba (`GENERATION_MAX_TOKENS`).
 Una respuesta cortada no se repite con otra clave porque fallaría igual. En Gemini 3 y
-posteriores, el trabajo de proyectos pide razonamiento `low` (`thinkingConfig.thinkingLevel`)
-en lugar del `high` predeterminado, cada llamada tiene hasta 120 s y los resúmenes se
+posteriores, el trabajo de proyectos no usa el razonamiento `high` predeterminado
+(`thinkingConfig.thinkingLevel`): los resúmenes piden `low` y la ficha con hitos `medium`,
+que se necesita para juzgar si cada cita respalda su objetivo. Cada llamada tiene hasta
+120 s y los resúmenes se
 procesan de dos lotes a la vez para que la sincronización completa quepa en los 300 s
 de la función.
 
@@ -92,12 +96,20 @@ observaciones visuales, no prueba de implementación técnica.
 
 ## Hitos Y Estado
 
-La IA deriva hasta veinte objetivos significativos de las fuentes habituales:
-capacidades implementadas, requisitos, roadmap, trabajo pendiente y aceptación.
+La IA deriva entre cuatro y diez objetivos (veinte como máximo) de las fuentes
+habituales: capacidades implementadas, requisitos, roadmap, trabajo pendiente y
+aceptación. Un objetivo es una capacidad o etapa del producto que un visitante, el
+dueño o quien lo opera puede observar (una función pública, un flujo de administración,
+una integración, un módulo, el despliegue). Las pruebas, Dockerfiles, scripts, recursos
+de marca, esquemas o refactors son evidencia de la capacidad a la que sirven, no
+objetivos propios. Cada cita debe enunciar el objetivo mismo, no solo venir de un
+documento relacionado.
 Devuelve títulos y justificación ES/EN, estado y citas textuales. El servidor valida
 que cada ID de fuente y cita existan en el material leído, asigna URLs, hashes e IDs
 para objetivos nuevos y persiste el resultado en `ProjectKnowledge.narrative`.
-`metadata.milestonePolicy = "ai-v1"` identifica esta política. No se necesita DDL:
+`metadata.milestonePolicy = "ai-v2"` identifica esta política. Los objetivos guardados
+con `ai-v1`, que admitía detalles de implementación, se derivan de nuevo una sola vez en
+lugar de reevaluarse; después se conservan sus IDs como siempre. No se necesita DDL:
 la columna JSONB existente ya almacena los hitos junto a su publicación atómica.
 
 En cada sincronización se entrega el estado anterior como contexto, no como prueba.
@@ -181,7 +193,7 @@ su próxima sincronización.
    `narrative.digests` del snapshot, indexado por hash de contenido, modelo y versión.
    Las citas se verifican literalmente contra el fragmento antes de guardarse; las que
    no coinciden se descartan. Solo los fragmentos nuevos o modificados se envían, en
-   lotes de hasta doce fragmentos o 40 000 caracteres. `GEMINI_DIGEST_MODEL` permite
+   lotes de hasta seis fragmentos o 24 000 caracteres. `GEMINI_DIGEST_MODEL` permite
    un modelo más ligero para esta etapa.
 2. **Síntesis.** La ficha ES/EN y los hitos se generan a partir de esos resúmenes,
    los fragmentos cortos tal cual y la lista determinista de tecnologías. Cada fuente

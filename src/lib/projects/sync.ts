@@ -10,7 +10,7 @@ import { openRepository } from "./source";
 import { GithubAppError } from "./github-app";
 import { discoverProject } from "./discovery";
 import { analyzeRepositoryImages } from "./media";
-import { resolveMilestones } from "./milestones";
+import { MILESTONE_POLICY, resolveMilestones } from "./milestones";
 import { EMBEDDING_MODEL, milestoneProgress, narrativeText, projectSnapshotSchema, MAX_CHUNKS, MAX_SOURCE_BYTES } from "./schemas";
 import { disclosurePolicies } from "@/data/project-disclosure";
 import { resolveStructuredTask } from "@/lib/ai/structured";
@@ -20,7 +20,7 @@ import { canPublishPrivateRepository, defaultDisclosure, disclosureSchema } from
 
 const LEASE_MS = 10 * 60_000;
 // Bump when the prompt or output contract changes so every project regenerates once.
-const GENERATION_POLICY = "narrative-v2";
+const GENERATION_POLICY = "narrative-v3";
 
 // Depends only on content hashes, never on the commit, so a push that leaves the
 // sampled sources unchanged (or a daily reconcile) reuses the published snapshot.
@@ -140,7 +140,8 @@ export async function processProjectSync(projectId?: string) {
     const discovered = await discoverProject(source, sha);
     const previous = await getPrisma().projectKnowledge.findFirst({ where: { projectId: job.projectId, status: "PUBLISHED" }, select: { narrative: true } });
     const cachedSnapshot = projectSnapshotSchema.safeParse(previous?.narrative);
-    const previousMilestones = cachedSnapshot.success && cachedSnapshot.data.metadata.repositoryId === String(repository.id) ? cachedSnapshot.data.milestones : [];
+    const previousMilestones = cachedSnapshot.success && cachedSnapshot.data.metadata.repositoryId === String(repository.id) &&
+      cachedSnapshot.data.metadata.milestonePolicy === MILESTONE_POLICY ? cachedSnapshot.data.milestones : [];
     failure = "IMAGE_ANALYSIS_FAILED";
     // Private images would need raw GitHub URLs that only an installation token can read.
     const assets = repository.private ? [] : await analyzeRepositoryImages(source, sha, discovered.images, cachedSnapshot.success ? cachedSnapshot.data.assets : []);
@@ -182,7 +183,7 @@ export async function processProjectSync(projectId?: string) {
     const milestones = resolveMilestones(generated.content.milestones, chunks, previousMilestones);
     const snapshot = projectSnapshotSchema.parse({
       ...generated.content.narrative, automatic: true, names: generated.content.names, assets, digests,
-      milestones, metadata: { ...discovered.metadata, milestonePolicy: "ai-v1", corpusHash },
+      milestones, metadata: { ...discovered.metadata, milestonePolicy: MILESTONE_POLICY, corpusHash },
     });
     // Check branch again after external calls, before publishing the snapshot.
     failure = "SOURCE_UNAVAILABLE";

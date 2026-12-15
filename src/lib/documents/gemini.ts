@@ -95,6 +95,7 @@ export async function generateStructuredDocument<T>({
   domain = "documents",
   images = [],
   projectOutputTokens = 8_192,
+  projectReasoning = "low",
   model: modelOverride,
 }: {
   instruction: string;
@@ -104,6 +105,8 @@ export async function generateStructuredDocument<T>({
   domain?: StructuredDomain;
   images?: Array<{ label: string; mimeType: "image/webp"; data: string }>;
   projectOutputTokens?: 8_192 | 16_384 | 32_768;
+  // Gemini 3 reasoning for project work; both levels are accepted by Flash and Pro.
+  projectReasoning?: "low" | "medium";
   // A lighter model for bounded extraction work; defaults to the configured model.
   model?: string;
 }): Promise<{ content: T; model: string }> {
@@ -132,9 +135,9 @@ export async function generateStructuredDocument<T>({
       responseJsonSchema: responseSchema,
       temperature: 0.2,
       ...(domain === "projects" ? { maxOutputTokens: projectOutputTokens } : {}),
-      // Summaries and the project card are bounded extraction: "low" (accepted by Flash
-      // and Pro) leaves the budget to the answer and keeps each call within its timeout.
-      ...(domain === "projects" && supportsThinkingLevel(model) ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
+      // The default "high" spends the budget and the timeout on reasoning. Summaries use
+      // "low"; judging milestones against their evidence asks for "medium".
+      ...(domain === "projects" && supportsThinkingLevel(model) ? { thinkingConfig: { thinkingLevel: projectReasoning } } : {}),
     },
   });
   const failures: string[] = [];
