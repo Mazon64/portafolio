@@ -44,6 +44,16 @@ describe("AI milestones owned by the portfolio service", () => {
     expect(result[0]).toMatchObject({ completed: true, evidence: source.sourceUrl });
     expect(result[0].assessment?.citations.map((citation) => citation.quote)).toEqual(["The API is implemented."]);
   });
+  it("drops a citation too short to prove anything without rejecting the goal's other quotes", () => {
+    const result = resolveMilestones([{ ...goal, citations: [{ sourceId: "source-0", quote: "API is implemented." }, ...goal.citations] }], [source], []);
+    expect(result[0].assessment?.citations.map((citation) => citation.quote)).toEqual(["The API is implemented."]);
+    expect(resolveMilestones([{ ...goal, citations: [{ sourceId: "source-0", quote: "API is implemented." }] }], [source], [])).toEqual([]);
+  });
+  it("keeps at most twenty goals when the answer returns more", () => {
+    const result = resolveMilestones(Array.from({ length: 25 }, (_, index) => ({ ...goal, title: { es: `Meta ${index}`, en: `Goal ${index}` } })), [source], []);
+    expect(result).toHaveLength(20);
+    expect(result[0].title.en).toBe("Goal 0");
+  });
   it("matches a previous goal returned without its identity by title", () => {
     const previous = resolveMilestones([goal], [source], []);
     const result = resolveMilestones([{ ...goal, status: "pending", citations: [{ sourceId: "source-0", quote: "Owner acceptance remains pending." }] }], [source], previous);

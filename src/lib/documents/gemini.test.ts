@@ -6,7 +6,7 @@ const randomIntMock = vi.hoisted(() => vi.fn<(max: number) => number>(() => 0));
 vi.mock("server-only", () => ({}));
 vi.mock("node:crypto", () => ({ randomInt: randomIntMock }));
 
-import { DocumentGenerationError, generateStructuredDocument, providerRejectionCode, supportsThinkingLevel } from "./gemini";
+import { DocumentGenerationError, generateStructuredDocument, invalidResponseCode, providerRejectionCode, supportsThinkingLevel } from "./gemini";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -243,11 +243,58 @@ describe("Gemini document generation", () => {
         validator: z.object({ value: z.string() }),
       }),
     ).rejects.toThrow(
-      "Document generation failed: NETWORK_ERROR, INVALID_RESPONSE, HTTP_503",
+      "Document generation failed: NETWORK_ERROR, INVALID_RESPONSE_INVALID_TYPE_VALUE, HTTP_503",
     );
     expect(
       fetchMock.mock.calls.map((call) => call[1].headers["x-goog-api-key"]),
     ).toStrictEqual(["exhaust-a", "exhaust-b", "exhaust-c"]);
+  });
+
+  it("names the broken rule and field of a rejected answer, never its text", () => {
+    const schema = z.object({ narrative: z.object({ es: z.object({ summary: z.string().max(5) }) }) });
+    const parsed = schema.safeParse({ narrative: { es: { summary: "secret generated text" } } });
+    expect(invalidResponseCode(parsed.error)).toBe("INVALID_RESPONSE_TOO_BIG_NARRATIVE_ES_SUMMARY");
+    expect(invalidResponseCode(new SyntaxError("Unexpected token"))).toBe("INVALID_RESPONSE");
+  });
+
+  it("starts no attempt that its deadline would cut off", async () => {
+    vi.stubEnv("GEMINI_API_KEYS", "deadline-a,deadline-b");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      generateStructuredDocument({
+        instruction: "Write grounded content.",
+        source: {},
+        responseSchema: {},
+        validator: z.object({ value: z.string() }),
+        deadline: Date.now() + 5_000,
+      }),
+    ).rejects.toThrow("Document generation failed: DEADLINE");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("stops rotating keys once the deadline is near", async () => {
+    vi.stubEnv("GEMINI_API_KEYS", "near-a,near-b,near-c");
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      clock.mockReturnValue(now + 50_000);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      generateStructuredDocument({
+        instruction: "Write grounded content.",
+        source: {},
+        responseSchema: {},
+        validator: z.object({ value: z.string() }),
+        deadline: now + 60_000,
+      }),
+    ).rejects.toThrow("Document generation failed: INVALID_RESPONSE_INVALID_TYPE_VALUE, DEADLINE");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    clock.mockRestore();
   });
 
   it("does not retry a request error with another key", async () => {

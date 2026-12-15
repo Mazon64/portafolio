@@ -78,9 +78,22 @@ Una respuesta cortada no se repite con otra clave porque fallaría igual. En Gem
 posteriores, el trabajo de proyectos no usa el razonamiento `high` predeterminado
 (`thinkingConfig.thinkingLevel`): los resúmenes piden `low` y la ficha con hitos `medium`,
 que se necesita para juzgar si cada cita respalda su objetivo. Cada llamada tiene hasta
-120 s y los resúmenes se
-procesan de dos lotes a la vez para que la sincronización completa quepa en los 300 s
-de la función.
+120 s y los resúmenes se procesan de dos lotes a la vez.
+
+Las funciones que sincronizan disponen de 300 s, y cada trabajo tiene un presupuesto
+de 240 s para registrar su resultado antes de que la plataforma corte la función. Un
+trabajo cortado desde fuera no deja código de error y repetiría el mismo trabajo en
+cada reintento. Ninguna llamada a la IA, ni el cambio a otra clave de Gemini, pasa de
+ese plazo: al agotarse, el trabajo queda en reintento con
+`AI_UNAVAILABLE:GENERATION_DEADLINE`. Los resúmenes dejan 110 s libres para la ficha;
+los lotes que ya no caben se envían como fragmentos completos.
+
+El prompt indica los límites de longitud que la gramática de respuesta no admite
+(nombres, campos de la ficha, títulos y razones de hitos, citas). Una cita de menos
+de 20 caracteres o un hito de más se descartan al verificar la respuesta, sin
+rechazarla entera. Cuando una respuesta sí se rechaza, el código nombra la regla y el
+campo, sin el texto generado; por ejemplo,
+`GENERATION_INVALID_RESPONSE_TOO_BIG_NARRATIVE_ES_ADMINISTRATION`.
 
 Sharp verifica formato y tamaño (20 megapíxeles como máximo), normaliza orientación,
 quita metadatos y prepara WebP de hasta 1280px y 1 MB para el modelo de la tarea de
@@ -205,8 +218,11 @@ su próxima sincronización.
    fragmentos o de sus citas verificadas y `resolveMilestones` las vuelve a validar
    contra el texto original.
 
-Un resumen ausente no es un error: ese fragmento se envía completo. Cambiar el
-modelo de resúmenes o su versión invalida la caché y la huella del corpus.
+Un resumen ausente no es un error: ese fragmento se envía completo. Tampoco lo es un
+lote rechazado o uno que ya no cabe en el presupuesto. Los hechos y citas fuera de
+límite se descartan uno a uno, y un resumen demasiado largo deja su fragmento
+completo. Cambiar el modelo de resúmenes o su versión invalida la caché y la huella
+del corpus.
 
 Las contribuciones se consultan filtradas por autor: PRs e issues propios mediante
 `issues?creator=`, priorizando PRs fusionados (hasta ocho), commits propios (hasta
@@ -223,7 +239,10 @@ retrasos del scheduler; no es una garantía de tiempo real.
 
 Cada recuperación reconcilia hasta veinte conexiones, priorizando las menos
 sincronizadas, crea como máximo un trabajo periódico por proyecto/día y procesa
-hasta tres trabajos elegibles dentro del presupuesto. La rutina recupera también
+hasta tres trabajos elegibles: empieza otro solo si quedan al menos 150 s de los
+240 s de la ejecución. La respuesta lista el estado de cada trabajo y, si falló, su
+código, para que el log del workflow muestre la causa sin entrar al panel. La rutina
+recupera también
 conexiones cuyo primer encolado falló. Los trabajos terminados se conservan treinta
 días para deduplicación; las cuotas caducadas se eliminan automáticamente.
 
