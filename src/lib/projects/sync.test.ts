@@ -89,19 +89,26 @@ describe("durable project processing", () => {
     expect(await processProjectSync()).toEqual({ status: "retrying" });
     expect(mocks.hideProject).not.toHaveBeenCalled();
   });
-  it("reevaluates persisted legacy milestones and saves their evidence atomically", async () => {
+  it("derives goals stored under an earlier milestone policy again", async () => {
+    const previous = [{ id: "tests", title: { es: "Pruebas", en: "Tests" }, completed: true, weight: 1, evidence: "" }];
+    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: previous, metadata: { ...metadata, milestonePolicy: "ai-v1" } } });
+    expect(await processProjectSync()).toEqual({ status: "succeeded" });
+    expect(mocks.narrative).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ previousMilestones: [] }));
+    expect(mocks.createDraft.mock.calls[0][0].data.narrative.metadata.milestonePolicy).toBe("ai-v2");
+  });
+  it("reevaluates persisted milestones and saves their evidence atomically", async () => {
     const previous = [{ id: "admin", title: { es: "Aceptación", en: "Acceptance" }, completed: true, weight: 10, evidence: "https://example.com/old" }];
-    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: previous, metadata } });
+    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: previous, metadata: { ...metadata, milestonePolicy: "ai-v2" } } });
     mocks.narrative.mockResolvedValue({ content: { names: { es: "Proyecto", en: "Project" }, narrative: { es: text, en: text }, milestones: [{ previousId: "admin", title: previous[0].title, status: "pending", reason: { es: "Falta aceptación.", en: "Acceptance is pending." }, citations: [{ sourceId: "source-0", quote: "Owner acceptance remains pending." }] }] }, model: "test" });
     expect(await processProjectSync()).toEqual({ status: "succeeded" });
     expect(mocks.narrative).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ previousMilestones: previous }));
     const saved = mocks.createDraft.mock.calls[0][0].data.narrative;
-    expect(saved.metadata.milestonePolicy).toBe("ai-v1");
+    expect(saved.metadata.milestonePolicy).toBe("ai-v2");
     expect(saved.milestones[0]).toMatchObject({ id: "admin", weight: 1, completed: false, assessment: { status: "pending" } });
     expect(mocks.updateProject).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ progressPct: 0 }) }));
   });
   it("keeps an existing goal the generated milestones omit, as unverified", async () => {
-    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: [{ id: "admin", title: { es: "Admin", en: "Admin" }, completed: true, weight: 1, evidence: "" }], metadata } });
+    mocks.published.mockResolvedValue({ narrative: { automatic: true, names: { es: "Proyecto", en: "Project" }, es: text, en: text, assets: [], milestones: [{ id: "admin", title: { es: "Admin", en: "Admin" }, completed: true, weight: 1, evidence: "" }], metadata: { ...metadata, milestonePolicy: "ai-v2" } } });
     expect(await processProjectSync()).toEqual({ status: "succeeded" });
     const saved = mocks.createDraft.mock.calls[0][0].data.narrative;
     expect(saved.milestones).toContainEqual(expect.objectContaining({ id: "admin", completed: false, assessment: expect.objectContaining({ status: "unverified" }) }));
