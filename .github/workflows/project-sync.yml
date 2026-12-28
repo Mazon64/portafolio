@@ -26,6 +26,12 @@ jobs:
             echo "PROJECT_SYNC_CRON_SECRET must be configured for automated recovery"
             exit 1
           }
-          curl --fail-with-body --silent --show-error --max-time 290 \
+          response="$(curl --fail-with-body --silent --show-error --max-time 290 \
             --header "Authorization: Bearer $PROJECT_SYNC_CRON_SECRET" \
-            "${SITE_URL%/}/api/cron/project-sync"
+            "${SITE_URL%/}/api/cron/project-sync")" || { echo "$response"; exit 1; }
+          echo "$response"
+          # The route answers 200 even when a job fails, so its outcome decides the result here.
+          # Retries only warn: the run fails once a job has used all its attempts.
+          jq -r '.results[]? | select(.status == "retrying") | "::warning::Project sync will retry: \(.error)"' <<< "$response"
+          jq -r '.results[]? | select(.status == "failed") | "::error::Project sync failed: \(.error)"' <<< "$response"
+          jq -e '[.results[]? | select(.status == "failed")] | length == 0' <<< "$response" > /dev/null

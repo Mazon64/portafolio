@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { projectIntegrationCopy } from "@/i18n/project-integration";
 
 // Applies the whole migration chain to an isolated database, the same way the
 // production workflow does, and checks the constraints of the newest tables.
@@ -38,6 +39,19 @@ describe("database migrations", () => {
     await expect(insert(11, "custom", uuid(1))).resolves.toBeDefined();
     await expect(insert(12, "ats_cv", null)).rejects.toThrow(/DocumentArtifact_application_kind/);
     await expect(insert(13, "public_cv", uuid(1))).rejects.toThrow(/DocumentArtifact_application_kind/);
+  });
+
+  it("accepts every state a project sync writes", async () => {
+    await db.query(`INSERT INTO "Project" (id, slug, "updatedAt") VALUES ($1, 'sync-states', now())`, [uuid(30)]);
+    await db.query(`INSERT INTO "ProjectSyncJob" (id, "projectId", "deliveryId", "configurationUpdatedAt") VALUES ($1, $2, 'states', now())`, [uuid(31), uuid(30)]);
+    const setJob = (status: string) => db.query(`UPDATE "ProjectSyncJob" SET status = $1, "leaseToken" = $2, "leaseUntil" = now() WHERE id = $3`, [status, uuid(32), uuid(31)]);
+    for (const status of Object.keys(projectIntegrationCopy.es.jobStatuses)) await expect(setJob(status), status).resolves.toBeDefined();
+    await expect(setJob("OTHER")).rejects.toThrow(/ProjectSyncJob_status_check/);
+
+    await db.query(`INSERT INTO "ProjectKnowledge" (id, "projectId", status, "commitSha", "repositoryFullName", "configurationUpdatedAt", "projectUpdatedAt", narrative, "generationModel", "embeddingModel", "publishedAt")
+      VALUES ($1, $2, 'PUBLISHED', 'c', 'o/r', now(), now(), '{}', 'm', 'e', now())`, [uuid(33), uuid(30)]);
+    await expect(db.query(`UPDATE "ProjectKnowledge" SET status = 'RETIRED' WHERE id = $1`, [uuid(33)])).resolves.toBeDefined();
+    await expect(db.query(`UPDATE "ProjectKnowledge" SET status = 'PUBLISHED', "publishedAt" = NULL WHERE id = $1`, [uuid(33)])).rejects.toThrow(/ProjectKnowledge_check/);
   });
 
   it("enforces single rows, deduplicated opportunities and bounded attachments", async () => {
