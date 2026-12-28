@@ -24,6 +24,9 @@ describe("site media normalization", () => {
     '<!DOCTYPE svg [<!ENTITY x "y">]><svg></svg>',
     '<svg><rect style="fill:url(https://example.com/x)"/></svg>',
     '<html><svg></svg></html>',
+    '<svg><scr<!-- x -->ipt>alert(1)</scr<!-- x -->ipt></svg>',
+    '<svg><!<!-- x -->-- a --></svg>',
+    '<svg><!-- unclosed </svg>',
   ])("rejects unsafe or foreign markup: %s", (source) => {
     expect(() => sanitizeSvg(source)).toThrow(SiteMediaError);
   });
