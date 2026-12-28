@@ -241,8 +241,11 @@ Cada recuperación reconcilia hasta veinte conexiones, priorizando las menos
 sincronizadas, crea como máximo un trabajo periódico por proyecto/día y procesa
 hasta tres trabajos elegibles: empieza otro solo si quedan al menos 150 s de los
 240 s de la ejecución. La respuesta lista el estado de cada trabajo y, si falló, su
-código, para que el log del workflow muestre la causa sin entrar al panel. La rutina
-recupera también
+código, para que el log del workflow muestre la causa sin entrar al panel. Un error de
+Prisma añade su código, como `PERSISTENCE_FAILED:OPERATION_FAILED_PRISMACLIENTKNOWNREQUESTERROR_P2039`.
+La ruta responde 200 aunque un trabajo falle, así que el workflow lee ese resultado: un
+reintento deja un aviso y un trabajo que agotó sus intentos marca la ejecución en rojo.
+La rutina recupera también
 conexiones cuyo primer encolado falló. Los trabajos terminados se conservan treinta
 días para deduplicación; las cuotas caducadas se eliminan automáticamente.
 

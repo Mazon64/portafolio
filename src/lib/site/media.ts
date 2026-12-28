@@ -42,10 +42,27 @@ const forbiddenSvg = [
 ];
 
 export function sanitizeSvg(text: string) {
-  const source = text.replace(/^﻿/, "").replace(/<\?xml[^>]*\?>/i, "").trim();
-  if (!/^(<!--[\s\S]*?-->\s*)*<svg\b[\s\S]*<\/svg>\s*$/i.test(source)) throw new SiteMediaError("Not an SVG document");
+  const source = stripXmlComments(text.replace(/^﻿/, "").replace(/<\?xml[^>]*\?>/i, "")).trim();
+  if (!/^<svg\b/i.test(source) || !/<\/svg>$/i.test(source)) throw new SiteMediaError("Not an SVG document");
   if (forbiddenSvg.some((pattern) => pattern.test(source))) throw new SiteMediaError("Unsafe SVG content");
-  return source.replace(/<!--[\s\S]*?-->/g, "");
+  return source;
+}
+
+// Comments go first, so the checks see exactly what is stored: text split by a comment
+// cannot join into a forbidden tag afterwards. A single linear pass, without a regex
+// that could backtrack on a crafted file.
+function stripXmlComments(text: string) {
+  let result = "";
+  let position = 0;
+  for (let start = text.indexOf("<!--"); start !== -1; start = text.indexOf("<!--", position)) {
+    const end = text.indexOf("-->", start + 4);
+    if (end === -1) throw new SiteMediaError("Not an SVG document");
+    result += text.slice(position, start);
+    position = end + 3;
+  }
+  result += text.slice(position);
+  if (result.includes("<!--")) throw new SiteMediaError("Unsafe SVG content");
+  return result;
 }
 
 async function normalizeSvg(file: Blob): Promise<NormalizedSiteImage> {

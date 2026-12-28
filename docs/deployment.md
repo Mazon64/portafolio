@@ -237,6 +237,12 @@ La App es lo único que da acceso a repositorios privados o de organizaciones:
 El webhook por repositorio (`/api/webhooks/github`, «Secreto del webhook de repositorio»)
 es una alternativa sin App para repositorios públicos; cada endpoint valida solo su propio
 secreto.
+`20261228100000_project_sync_states` es expand-only: amplía dos restricciones para que la
+base acepte los estados que el código ya escribe, `UNCHANGED` en `ProjectSyncJob` y
+`RETIRED` en `ProjectKnowledge`. Mientras falta, una sincronización sin cambios agota sus
+intentos (la ficha publicada no cambia) y no se puede retirar un proyecto cuyo repositorio
+pasó a privado.
+
 El cron de Vercel ejecuta `/api/cron/project-sync` diariamente a las 06:00 UTC.
 El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`;
 su secret de repositorio `PROJECT_SYNC_CRON_SECRET` debe coincidir con `CRON_SECRET`

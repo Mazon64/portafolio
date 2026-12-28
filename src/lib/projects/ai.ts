@@ -23,7 +23,10 @@ export function projectAiFailureCode(error: unknown): string {
   // The error class (TypeError, SyntaxError...) narrows an unexpected failure without
   // exposing its message, which may quote repository or provider content.
   const name = error instanceof Error ? error.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 40) : "";
-  return name && name !== "ERROR" ? `OPERATION_FAILED_${name}` : "OPERATION_FAILED";
+  if (!name || name === "ERROR") return "OPERATION_FAILED";
+  // Prisma's own code (P2028, P2034...) tells a rejected value from a timeout or a conflict.
+  const code = (error as { code?: unknown }).code;
+  return `OPERATION_FAILED_${name}${typeof code === "string" && /^P\d{4}$/.test(code) ? `_${code}` : ""}`;
 }
 
 export function vectorLiteral(vector: number[]) {

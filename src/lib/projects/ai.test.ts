@@ -152,6 +152,8 @@ describe("sync failure codes shown in the panel", () => {
   });
   it("names the class of an unexpected error without its message", () => {
     expect(projectAiFailureCode(new TypeError("Cannot read properties of undefined (reading 'secret')"))).toBe("OPERATION_FAILED_TYPEERROR");
+    expect(projectAiFailureCode(Object.assign(new TypeError("secret"), { name: "PrismaClientKnownRequestError", code: "P2028" }))).toBe("OPERATION_FAILED_PRISMACLIENTKNOWNREQUESTERROR_P2028");
+    expect(projectAiFailureCode(Object.assign(new TypeError("secret"), { code: "secret value" }))).toBe("OPERATION_FAILED_TYPEERROR");
     expect(projectAiFailureCode(new Error("Anything"))).toBe("OPERATION_FAILED");
     expect(projectAiFailureCode("text")).toBe("OPERATION_FAILED");
   });
