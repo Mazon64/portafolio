@@ -423,6 +423,7 @@ Comprueba en Preview y después de cada promoción en Production:
 - `/admin/es/documents` y `/admin/en/documents`, que deben ser legibles y rechazar generación en Preview
 - `/api/health/live`, que debe devolver `204`
 - `/api/health/ready`, que debe devolver `status: ready` y el SHA desplegado
+- `/robots.txt` y `/sitemap.xml`, con la dirección pública del sitio
 - Canonical, alternates, assets, tema y navegación móvil
 
 En Preview confirma que el acceso y la lectura funcionen, y que una mutación responda como deshabilitada. En Production realiza primero una edición reversible, comprueba los dos idiomas y conserva `DIRECT_URL` únicamente dentro de su environment protegido.
