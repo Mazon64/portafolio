@@ -1,10 +1,10 @@
 "use client";
 
-import { SaveIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 
-import { fieldClassName, FormStatus, statusTone } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
+import { fieldClassName } from "@/components/admin/ui";
 import type { AdminAiSettings } from "@/data/admin/ai-settings";
 import type { AdminCopy } from "@/i18n/admin";
 import type { AiProvider } from "@/lib/ai/providers";
@@ -18,20 +18,14 @@ export function AiSettingsForm({ settings, copy, enabled }: { settings: AdminAiS
   const message = state.status === "idle" ? null : copy.status[state.status];
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} {...keepValues(state.status)} className="space-y-6">
       <input type="hidden" name="updatedAt" value={state.updatedAt ?? ""} />
       <div className="grid gap-5 lg:grid-cols-2">
         {aiTasks.map((task) => (
           <TaskFields key={task} task={task} settings={settings} copy={copy} enabled={enabled} />
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={!enabled || pending}>
-          <SaveIcon />
-          {pending ? copy.saving : copy.save}
-        </Button>
-        {message ? <FormStatus tone={statusTone(state.status)} className="flex-1">{message}</FormStatus> : null}
-      </div>
+      <SaveBar label={copy.save} pendingLabel={copy.saving} pending={pending} enabled={enabled} status={state.status} message={message} />
     </form>
   );
 }

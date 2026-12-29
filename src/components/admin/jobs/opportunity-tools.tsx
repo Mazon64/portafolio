@@ -4,6 +4,7 @@ import { LoaderCircleIcon, RefreshCwIcon, SparklesIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
+import { keepValues } from "@/components/admin/keep-form-values";
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { importOpportunityAction, runDiscoveryAction, type DiscoveryState, type ImportState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/actions";
@@ -22,7 +23,7 @@ export function ImportOpportunityForm({ locale }: { locale: Locale }) {
     : state.status in importCopy ? importCopy[state.status as keyof typeof importCopy]
     : copy.status[state.status as keyof typeof copy.status];
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} {...keepValues(state.status)} className="space-y-4">
       <input type="hidden" name="lang" value={locale} />
       <fieldset disabled={pending} className="space-y-4 disabled:opacity-60">
         <label className="block text-sm font-medium">

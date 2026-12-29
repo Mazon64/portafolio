@@ -1,10 +1,10 @@
 "use client";
 
-import { SaveIcon } from "lucide-react";
 import { useActionState } from "react";
 
-import { fieldClassName, FormStatus, statusTone } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
+import { fieldClassName } from "@/components/admin/ui";
 import type { AdminProfile } from "@/data/admin/profile";
 import type { AdminCopy } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
@@ -62,7 +62,7 @@ export function ProfileForm({
   }[state.status];
 
   return (
-    <form action={action} className="min-w-0 space-y-8">
+    <form action={action} {...keepValues(state.status)} className="min-w-0 space-y-6">
       <input type="hidden" name="uiLocale" value={locale} />
       <input
         type="hidden"
@@ -104,7 +104,7 @@ export function ProfileForm({
         </div>
       </fieldset>
 
-      <div className="grid gap-8 2xl:grid-cols-2">
+      <div className="grid gap-6 2xl:grid-cols-2">
         <LanguageFields
           heading={copy.spanish}
           titleLabel={copy.titleEs}
@@ -125,12 +125,7 @@ export function ProfileForm({
         />
       </div>
 
-      {statusMessage ? <FormStatus tone={statusTone(state.status)}>{statusMessage}</FormStatus> : null}
-
-      <Button type="submit" size="lg" disabled={!enabled || pending}>
-        <SaveIcon />
-        {pending ? copy.saving : copy.save}
-      </Button>
+      <SaveBar label={copy.save} pendingLabel={copy.saving} pending={pending} enabled={enabled} status={state.status} message={statusMessage} />
     </form>
   );
 }

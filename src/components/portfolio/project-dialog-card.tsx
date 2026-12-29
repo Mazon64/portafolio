@@ -15,6 +15,9 @@ import type { PublicProjectExtras } from "@/data/project-knowledge";
 import type { ProjectCopy } from "./projects-section";
 import { useSiteChat } from "@/components/chat/site-chat-context";
 
+// The dialog lists them all; the card stays readable at a glance.
+const CARD_TECHNOLOGIES = 8;
+
 export function ProjectDialogCard({ project, extra, copy, locale }: { project: ProjectDto; extra?: PublicProjectExtras; copy: ProjectCopy; locale: Locale }) {
   const labels = projectIntegrationCopy[locale];
   const atlas = projectAtlasCopy[locale];
@@ -34,34 +37,33 @@ export function ProjectDialogCard({ project, extra, copy, locale }: { project: P
     followLink(); window.addEventListener("hashchange", followLink);
     return () => window.removeEventListener("hashchange", followLink);
   }, [project.slug, setViewedProject]);
-  return <article id={`project-${project.slug}`}>
+  return <article id={`project-${project.slug}`} className="reveal scroll-mt-24">
     <Dialog.Root open={open} onOpenChange={(open, details) => {
       if (!open && details.reason === "escape-key" && chat.open) { details.cancel(); chat.setOpen(false); return; }
       chat.setProject(open ? project.slug : null);
       setOpen(open);
       if (!open && window.location.hash === `#project-${project.slug}`) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     }}>
-      <Dialog.Trigger aria-label={`${labels.openProject} ${project.name}`} className="group grid w-full cursor-pointer overflow-hidden rounded-3xl border border-border bg-card text-left shadow-sm transition hover:border-foreground/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="flex min-h-64 flex-col p-6 sm:p-8">
-          <span className="mb-6 text-xs uppercase tracking-[0.2em] text-muted-foreground">{atlas.atlas}</span>
-          <span className="flex items-start justify-between gap-4"><span role="heading" aria-level={3} className="font-heading text-3xl font-semibold tracking-[-0.04em]">{project.name}</span><ArrowUpRightIcon aria-hidden="true" className="mt-1 size-5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" /></span>
-          <span className="mt-4 block leading-7 text-muted-foreground">{project.summary}</span>
-          <span className="mt-5 flex flex-wrap gap-2">{project.techStack.map((technology) => <span key={technology} className="rounded-lg bg-muted/60 px-3 py-1.5 text-xs">{technology}</span>)}</span>
-          {areas.length > 0 && <span className="mt-6 grid gap-3 border-t border-border pt-5 sm:grid-cols-3">{areas.map((key, index) => <span key={key} className="text-xs text-muted-foreground"><span className="mr-2 font-mono">0{index + 1}</span>{atlas[key]}</span>)}</span>}
-          <span className="mt-auto block pt-6">
-            {project.statusVisible !== false && <span className="mb-3 block text-xs text-muted-foreground">{copy.statuses[projectStatus]}</span>}
-            {progress != null && <><span className="mb-2 flex justify-between text-xs"><span>{labels.milestoneScope}</span><span>{progress}%</span></span><span role="progressbar" aria-label={labels.milestoneScope} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-emerald-500" style={{ width: `${progress}%` }} /></span></>}
-            <span className="mt-4 block text-xs font-medium">{atlas.explore}</span>
-          </span>
+      <Dialog.Trigger data-glow aria-label={`${labels.openProject} ${project.name}`} className="glow group grid w-full cursor-pointer overflow-hidden rounded-3xl border border-border bg-card text-left shadow-sm transition-[border-color,box-shadow,translate] duration-500 ease-swift hover:-translate-y-1 hover:border-foreground/35 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:translate-none lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <span className="flex flex-col p-6 sm:p-9 lg:p-11">
+          <span className="flex items-center justify-between gap-4 text-xs text-muted-foreground"><span className="uppercase tracking-[0.2em]">{atlas.atlas}</span>{project.statusVisible !== false && <span className="shrink-0 rounded-full border border-border px-3 py-1">{copy.statuses[projectStatus]}</span>}</span>
+          <span role="heading" aria-level={3} className="mt-8 block text-balance font-heading text-3xl font-semibold tracking-[-0.045em] sm:text-4xl lg:text-5xl">{project.name}</span>
+          <span className="mt-5 block max-w-2xl text-pretty leading-7 text-muted-foreground">{project.summary}</span>
+          <span className="mt-7 flex flex-wrap gap-2">{project.techStack.slice(0, CARD_TECHNOLOGIES).map((technology) => <span key={technology} className="rounded-full bg-muted px-3 py-1.5 text-xs">{technology}</span>)}{project.techStack.length > CARD_TECHNOLOGIES && <span className="px-2 py-1.5 text-xs text-muted-foreground">+{project.techStack.length - CARD_TECHNOLOGIES}</span>}</span>
+          <span className="mt-auto flex items-center gap-3 pt-9 text-sm font-medium"><span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full border border-foreground/25 transition-colors duration-300 group-hover:border-foreground group-hover:bg-foreground group-hover:text-background"><ArrowUpRightIcon className="size-5 transition-transform duration-500 ease-swift group-hover:rotate-45" /></span>{atlas.explore}</span>
         </span>
+        {(areas.length > 0 || progress != null) && <span className="flex flex-col justify-between gap-8 border-t border-border bg-muted/40 p-6 sm:p-9 lg:border-t-0 lg:border-l lg:p-11">
+          {areas.length > 0 && <span className="block divide-y divide-border">{areas.map((key, index) => <span key={key} className="flex items-baseline gap-5 py-4 font-heading text-lg font-medium first:pt-0"><span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>{atlas[key]}</span>)}</span>}
+          {progress != null && <span className="mt-auto block"><span className="mb-3 flex items-end justify-between gap-4 text-sm text-muted-foreground"><span>{labels.milestoneScope}</span><span className="font-heading text-4xl font-semibold tracking-[-0.04em] text-foreground tabular-nums">{progress}%</span></span><span role="progressbar" aria-label={labels.milestoneScope} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="block h-1.5 overflow-clip rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} /></span></span>}
+        </span>}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center text-foreground outline-none">
-          <div className="pointer-events-auto flex h-full w-full flex-col overflow-hidden bg-background shadow-2xl sm:h-[90dvh] sm:max-h-[64rem] sm:w-[min(76rem,calc(100vw-3rem))] sm:rounded-3xl sm:border sm:border-border">
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Popup className="dialog-phase pointer-events-none fixed inset-0 z-[70] flex items-center justify-center text-foreground outline-none">
+          <div className="dialog-window pointer-events-auto flex h-full w-full flex-col overflow-hidden bg-background shadow-2xl sm:h-[90dvh] sm:max-h-[64rem] sm:w-[min(76rem,calc(100vw-3rem))] sm:rounded-3xl sm:border sm:border-border">
           <div className="z-10 flex shrink-0 items-start justify-between gap-4 border-b border-border bg-background/95 p-5 backdrop-blur sm:px-8">
             <div><p className="mb-1 text-[0.65rem] uppercase tracking-[0.2em] text-muted-foreground">{atlas.atlas}</p><Dialog.Title className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">{project.name}</Dialog.Title>{project.statusVisible !== false && <p className="mt-2 text-xs text-muted-foreground">{copy.statuses[projectStatus]}</p>}</div>
-            <Dialog.Close render={<Button variant="ghost" size="icon" />} aria-label={labels.closeModal}><XIcon aria-hidden="true" /></Dialog.Close>
+            <Dialog.Close render={<Button variant="ghost" size="icon" className="size-11 rounded-full" />} aria-label={labels.closeModal}><XIcon aria-hidden="true" /></Dialog.Close>
           </div>
           <div data-project-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 pb-24 sm:p-8 sm:pb-24">
             <Dialog.Description className="max-w-4xl font-heading text-2xl leading-relaxed tracking-tight sm:text-3xl">{project.summary}</Dialog.Description>
@@ -105,10 +107,10 @@ function TextBlock({ title, text }: { title: string; text: string }) {
 function RepositoryImage({ asset, locale }: { asset: RepositoryAsset; locale: Locale }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="flex min-h-32 items-center justify-center p-4 text-sm text-muted-foreground">{projectIntegrationCopy[locale].imageUnavailable}</span>;
-  return <Image src={asset.url} alt={asset.alt[locale]} unoptimized={asset.analysisPolicy === "disclosure"} width={asset.width ?? 1280} height={asset.height ?? 800} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" onError={() => setFailed(true)} className="aspect-[16/10] w-full rounded-xl object-contain" />;
+  return <Image src={asset.url} alt={asset.alt[locale]} unoptimized={asset.analysisPolicy === "disclosure"} width={asset.width ?? 1280} height={asset.height ?? 800} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" onError={() => setFailed(true)} className="aspect-[16/10] w-full rounded-xl object-contain transition-transform duration-700 ease-swift group-hover:scale-[1.03]" />;
 }
 
 function StoryImage({ asset, locale }: { asset: RepositoryAsset; locale: Locale }) {
   const labels = projectIntegrationCopy[locale];
-  return <figure className="overflow-hidden rounded-2xl border border-border bg-muted/20"><a href={asset.url} target="_blank" rel="noreferrer" className="group relative block p-2" aria-label={`${labels.viewImage}: ${asset.alt[locale]}`}><RepositoryImage asset={asset} locale={locale} /><span className="absolute top-4 right-4 rounded-full border border-border bg-background/90 p-2 shadow-sm"><ArrowUpRightIcon className="size-4" aria-hidden="true" /></span></a><figcaption className="border-t border-border px-4 py-3 text-sm leading-6 text-muted-foreground"><span className="mr-2 text-xs font-semibold uppercase tracking-wide">{labels.categories[asset.category]}</span>{asset.caption[locale]}</figcaption></figure>;
+  return <figure className="overflow-hidden rounded-2xl border border-border bg-muted/20"><a href={asset.url} target="_blank" rel="noreferrer" className="group relative block overflow-hidden p-2" aria-label={`${labels.viewImage}: ${asset.alt[locale]}`}><RepositoryImage asset={asset} locale={locale} /><span className="absolute top-4 right-4 rounded-full border border-border bg-background/90 p-2 shadow-sm"><ArrowUpRightIcon className="size-4" aria-hidden="true" /></span></a><figcaption className="border-t border-border px-4 py-3 text-sm leading-6 text-muted-foreground"><span className="mr-2 text-xs font-semibold uppercase tracking-wide">{labels.categories[asset.category]}</span>{asset.caption[locale]}</figcaption></figure>;
 }

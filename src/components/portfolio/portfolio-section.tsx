@@ -7,36 +7,32 @@ type PortfolioSectionProps = {
     title: string;
   };
   children: ReactNode;
-  className?: string;
-  flushBottom?: boolean;
+  // "split" keeps the title in view beside text; "stacked" gives the content the full width.
+  layout?: "stacked" | "split";
 };
 
 export function PortfolioSection({
   id,
   copy,
   children,
-  className = "",
-  flushBottom = false,
+  layout = "stacked",
 }: PortfolioSectionProps) {
+  const split = layout === "split";
   return (
-    <section
-      id={id}
-      className={`scroll-mt-16 border-b border-border ${className}`}
-    >
+    <section id={id} className="scroll-mt-16 border-t border-border">
       <div
-        className={`mx-auto w-full max-w-[96rem] px-5 pt-16 sm:px-8 sm:pt-24 lg:px-12 ${flushBottom ? "pb-0" : "pb-16 sm:pb-24"}`}
+        className={`mx-auto w-full max-w-[96rem] px-5 py-20 sm:px-8 sm:py-28 lg:px-12 ${split ? "grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16" : ""}`}
       >
-        <div className="grid gap-5 md:grid-cols-[minmax(5rem,0.18fr)_minmax(0,1.82fr)] md:gap-8">
-          <span className="font-mono text-xs text-muted-foreground">
+        <header className={`reveal ${split ? "lg:sticky lg:top-28 lg:self-start" : "mb-12"}`}>
+          <span className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
             /{copy.number}
+            <span aria-hidden="true" className="h-px w-12 bg-border" />
           </span>
-          <div>
-            <h2 className="max-w-3xl font-heading text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
-              {copy.title}
-            </h2>
-          </div>
-        </div>
-        <div className="mt-12">{children}</div>
+          <h2 className="mt-5 text-balance font-heading text-4xl font-semibold tracking-[-0.045em] sm:text-5xl lg:text-6xl">
+            {copy.title}
+          </h2>
+        </header>
+        <div className="min-w-0">{children}</div>
       </div>
     </section>
   );

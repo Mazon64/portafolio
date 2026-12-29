@@ -1,12 +1,12 @@
 "use client";
 
-import { SaveIcon } from "lucide-react";
 import Image from "next/image";
 import { useActionState, useState } from "react";
 
-import { fieldClassName, FormStatus, SectionCard, statusTone } from "@/components/admin/ui";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
+import { fieldClassName, SectionCard } from "@/components/admin/ui";
 import { BrandMark } from "@/components/brand";
-import { Button } from "@/components/ui/button";
 import type { AdminSiteSettings } from "@/data/admin/site";
 import type { AdminCopy } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
@@ -68,11 +68,11 @@ export function AppearanceForm({
   );
 
   return (
-    <form action={action} onChange={onChange} className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <form action={action} {...keepValues(state.status)} onChange={onChange} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <input type="hidden" name="uiLocale" value={locale} />
       <input type="hidden" name="updatedAt" value={state.updatedAt ?? ""} />
 
-      <div className="min-w-0 space-y-8">
+      <div className="min-w-0 space-y-6">
         <SectionCard id="identity" title={copy.identityTitle} description={copy.identityDescription}>
           <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_8rem]">
             {field("brandName", copy.brandName, { hint: copy.brandNameHint, maxLength: siteTextLimits.brandName })}
@@ -125,13 +125,7 @@ export function AppearanceForm({
           </div>
         </SectionCard>
 
-        <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-background/90 p-4 shadow-lg backdrop-blur">
-          <Button type="submit" size="lg" disabled={!enabled || pending}>
-            <SaveIcon />
-            {pending ? copy.saving : copy.save}
-          </Button>
-          {message ? <FormStatus tone={statusTone(state.status)} className="flex-1">{message}</FormStatus> : null}
-        </div>
+        <SaveBar label={copy.save} pendingLabel={copy.saving} pending={pending} enabled={enabled} status={state.status} message={message} />
       </div>
 
       <aside className="xl:sticky xl:top-8 xl:self-start" aria-label={copy.preview}>

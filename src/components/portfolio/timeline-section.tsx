@@ -18,34 +18,37 @@ export function TimelineSection({
   locale: Locale;
 }) {
   return (
-    <ol className="divide-y divide-border border-y border-border">
-      {items.map((item) => (
-        <li
-          key={item.key}
-          className="grid gap-5 py-8 md:grid-cols-[minmax(10rem,0.45fr)_minmax(0,1.55fr)]"
-        >
-          <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">
-            <time dateTime={item.startDate}>
-              {formatMonthYear(item.startDate, locale)}
-            </time>
-            <span aria-hidden="true"> - </span>
-            {item.endDate ? (
-              <time dateTime={item.endDate}>
-                {formatMonthYear(item.endDate, locale)}
+    <ol className="space-y-14">
+      {items.map((item, index) => (
+        <li key={item.key} className="relative pl-9 sm:pl-12">
+          <span aria-hidden="true" className={`absolute top-3 left-[5px] w-px bg-border ${index < items.length - 1 ? "-bottom-16" : "bottom-0"}`} />
+          <span aria-hidden="true" className={`grow-y absolute top-3 left-[5px] w-px origin-top bg-foreground/60 ${index < items.length - 1 ? "-bottom-16" : "bottom-0"}`} />
+          <span
+            aria-hidden="true"
+            className={`absolute top-1 left-0 size-[11px] rounded-full border-2 border-foreground ring-4 ring-background ${item.endDate ? "bg-background" : "bg-foreground"}`}
+          />
+          <div className="reveal">
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">
+              <time dateTime={item.startDate}>
+                {formatMonthYear(item.startDate, locale)}
               </time>
-            ) : (
-              <span>{getPresentLabel(locale)}</span>
-            )}
-          </p>
-          <div>
-            <h3 className="font-heading text-2xl font-semibold tracking-[-0.03em]">
+              <span aria-hidden="true"> - </span>
+              {item.endDate ? (
+                <time dateTime={item.endDate}>
+                  {formatMonthYear(item.endDate, locale)}
+                </time>
+              ) : (
+                <span className="font-semibold text-foreground">{getPresentLabel(locale)}</span>
+              )}
+            </p>
+            <h3 className="mt-4 text-balance font-heading text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
               {item.title}
             </h3>
-            <p className="mt-1 text-sm font-medium text-muted-foreground">
+            <p className="mt-2 font-medium text-muted-foreground">
               {item.subtitle}
             </p>
             {item.description && (
-              <p className="mt-5 max-w-2xl leading-7 text-muted-foreground">
+              <p className="mt-5 max-w-2xl text-pretty leading-7 text-muted-foreground">
                 {item.description}
               </p>
             )}

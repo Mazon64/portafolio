@@ -3,7 +3,8 @@ import Link from "next/link";
 import { formatDate } from "@/components/admin/jobs/job-ui";
 import { SearchProfileForm, SourceForm } from "@/components/admin/jobs/search-forms";
 import { Badge, SectionCard } from "@/components/admin/ui";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { buttonVariants } from "@/components/ui/button";
 import { listJobSources, readJobSearchProfile } from "@/data/jobs";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
@@ -35,12 +36,12 @@ export default async function JobSearchSettingsPage({ params }: { params: Promis
                     <input type="hidden" name="lang" value={lang} />
                     <input type="hidden" name="id" value={source.id} />
                     <input type="hidden" name="enabled" value={String(!source.enabled)} />
-                    <Button type="submit" size="sm" variant="outline">{source.enabled ? s.pause : s.resume}</Button>
+                    <SubmitButton size="sm" variant="outline">{source.enabled ? s.pause : s.resume}</SubmitButton>
                   </form>
                   <form action={deleteSourceAction}>
                     <input type="hidden" name="lang" value={lang} />
                     <input type="hidden" name="id" value={source.id} />
-                    <Button type="submit" size="sm" variant="ghost">{s.remove}</Button>
+                    <SubmitButton size="sm" variant="ghost">{s.remove}</SubmitButton>
                   </form>
                 </div>
               </li>

@@ -1,9 +1,10 @@
-import { ArrowUpRightIcon, BriefcaseBusinessIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ArrowUpRightIcon, BriefcaseBusinessIcon, SearchIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 
-import { EmptyState, SectionCard, fieldClassName } from "@/components/admin/ui";
-import { formatDate, Meta, ScoreBadge } from "@/components/admin/jobs/job-ui";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { EmptyState, SectionCard, fieldButtonClassName, fieldClassName } from "@/components/admin/ui";
+import { formatDate, Meta, ScoreRing } from "@/components/admin/jobs/job-ui";
 import { ImportOpportunityForm, RunDiscoveryForm } from "@/components/admin/jobs/opportunity-tools";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { listOpportunities, type OpportunitySummary } from "@/data/jobs";
@@ -28,27 +29,27 @@ export default async function OpportunitiesPage({ params, searchParams }: { para
   const pageHref = (page: number) => `?${new URLSearchParams({ status: filters.status, q: filters.q, min: String(filters.min), page: String(page) })}`;
 
   return (
-    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-5">
-        <form className="flex flex-wrap items-end gap-3 rounded-2xl border border-border p-4" aria-label={copy.opportunities.filters}>
-          <label className="min-w-48 flex-1 text-sm font-medium">
+        <form className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]" aria-label={copy.opportunities.filters}>
+          <label className="col-span-full text-sm font-medium 2xl:col-span-1">
             <span className="sr-only">{copy.opportunities.query}</span>
-            <input name="q" defaultValue={filters.q} placeholder={copy.opportunities.query} className={`${fieldClassName} mt-0`} />
+            <input name="q" defaultValue={filters.q} placeholder={copy.opportunities.query} className={`${fieldClassName} mt-0!`} />
           </label>
           <label className="text-sm font-medium">
             <span className="sr-only">{copy.detail.status}</span>
-            <select name="status" defaultValue={filters.status} className={`${fieldClassName} mt-0`}>
+            <select name="status" defaultValue={filters.status} className={`${fieldClassName} mt-0!`}>
               {(["open", ...opportunityStatuses] as const).map((status) => <option key={status} value={status}>{copy.opportunityStatuses[status]}</option>)}
             </select>
           </label>
           <label className="text-sm font-medium">
             <span className="sr-only">{copy.opportunities.minScore}</span>
-            <select name="min" defaultValue={String(filters.min)} className={`${fieldClassName} mt-0`}>
+            <select name="min" defaultValue={String(filters.min)} className={`${fieldClassName} mt-0!`}>
               <option value="0">{copy.opportunities.minScore}: {copy.opportunities.any}</option>
               {[50, 65, 75, 85].map((value) => <option key={value} value={value}>{copy.opportunities.minScore}: {value}+</option>)}
             </select>
           </label>
-          <Button type="submit" variant="outline">{copy.opportunities.apply}</Button>
+          <Button type="submit" variant="outline" className={`${fieldButtonClassName} col-span-2 sm:col-span-1`}><SearchIcon />{copy.opportunities.apply}</Button>
         </form>
 
         {result.items.length === 0 ? (
@@ -68,7 +69,7 @@ export default async function OpportunitiesPage({ params, searchParams }: { para
         ) : null}
       </div>
 
-      <aside className="space-y-6 xl:sticky xl:top-6">
+      <aside className="space-y-4 xl:sticky xl:top-6">
         <SectionCard title={copy.opportunities.importTitle} description={copy.opportunities.importDescription}>
           <ImportOpportunityForm locale={lang} />
         </SectionCard>
@@ -82,9 +83,9 @@ export default async function OpportunitiesPage({ params, searchParams }: { para
 
 function OpportunityCard({ item, locale, copy }: { item: OpportunitySummary; locale: Locale; copy: AdminCopy["jobs"] }) {
   return (
-    <li className="rounded-2xl border border-border bg-card p-5">
+    <li className="rounded-2xl border border-border bg-card p-4 transition-[border-color,opacity] duration-300 hover:border-foreground/30 has-data-pending:opacity-60 sm:p-5">
       <div className="flex items-start gap-4">
-        <ScoreBadge score={item.match?.score} label={copy.opportunities.notScored} />
+        <ScoreRing score={item.match?.score} label={copy.opportunities.notScored} />
         <div className="min-w-0 flex-1">
           <Link href={`/admin/${locale}/jobs/opportunities/${item.id}`} className="font-semibold tracking-[-0.01em] hover:underline">
             {item.title}
@@ -101,7 +102,7 @@ function OpportunityCard({ item, locale, copy }: { item: OpportunitySummary; loc
               <form action={prepareApplicationAction}>
                 <input type="hidden" name="lang" value={locale} />
                 <input type="hidden" name="id" value={item.id} />
-                <Button type="submit" size="sm">{copy.opportunities.prepare}</Button>
+                <SubmitButton size="sm">{copy.opportunities.prepare}</SubmitButton>
               </form>
             )}
             {item.status !== "saved" && item.status !== "applied" ? <StatusButton id={item.id} locale={locale} status="saved" label={copy.opportunities.save} /> : null}
@@ -126,7 +127,7 @@ function StatusButton({ id, locale, status, label }: { id: string; locale: Local
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="status" value={status} />
-      <Button type="submit" size="sm" variant="outline">{label}</Button>
+      <SubmitButton size="sm" variant="outline">{label}</SubmitButton>
     </form>
   );
 }

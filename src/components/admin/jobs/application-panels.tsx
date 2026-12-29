@@ -4,6 +4,7 @@ import { CheckIcon, CopyIcon, LinkIcon, LoaderCircleIcon, MailIcon, SaveIcon, Se
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { keepValues } from "@/components/admin/keep-form-values";
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,7 +73,7 @@ export function OverviewForm({ locale, application }: {
   useRefreshOn(["success"], state.status);
   const d = copy.detail;
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} {...keepValues(state.status)} className="space-y-4">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="id" value={application.id} />
       <input type="hidden" name="updatedAt" value={state.version ?? application.updatedAt} />
@@ -101,8 +102,8 @@ export function OverviewForm({ locale, application }: {
           {d.nextFollowUp}
           <input type="date" name="nextFollowUpAt" defaultValue={application.nextFollowUpAt?.slice(0, 10) ?? ""} className={fieldClassName} />
         </label>
-        <label className="text-sm font-medium">{copy.applications.contactName}<input name="contactName" defaultValue={application.contactName ?? ""} className={fieldClassName} /></label>
-        <label className="text-sm font-medium">{copy.applications.contactEmail}<input name="contactEmail" type="email" defaultValue={application.contactEmail ?? ""} className={fieldClassName} /></label>
+        <label className="text-sm font-medium sm:col-span-2">{copy.applications.contactName}<input name="contactName" defaultValue={application.contactName ?? ""} className={fieldClassName} /></label>
+        <label className="text-sm font-medium sm:col-span-2">{copy.applications.contactEmail}<input name="contactEmail" type="email" defaultValue={application.contactEmail ?? ""} className={fieldClassName} /></label>
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>{pending ? <LoaderCircleIcon className="animate-spin" /> : <SaveIcon />}{pending ? d.saving : d.save}</Button>
@@ -121,7 +122,7 @@ export function NoteForm({ locale, applicationId }: { locale: Locale; applicatio
     return result;
   }, { status: "idle" });
   return (
-    <form ref={form} action={action} className="space-y-3">
+    <form ref={form} action={action} {...keepValues(state.status)} className="space-y-3">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="id" value={applicationId} />
       <label className="block text-sm font-medium">
@@ -141,7 +142,7 @@ export function ShareLinkCreator({ locale, applicationId, artifacts, defaultDays
   if (!artifacts.length) return null;
   return (
     <div className="space-y-3">
-      <form action={action} className="flex flex-wrap items-end gap-3">
+      <form action={action} {...keepValues(state.status)} className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="lang" value={locale} />
         <input type="hidden" name="applicationId" value={applicationId} />
         <label className="min-w-40 flex-1 text-sm font-medium">
@@ -178,7 +179,7 @@ export function GenerateDocumentsPanel({ locale, documentsCopy, applicationId, d
   const d = copy.detail;
   return (
     <div>
-      <form action={action} className="space-y-3">
+      <form action={action} {...keepValues(state.status)} className="space-y-3">
         <input type="hidden" name="lang" value={locale} />
         <input type="hidden" name="applicationId" value={applicationId} />
         <fieldset disabled={pending || !enabled} className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)] disabled:opacity-60">
@@ -208,7 +209,7 @@ export function TextDocumentPanel({ locale, applicationId, defaultLocale, enable
   const draft = state.draft && state.draft.draftId !== dismissed ? state.draft : null;
   return (
     <div>
-      <form action={action} className="space-y-3">
+      <form action={action} {...keepValues(state.status)} className="space-y-3">
         <input type="hidden" name="lang" value={locale} />
         <input type="hidden" name="applicationId" value={applicationId} />
         <fieldset disabled={pending || !enabled} className="grid gap-3 sm:grid-cols-3 disabled:opacity-60">
@@ -273,7 +274,7 @@ function TextDraftEditor({ locale, copy, draft, onDiscard }: { locale: Locale; c
     proof: draft.proof,
   };
   return (
-    <form action={action} className="mt-6 space-y-4 border-t border-border pt-6">
+    <form action={action} {...keepValues(state.status)} className="mt-6 space-y-4 border-t border-border pt-6">
       {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-4">
         <p className="font-semibold">{d.draftTitle}</p>
@@ -391,7 +392,7 @@ function EmailForm({ locale, copy, context }: { locale: Locale; copy: JobsCopy; 
   ].filter(Boolean) as string[];
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} {...keepValues(state.status)} className="space-y-5">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="applicationId" value={context.applicationId} />
       <input type="hidden" name="updatedAt" value={context.updatedAt} />
@@ -473,7 +474,7 @@ function ManualForm({ locale, copy, context }: { locale: Locale; copy: JobsCopy;
   if (state.status === "marked") return <FormStatus tone="success">{d.sendStatus.marked}</FormStatus>;
   const channel = context.defaultChannel && context.defaultChannel !== "email" ? context.defaultChannel : "portal";
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} {...keepValues(state.status)} className="space-y-5">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="applicationId" value={context.applicationId} />
       <input type="hidden" name="updatedAt" value={context.updatedAt} />

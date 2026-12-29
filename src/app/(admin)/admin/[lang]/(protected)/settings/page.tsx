@@ -1,6 +1,7 @@
 import { HelpTip } from "@/components/admin/help-tip";
+import { SectionNav } from "@/components/admin/section-nav";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Badge, FormStatus, PageHeader, SectionCard } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
 import { getSiteUrl, isCmsWriteEnabled } from "@/config/env";
 import { listAccessTokens } from "@/data/access-tokens";
 import { getAdminAiSettings } from "@/data/admin/ai-settings";
@@ -89,14 +90,10 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
   ] as const;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader eyebrow={settings.eyebrow} title={settings.title} description={settings.description} />
 
-      <nav aria-label={settings.title} className="flex flex-wrap gap-2">
-        {navigation.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="rounded-full border border-border px-3 py-1 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground">{label}</a>
-        ))}
-      </nav>
+      <SectionNav label={settings.title} items={navigation.map(([id, label]) => ({ id, label }))} />
 
       {!writable ? <FormStatus tone="warning">{platform.modules.writesOff}</FormStatus> : null}
       {missingBasics.length ? (
@@ -179,7 +176,7 @@ ${alerts.digestTime.replace("{time}", digestTime)}`}>
                     {!token.revokedAt ? (
                       <form action={revokeTokenAction}>
                         <input type="hidden" name="id" value={token.id} />
-                        <Button type="submit" size="sm" variant="ghost">{mcp.revoke}</Button>
+                        <SubmitButton size="sm" variant="ghost">{mcp.revoke}</SubmitButton>
                       </form>
                     ) : null}
                   </li>

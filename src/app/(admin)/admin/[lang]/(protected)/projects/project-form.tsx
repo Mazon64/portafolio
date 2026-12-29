@@ -1,15 +1,16 @@
 "use client";
 
-import { SaveIcon } from "lucide-react";
 import { useActionState, useEffect, useEffectEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
+import { fieldClassName } from "@/components/admin/ui";
 import { DeleteForm } from "@/components/admin/delete-form";
 import type { AdminProject } from "@/data/admin/projects";
 import type { AdminCopy } from "@/i18n/admin";
 import { type ProjectActionState, deleteProjectAction, saveProjectAction } from "./actions";
 
-const fieldClass = "mt-2 w-full rounded-lg border border-input bg-background px-3 py-2 outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 read-only:bg-muted/40";
+const fieldClass = fieldClassName;
 const emptyProject: AdminProject = { id: "", updatedAt: "", slug: "", repositoryFullName: "", demoUrl: "", repositoryUrl: "", techStack: "", showOnPortfolio: true, showOnCv: false, order: 0, status: "PLANNED", progressPct: 0, es: { name: "", summary: "", detailedInfo: "" }, en: { name: "", summary: "", detailedInfo: "" } };
 const initialProjectState: ProjectActionState = { status: "idle" };
 
@@ -18,8 +19,8 @@ export function ProjectForm({ project = emptyProject, copy, onCreated }: { proje
   const router = useRouter();
   const finishCreate = useEffectEvent(() => { onCreated?.(); router.refresh(); });
   useEffect(() => { if (!project.id && state.status === "success") finishCreate(); }, [project.id, state.status]);
-  return <div className="rounded-3xl border border-border bg-card p-6">
-    <form action={action} className="space-y-6">
+  return <div>
+    <form action={action} {...keepValues(state.status)} className="space-y-6">
       <input type="hidden" name="id" value={state.id ?? project.id} />
       <input type="hidden" name="updatedAt" value={state.updatedAt ?? project.updatedAt} />
       {project.integrationManaged && <p className="text-sm text-muted-foreground">{copy.integrationManaged}</p>}
@@ -36,8 +37,7 @@ export function ProjectForm({ project = emptyProject, copy, onCreated }: { proje
         <Check name="showOnCv" label={copy.cv} checked={project.showOnCv} />
       </div>
       <div className="grid gap-5 xl:grid-cols-2"><Translation prefix="es" value={project.es} copy={copy} /><Translation prefix="en" value={project.en} copy={copy} /></div>
-      {state.status !== "idle" && <p className="text-sm text-muted-foreground">{copy.actionStatus[state.status]}</p>}
-      <Button type="submit" disabled={pending}><SaveIcon />{pending ? copy.saving : copy.save}</Button>
+      <SaveBar label={copy.save} pendingLabel={copy.saving} pending={pending} status={state.status} message={state.status === "idle" ? null : copy.actionStatus[state.status]} />
     </form>
     {project.id && <DeleteForm action={deleteProjectAction} id={state.id ?? project.id} updatedAt={state.updatedAt ?? project.updatedAt} label={copy.remove} confirmText={copy.confirmDelete} messages={copy.deleteStatus} />}
   </div>;
@@ -52,7 +52,7 @@ function Field({ name, label, value, type = "text", required = true, readOnly = 
   return <label className="text-sm font-medium">{label}<input name={name} className={fieldClass} type={type} defaultValue={value} required={required} readOnly={readOnly} min={type === "number" ? 0 : undefined} max={name === "progressPct" ? 100 : undefined} /></label>;
 }
 function Check({ name, label, checked }: { name: string; label: string; checked: boolean }) {
-  return <label className="flex items-center gap-3 self-end rounded-lg border border-border px-3 py-2 text-sm font-medium"><input name={name} type="checkbox" defaultChecked={checked} />{label}</label>;
+  return <label className="flex items-center gap-3 self-end rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium"><input name={name} type="checkbox" defaultChecked={checked} />{label}</label>;
 }
 function Translation({ prefix, value, copy }: { prefix: "es" | "en"; value: AdminProject["es"]; copy: AdminCopy["projects"] }) {
   return <fieldset className="space-y-4 rounded-2xl border border-border p-5">

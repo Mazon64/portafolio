@@ -34,7 +34,7 @@ export function LocaleSwitcher({ locale, labels }: LocaleSwitcherProps) {
         render={
           <Button
             variant="ghost"
-            size="sm"
+            size="lg"
             aria-label={`${labels.language}: ${locale.toUpperCase()}`}
           />
         }

@@ -12,6 +12,8 @@ import type { Locale } from "@/i18n/config";
 import type { ChatInput, ChatSessionDto, ChatTurnDto } from "@/lib/chat/schemas";
 import { useSiteChat } from "./site-chat-context";
 import { chatCitations } from "@/lib/chat/citations";
+import { withThemeTransition } from "@/lib/theme-transition";
+import { usePresence } from "@/lib/use-presence";
 
 export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: string }) {
   const copy = useMemo(() => chatCopyFor(locale, ownerName), [locale, ownerName]);
@@ -27,6 +29,7 @@ export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: s
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const present = usePresence(chat.open, panel);
   const previouslyOpen = useRef(false);
   const inFlight = useRef(false);
   const generation = useRef(0);
@@ -102,7 +105,7 @@ export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: s
     void send({ conversationId: session.conversation.id, requestId: turn.requestId, message: user.content, locale: turn.locale, context: turn.context });
   }
   const content = <div data-print-hidden id="chat" onKeyDown={(event) => { if (event.key === "Escape" && chat.open) { event.stopPropagation(); chat.setOpen(false); } }} className="fixed right-4 bottom-4 z-[70] print:hidden sm:right-6 sm:bottom-6">
-    {chat.open && <section ref={panel} role="region" aria-label={copy.title} className="absolute right-0 bottom-20 flex h-[min(40rem,calc(100dvh-8rem))] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background text-foreground shadow-2xl 2xl:w-[30rem]">
+    {present && <section ref={panel} role="region" aria-label={copy.title} inert={!chat.open} className={`${chat.open ? "panel-in" : "panel-out"} origin-bottom-right absolute right-0 bottom-20 flex h-[min(40rem,calc(100dvh-8rem))] w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background text-foreground shadow-2xl 2xl:w-[30rem]`}>
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
         <div><h2 className="text-sm font-semibold">{copy.title}</h2><p className="text-xs text-muted-foreground">{copy.subtitle}</p></div>
         <div className="flex gap-1">
@@ -121,7 +124,7 @@ export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: s
         {session?.conversation && !restart && <>
           {session.nextCursor && <Button size="sm" variant="ghost" onClick={() => void load(session.nextCursor!)}>{copy.older}</Button>}
           {!session.turns.length && <p className="text-sm leading-6 text-muted-foreground">{copy.welcome}</p>}
-          <div role="log" aria-live="polite" aria-relevant="additions text" className="space-y-5">{session.turns.map((turn) => <div key={turn.id} className="space-y-3">{turn.messages.map((message) => <div key={message.id} className={message.role === "USER" ? "ml-7 rounded-2xl rounded-br-sm bg-foreground p-3 text-background" : "mr-3 rounded-2xl rounded-bl-sm bg-muted/50 p-3"}>
+          <div role="log" aria-live="polite" aria-relevant="additions text" className="space-y-5">{session.turns.map((turn) => <div key={turn.id} className="space-y-3">{turn.messages.map((message) => <div key={message.id} className={message.role === "USER" ? "panel-in ml-7 rounded-2xl rounded-br-sm bg-foreground p-3 text-background" : "panel-in mr-3 rounded-2xl rounded-bl-sm bg-muted/50 p-3"}>
             <p className="mb-1 text-[0.65rem] font-semibold uppercase tracking-wide opacity-60">{message.role === "USER" ? copy.visitor : copy.assistant}</p>
             <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p>
             {message.sources.some((source) => source.action) && <div className="mt-3 flex flex-wrap gap-2">{message.sources.filter((source) => source.action).map((source) => {
@@ -132,7 +135,7 @@ export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: s
                 if (source.interaction.operation === "older" && session.nextCursor) void load(session.nextCursor);
               }}>{source.title}</Button>;
               if (source.interaction?.kind === "contact") return <Button key={source.id} size="sm" variant="outline" onClick={() => { if (source.interaction?.kind === "contact") setContact({ id: message.id, draft: source.interaction.draft }); }}>{source.title}</Button>;
-              if (source.interaction?.kind === "theme") return <Button key={source.id} size="sm" variant="outline" onClick={() => { if (source.interaction?.kind === "theme") setTheme(source.interaction.theme); }}>{source.title}</Button>;
+              if (source.interaction?.kind === "theme") return <Button key={source.id} size="sm" variant="outline" onClick={() => { if (source.interaction?.kind === "theme") { const next = source.interaction.theme; withThemeTransition(() => setTheme(next)); } }}>{source.title}</Button>;
               const internal = ["cv", "project", "contact", "navigate", "language"].includes(source.action!);
               const href = internal ? `${new URL(source.url).pathname}${new URL(source.url).search}${new URL(source.url).hash}` : source.url;
               return <Link key={source.id} href={href} target={internal ? undefined : "_blank"} rel={internal ? undefined : "noreferrer"} onClick={(event) => {
@@ -168,7 +171,7 @@ export function ChatWidget({ locale, ownerName }: { locale: Locale; ownerName: s
         </form>
       </footer>}
     </section>}
-    <Button ref={trigger} type="button" aria-label={chat.open ? copy.close : copy.open} aria-expanded={chat.open} onClick={() => chat.setOpen(!chat.open)} className="size-16 rounded-full border border-border shadow-xl 2xl:size-18">{chat.open ? <XIcon className="size-8" /> : <MessageCircleIcon className="size-8" />}</Button>
+    <Button ref={trigger} type="button" aria-label={chat.open ? copy.close : copy.open} aria-expanded={chat.open} onClick={() => chat.setOpen(!chat.open)} className="grid size-14 place-items-center rounded-full border border-border shadow-xl transition-[background-color,scale,box-shadow] duration-300 ease-swift hover:scale-105 hover:shadow-2xl active:scale-95 sm:size-16"><MessageCircleIcon className={`col-start-1 row-start-1 size-7 transition-[opacity,rotate,scale] duration-300 ease-swift ${chat.open ? "scale-50 rotate-90 opacity-0" : ""}`} /><XIcon className={`col-start-1 row-start-1 size-7 transition-[opacity,rotate,scale] duration-300 ease-swift ${chat.open ? "" : "scale-50 -rotate-90 opacity-0"}`} /></Button>
   </div>;
   return chat.dock ? createPortal(content, chat.dock) : content;
 }

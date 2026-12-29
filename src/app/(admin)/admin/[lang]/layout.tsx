@@ -53,9 +53,10 @@ export default async function AdminLocaleLayout({
     <html
       lang={lang}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
-      <body className="min-h-full">
+      <body data-admin className="min-h-full">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

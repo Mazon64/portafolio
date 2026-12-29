@@ -36,13 +36,13 @@ const socialIcons: Record<string, IconType> = {
 
 export function SocialIcon({ iconKey }: { iconKey: string | null }) {
   if (iconKey === "email") {
-    return <MailIcon className="size-10 shrink-0" aria-hidden="true" />;
+    return <MailIcon className="size-7 shrink-0" aria-hidden="true" />;
   }
 
   const Icon = iconKey ? socialIcons[iconKey.toLowerCase()] : undefined;
   return Icon ? (
-    <Icon className="size-10 shrink-0" aria-hidden="true" />
+    <Icon className="size-7 shrink-0" aria-hidden="true" />
   ) : (
-    <Globe2Icon className="size-10 shrink-0" aria-hidden="true" />
+    <Globe2Icon className="size-7 shrink-0" aria-hidden="true" />
   );
 }
