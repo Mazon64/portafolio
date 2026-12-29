@@ -9,7 +9,7 @@ pocas variables de arranque y lo poco que sigue en archivos.
 | Dónde | Qué cambias |
 | --- | --- |
 | **Perfil** | Nombre, correo público, título, biografía y mensaje de contacto (ES/EN), **foto de perfil** y **redes y enlaces** (orden y visibilidad). |
-| **Apariencia** | Identidad (nombre de marca e iniciales), logo (con opción de invertirlo en tema oscuro), imagen de portada y si se muestra tu foto, textos de la portada, título y descripción para buscadores y redes, e idiomas del CV. Incluye vista previa de la portada. |
+| **Apariencia** | Identidad (nombre de marca e iniciales), logo (con opción de invertirlo en tema oscuro), imagen de portada y si se muestra tu foto, textos de la portada, título y descripción para buscadores y redes, e idiomas del CV. Incluye vista previa de la portada. Con estos datos y los del Perfil se genera también la imagen que aparece al compartir el sitio. |
 | **Experiencia, Educación, Habilidades, Proyectos** | El contenido del portafolio y del CV, en ambos idiomas, con visibilidad separada para portafolio y CV. |
 | **Documentos** | CV público generado, CV ATS, cartas, mensajes y documentos libres. |
 | **Empleo** | Búsqueda de ofertas y postulaciones ([job-search.md](job-search.md)). |

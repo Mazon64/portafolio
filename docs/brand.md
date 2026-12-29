@@ -35,6 +35,12 @@ Fuente maestra editable: `public/brand/isotype.svg`. Ejecutar
 `node scripts/generate-brand.mjs` desde la raíz para regenerar SVG, PNG e ICO
 (16, 32 y 48 px). No depende de IA ni de la sincronización de proyectos.
 
+## Tarjeta al compartir
+
+La imagen que muestran LinkedIn, WhatsApp y otras aplicaciones usa siempre el fondo carbón
+con la cuadrícula de la portada. El nombre se ajusta para ocupar dos líneas como máximo; el
+CV cambia el antetítulo. Sale de Perfil y Apariencia, sin archivos que mantener.
+
 ## Composición y movimiento
 
 La riqueza visual sale de la composición, la luz y el movimiento, no de colores
