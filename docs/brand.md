@@ -66,3 +66,20 @@ Reglas que protegen el uso:
 - Al imprimir no se aplica ninguna animación.
 - Un contenedor con `overflow: hidden` captura los efectos de desplazamiento de sus
   hijos; usar `overflow-clip`.
+
+## Panel de administración
+
+El panel comparte tipografía, colores y curvas con el sitio, pero es una herramienta:
+ahí la claridad pesa más que el espectáculo y el movimiento solo explica qué cambió.
+
+- **Prioridad:** Inicio abre con lo que requiere atención. La configuración inicial
+  desaparece cuando se completa.
+- **Orientación:** la misma marca deslizante señala la sección en el menú, las pestañas
+  de Empleo y el índice de las páginas largas, que se queda fijo arriba.
+- **Guardar:** los formularios largos llevan una barra fija con el botón, el aviso de
+  cambios sin guardar y el resultado. Si el guardado se rechaza, lo escrito se conserva.
+- **Respuesta:** cada botón que envía algo muestra que está trabajando y no se puede
+  pulsar dos veces.
+- **Listas:** los registros se abren en su sitio y el formulario para crear uno nuevo
+  empieza cerrado.
+- **Tacto:** en pantallas táctiles, los botones miden al menos 44 px.

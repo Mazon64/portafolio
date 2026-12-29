@@ -3,6 +3,7 @@
 import { CheckIcon, CopyIcon, KeyRoundIcon, LoaderCircleIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 
+import { keepValues } from "@/components/admin/keep-form-values";
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import type { AdminCopy } from "@/i18n/admin";
@@ -68,7 +69,7 @@ export function TokenForm({ copy, endpoint }: { copy: McpCopy; endpoint: string 
   const [state, action, pending] = useActionState<TokenState, FormData>(createTokenAction, { status: "idle" });
   return (
     <div className="space-y-4">
-      <form action={action} className="flex flex-wrap items-end gap-3">
+      <form action={action} {...keepValues(state.status)} className="flex flex-wrap items-end gap-3">
         <label className="min-w-48 flex-1 text-sm font-medium">{copy.name}<input name="name" required maxLength={80} placeholder={copy.namePlaceholder} className={fieldClassName} /></label>
         <label className="text-sm font-medium">
           {copy.expiry}

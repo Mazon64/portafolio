@@ -21,6 +21,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { AuthButton } from "@/components/admin/auth-button";
+import { KeepFormValues } from "@/components/admin/keep-form-values";
 import { AdminLocaleLinks } from "@/components/admin/locale-links";
 import { BrandMark, type BrandIdentity } from "@/components/brand";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -28,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { AdminCopy } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
+import { useSlidingMarker } from "@/lib/use-sliding-marker";
 import { cn } from "@/lib/utils";
 
 type ShellLabels = Pick<AdminCopy, "brand" | "navigation" | "preferences">;
@@ -82,6 +84,8 @@ export function AdminShell({
         {labels.navigation.skipToContent}
       </a>
 
+      <KeepFormValues />
+
       <aside data-print-hidden className="sticky top-0 hidden h-svh flex-col border-r border-border/70 bg-muted/25 lg:flex">
         <SidebarBrand href={home} brand={brand} caption={labels.brand} />
         <SidebarNavigation locale={locale} labels={labels} />
@@ -95,7 +99,7 @@ export function AdminShell({
             <span className="truncate text-sm font-semibold tracking-tight">{brand.brandName}</span>
           </Link>
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger render={<Button variant="outline" size="icon" aria-label={labels.navigation.menu} />}>
+            <SheetTrigger render={<Button variant="outline" size="icon" aria-label={labels.navigation.menu} className="-mr-1 size-11 rounded-full [&_svg]:size-5" />}>
               <MenuIcon />
             </SheetTrigger>
             <SheetContent className="w-[min(88vw,20rem)] gap-0 overflow-hidden p-0" closeLabel={labels.navigation.close}>
@@ -109,7 +113,7 @@ export function AdminShell({
           </Sheet>
         </header>
 
-        <main id="admin-main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-5 py-10 outline-none sm:px-8 sm:py-12 lg:px-12 lg:py-14">
+        <main id="admin-main" tabIndex={-1} className="mx-auto w-full max-w-7xl px-5 py-8 outline-none sm:px-8 lg:px-12 lg:py-10">
           {children}
         </main>
       </div>
@@ -131,11 +135,13 @@ function SidebarBrand({ href, brand, caption }: { href: string; brand: BrandIden
 
 function SidebarNavigation({ locale, labels, onNavigate }: { locale: Locale; labels: ShellLabels; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { containerRef, markerRef } = useSlidingMarker<HTMLElement>(pathname);
   const home = `/admin/${locale}`;
   const isCurrent = (href: string) => pathname === href || (href !== home && pathname.startsWith(`${href}/`));
 
   return (
-    <nav aria-label={labels.navigation.menu} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-3 py-5">
+    <nav ref={containerRef} aria-label={labels.navigation.menu} className="relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-3 py-5">
+      <span ref={markerRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 rounded-lg bg-foreground opacity-0 transition-[transform,height,opacity] duration-300 ease-(--ease-swift)" />
       {adminNavigation.map((group) => (
         <div key={group.key}>
           {group.key !== "home" && (
@@ -155,8 +161,8 @@ function SidebarNavigation({ locale, labels, onNavigate }: { locale: Locale; lab
                     onClick={onNavigate}
                     aria-current={current ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      current ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                      "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                      current ? "bg-foreground font-medium text-background in-data-marker:bg-transparent" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />

@@ -1,10 +1,11 @@
 "use client";
 
-import { SaveIcon } from "lucide-react";
 import { useActionState, useEffect, useEffectEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
+import { fieldClassName } from "@/components/admin/ui";
 import { DeleteForm } from "@/components/admin/delete-form";
 import type { AdminEducation } from "@/data/admin/education";
 import type { AdminCopy } from "@/i18n/admin";
@@ -14,8 +15,7 @@ import {
   saveEducationAction,
 } from "./actions";
 
-const fieldClass =
-  "mt-2 w-full rounded-lg border border-input bg-background px-3 py-2 outline-none focus:border-ring focus:ring-2 focus:ring-ring/20";
+const fieldClass = fieldClassName;
 const initialEducationState: EducationActionState = { status: "idle" };
 
 const emptyEducation: AdminEducation = {
@@ -59,8 +59,8 @@ export function EducationForm({
   }, [education.id, state.status]);
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground">
-      <form action={action} className="space-y-6">
+    <div>
+      <form action={action} {...keepValues(state.status)} className="space-y-6">
         <input type="hidden" name="id" value={state.id ?? education.id} />
         <input type="hidden" name="updatedAt" value={state.updatedAt ?? education.updatedAt} />
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -77,8 +77,7 @@ export function EducationForm({
           <Field name="esDegree" label={`${copy.degree} · ${copy.spanish}`} value={education.esDegree} required />
           <Field name="enDegree" label={`${copy.degree} · ${copy.english}`} value={education.enDegree} required />
         </div>
-        {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-        <Button type="submit" disabled={pending}><SaveIcon />{pending ? copy.saving : copy.save}</Button>
+        <SaveBar label={copy.save} pendingLabel={copy.saving} pending={pending} status={state.status} message={message} />
       </form>
       {education.id && (
         <DeleteForm action={deleteEducationAction} id={state.id ?? education.id} updatedAt={state.updatedAt ?? education.updatedAt} label={copy.remove} confirmText={copy.confirmDelete} messages={copy.deleteStatus} />
@@ -97,5 +96,5 @@ function Field({ name, label, value, type = "text", required = false, disabled =
 }
 
 function Check({ name, label, checked, onChange }: { name: string; label: string; checked: boolean; onChange?: (checked: boolean) => void }) {
-  return <label className="flex items-center gap-3 self-end rounded-lg border border-border px-3 py-2 text-sm font-medium"><input name={name} type="checkbox" checked={onChange ? checked : undefined} defaultChecked={onChange ? undefined : checked} onChange={onChange ? (event) => onChange(event.target.checked) : undefined} />{label}</label>;
+  return <label className="flex items-center gap-3 self-end rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium"><input name={name} type="checkbox" checked={onChange ? checked : undefined} defaultChecked={onChange ? undefined : checked} onChange={onChange ? (event) => onChange(event.target.checked) : undefined} />{label}</label>;
 }

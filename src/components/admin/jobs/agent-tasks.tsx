@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
+import { keepValues } from "@/components/admin/keep-form-values";
 import { formatDate } from "@/components/admin/jobs/job-ui";
 import { Badge, FormStatus, fieldClassName, type StatusTone } from "@/components/admin/ui";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -105,7 +106,7 @@ export function AgentTaskLauncher({
           <TaskSummary task={current} locale={locale} copy={copy} />
         </div>
       ) : null}
-      <form action={action} className="space-y-3">
+      <form action={action} {...keepValues(state.status)} className="space-y-3">
         <input type="hidden" name="lang" value={locale} />
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="opportunityId" value={opportunityId ?? ""} />

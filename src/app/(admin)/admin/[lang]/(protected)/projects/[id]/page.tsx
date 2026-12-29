@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "@/components/admin/ui";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getAdminProjectIntegration } from "@/data/admin/project-integration";
@@ -31,9 +31,9 @@ export default async function ProjectIntegrationPage({ params }: { params: Promi
   const sources = disclosure ? await getPrivateSources(id) : [];
   const project = disclosure ? await getPrisma().project.findUniqueOrThrow({ where: { id }, select: { slug: true } }) : null;
   return <div>
-    <Link href={`/admin/${lang}/projects`} className="text-sm text-muted-foreground">← {copy.back}</Link>
-    <h1 className="mt-6 text-4xl font-semibold tracking-tight">{workspace.project.name}</h1>
-    <p className="mt-3 text-muted-foreground">{copy.title}</p>
+    <BackLink href={`/admin/${lang}/projects`}>{copy.back}</BackLink>
+    <h1 className="mt-4 text-3xl leading-[1.08] font-semibold tracking-[-0.04em] text-balance sm:text-4xl">{workspace.project.name}</h1>
+    <p className="mt-2 text-muted-foreground">{copy.title}</p>
     <ProjectIntegrationPanel workspace={workspace} copy={copy} enabled={await projectIntegrationEnabled()} />
     {disclosure && project && <DisclosurePanel projectId={id} slug={project.slug} {...disclosure} enabled={isCmsWriteEnabled()} mediaEnabled={await mediaStorageConfigured()} locale={lang} />}
     {disclosure && <RepositoryPanel projectId={id} sources={sources} configured={await githubAppConfigured()} enabled={isCmsWriteEnabled() && (await githubAppConfigured())} locale={lang} />}

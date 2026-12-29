@@ -15,7 +15,7 @@ export default async function SkillsPage({ params }: { params: Promise<{ lang: s
   const flags = (item: { showOnPortfolio: boolean; showOnCv: boolean }) => [...(!item.showOnPortfolio ? [copy.hiddenPortfolio] : []), ...(!item.showOnCv ? [copy.hiddenCv] : [])];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
       {categories.length === 0 ? <RecordEmpty icon={<BracesIcon />} title={copy.emptyTitle} description={copy.emptyDescription} /> : null}
       <CreatePanel label={copy.createCategory} open={categories.length === 0}>
@@ -28,19 +28,21 @@ export default async function SkillsPage({ params }: { params: Promise<{ lang: s
           description={`${category.skills.length} ${category.skills.length === 1 ? copy.skillOne : copy.skillMany}`}
           actions={flags(category).length ? <div className="flex flex-wrap gap-1.5">{flags(category).map((flag) => <Badge key={flag} tone="info">{flag}</Badge>)}</div> : null}
         >
-          <div className="space-y-3">
-            <RecordCard title={copy.editCategory} className="bg-muted/30">
+          <div className="grid items-start gap-3 md:grid-cols-2">
+            <RecordCard title={copy.editCategory} className="bg-muted/30 md:col-span-2">
               <CategoryForm category={category} copy={copy} />
             </RecordCard>
-            {category.skills.length === 0 ? <p className="px-1 text-sm text-muted-foreground">{copy.noSkills}</p> : null}
+            {category.skills.length === 0 ? <p className="px-1 text-sm text-muted-foreground md:col-span-2">{copy.noSkills}</p> : null}
             {category.skills.map((skill) => (
-              <RecordCard key={skill.id} title={(lang === "es" ? skill.esName : skill.enName) || skill.enName} meta={skill.iconKey || undefined} flags={flags(skill)}>
+              <RecordCard key={skill.id} className="md:open:col-span-2" title={(lang === "es" ? skill.esName : skill.enName) || skill.enName} meta={skill.iconKey || undefined} flags={flags(skill)}>
                 <SkillForm skill={skill} categoryId={category.id} copy={copy} />
               </RecordCard>
             ))}
-            <CreatePanel label={copy.createSkill} open={false}>
+            <div className="md:col-span-2">
+              <CreatePanel label={copy.createSkill} open={false}>
               <NewSkillForm categoryId={category.id} copy={copy} />
             </CreatePanel>
+            </div>
           </div>
         </SectionCard>
       ))}

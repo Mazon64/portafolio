@@ -4,7 +4,8 @@ import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheckIcon, CircleDashedIcon } from "lucide-react";
 import { HelpTip } from "@/components/admin/help-tip";
-import { FormStatus, type StatusTone } from "@/components/admin/ui";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { fieldClassName, FormStatus, type StatusTone } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import type { ProjectIntegrationWorkspace, RepositoryCandidates } from "@/data/admin/project-integration";
 import type { ProjectIntegrationCopy } from "@/i18n/project-integration";
@@ -13,7 +14,7 @@ import { milestoneProgress } from "@/lib/projects/schemas";
 import { projectIntegrationAction, type ProjectIntegrationState } from "./integration-actions";
 
 const initial: ProjectIntegrationState = { status: "idle" };
-const field = "mt-2 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm";
+const field = fieldClassName;
 const panel = "rounded-2xl border border-border bg-card p-6";
 async function configurationAction(previous: ProjectIntegrationState, data: FormData) {
   return { ...previous, ...await projectIntegrationAction(previous, data) };
@@ -33,7 +34,7 @@ export function PortfolioPilot({ locale, copy, enabled, installUrl }: { locale: 
   const [state, action, pending] = useActionState(projectIntegrationAction, initial);
   const router = useRouter();
   useEffect(() => { if (state.projectId) router.push(`/admin/${locale}/projects/${state.projectId}`); }, [state.projectId, router, locale]);
-  return <form action={action} className={`${panel} my-6`}>
+  return <form action={action} {...keepValues(state.status)} className={`${panel} my-6`}>
     <input type="hidden" name="operation" value="connect" />
     <div className="flex items-center gap-1">
       <h2 className="text-lg font-semibold tracking-[-0.02em]">{copy.connectTitle}</h2>
@@ -90,7 +91,7 @@ export function ProjectIntegrationPanel({ workspace, copy, enabled }: { workspac
     {!enabled && <p className="text-sm text-muted-foreground">{copy.disabled}</p>}
     <Configuration key={workspace.project.id} workspace={workspace} copy={copy} enabled={enabled} />
     <section className={panel}>
-      <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-2xl font-semibold">{copy.jobs}</h2><Button variant="ghost" onClick={() => router.refresh()}>{copy.refresh}</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-lg font-semibold tracking-[-0.02em]">{copy.jobs}</h2><Button variant="ghost" onClick={() => router.refresh()}>{copy.refresh}</Button></div>
       <div className="mt-4 flex flex-wrap gap-3">
         <Operation projectId={workspace.project.id} operation="sync" label={copy.sync} copy={copy} enabled={enabled && Boolean(workspace.integration?.enabled)} />
         <Operation projectId={workspace.project.id} operation="process" label={copy.process} copy={copy} enabled={enabled && Boolean(workspace.integration?.enabled)} />
@@ -104,7 +105,7 @@ export function ProjectIntegrationPanel({ workspace, copy, enabled }: { workspac
       {!workspace.jobs.length && <p className="mt-5 text-muted-foreground">{copy.noJobs}</p>}
     </section>
     <section className={panel}>
-      <h2 className="text-xl font-semibold">{copy.published}</h2>
+      <h2 className="text-lg font-semibold tracking-[-0.02em]">{copy.published}</h2>
       {published ? <>
         <p className="mt-3 font-mono text-xs text-muted-foreground">{published.commitSha.slice(0, 10)} · {published.publishedAt}</p>
         <ul className="mt-4 flex flex-wrap gap-3 text-sm">{published.sources.map((source) => <li key={source.path}><a href={source.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">{source.path}</a></li>)}</ul>
@@ -122,7 +123,7 @@ export function ProjectIntegrationPanel({ workspace, copy, enabled }: { workspac
 function Configuration({ workspace, copy, enabled }: { workspace: ProjectIntegrationWorkspace; copy: ProjectIntegrationCopy; enabled: boolean }) {
   const [state, action, pending] = useActionState(configurationAction, initial);
   const [initialToken] = useState(workspace.integration?.updatedAt ?? "");
-  return <form action={action} className={panel}>
+  return <form action={action} {...keepValues(state.status)} className={panel}>
     <input type="hidden" name="operation" value="save" /><input type="hidden" name="projectId" value={workspace.project.id} />
     <input type="hidden" name="updatedAt" value={state.configurationUpdatedAt ?? initialToken} />
     <fieldset disabled={!enabled || pending} className="space-y-5 disabled:opacity-60">

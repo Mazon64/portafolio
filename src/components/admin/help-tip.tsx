@@ -36,7 +36,7 @@ export function HelpTip({ topic, children, className }: { topic: string; childre
       <Popover.Trigger
         aria-label={label}
         className={cn(
-          "inline-flex size-6 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none data-popup-open:bg-muted data-popup-open:text-foreground",
+          "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none data-popup-open:bg-muted data-popup-open:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5",
           className,
         )}
       >

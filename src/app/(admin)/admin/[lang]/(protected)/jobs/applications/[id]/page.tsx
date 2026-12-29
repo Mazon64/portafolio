@@ -1,4 +1,17 @@
-import { ArrowLeftIcon, ArrowUpRightIcon, EyeIcon, MessageSquareTextIcon } from "lucide-react";
+import {
+  ArrowRightLeftIcon,
+  ArrowUpRightIcon,
+  BellRingIcon,
+  EyeIcon,
+  FileTextIcon,
+  FlagIcon,
+  MailCheckIcon,
+  MailIcon,
+  MessageSquareTextIcon,
+  SendIcon,
+  StickyNoteIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -15,8 +28,10 @@ import {
 } from "@/components/admin/jobs/application-panels";
 import { AgentTaskLauncher } from "@/components/admin/jobs/agent-tasks";
 import { formatDate, Meta, requestTime, ScoreBadge } from "@/components/admin/jobs/job-ui";
-import { Badge, SectionCard } from "@/components/admin/ui";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SectionNav } from "@/components/admin/section-nav";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { BackLink, Badge, SectionCard } from "@/components/admin/ui";
+import { buttonVariants } from "@/components/ui/button";
 import { applicationMessages, getApplication, readJobSearchProfile, type ApplicationDetail, type ApplicationEventData } from "@/data/jobs";
 import { agentTasksFor, listAgentRunners } from "@/data/agent-tasks";
 import { getCvContent } from "@/data/portfolio";
@@ -66,17 +81,14 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
 
   return (
     <div className="space-y-6">
-      <Link href={`/admin/${lang}/jobs/applications`} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-4" aria-hidden="true" />
-        {copy.applications.back}
-      </Link>
+      <BackLink href={`/admin/${lang}/jobs/applications`}>{copy.applications.back}</BackLink>
       <header className="flex flex-wrap items-start justify-between gap-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={application.status === "rejected" || application.status === "withdrawn" ? "info" : application.status === "preparing" ? "warning" : "success"}>{copy.applicationStatuses[application.status]}</Badge>
             {application.score !== null ? <ScoreBadge score={application.score} label="" /> : null}
           </div>
-          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em]">{application.role}</h2>
+          <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-balance sm:text-3xl">{application.role}</h2>
           <p className="mt-1 text-lg font-medium">{application.company}</p>
           <div className="mt-2">
             <Meta items={[application.channel && copy.channels[application.channel], application.portal && copy.portals[application.portal], application.appliedAt && `${copy.applications.appliedOn} ${formatDate(application.appliedAt, lang)}`, application.nextFollowUpAt && `${copy.applications.followUpOn} ${formatDate(application.nextFollowUpAt, lang)}`]} />
@@ -87,6 +99,15 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
           <Link href={`/admin/${lang}/jobs/assistant?application=${application.id}`} className={buttonVariants({ variant: "outline" })}><MessageSquareTextIcon />{d.assistant}</Link>
         </div>
       </header>
+
+      <SectionNav
+        label={application.role}
+        items={[
+          { id: "documents", label: d.documentsTitle },
+          { id: "send", label: d.sendTitle },
+          { id: "timeline", label: d.timelineTitle },
+        ]}
+      />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
@@ -124,19 +145,19 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
 
           <SectionCard id="timeline" title={d.timelineTitle}>
             <NoteForm locale={lang} applicationId={application.id} />
-            <ol className="mt-6 space-y-4 border-l border-border pl-5">
+            <ol className="mt-6">
               {application.events.map((event) => <TimelineItem key={event.id} event={event} application={application} locale={lang} copy={copy} />)}
             </ol>
           </SectionCard>
         </div>
 
         <aside className="space-y-6">
-          <SectionCard title={copy.agents.title} description={copy.agents.description}>
-            <AgentTaskLauncher locale={lang} kind="prepare_application" applicationId={application.id} opportunityId={application.opportunity?.id} tasks={tasks} runners={runners} />
-          </SectionCard>
-
           <SectionCard title={d.overview}>
             <OverviewForm key={application.updatedAt} locale={lang} application={application} />
+          </SectionCard>
+
+          <SectionCard title={copy.agents.title} description={copy.agents.description}>
+            <AgentTaskLauncher locale={lang} kind="prepare_application" applicationId={application.id} opportunityId={application.opportunity?.id} tasks={tasks} runners={runners} />
           </SectionCard>
 
           <SectionCard title={d.sharedTitle}>
@@ -162,7 +183,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
                           <input type="hidden" name="lang" value={lang} />
                           <input type="hidden" name="id" value={link.id} />
                           <input type="hidden" name="applicationId" value={application.id} />
-                          <Button type="submit" size="sm" variant="ghost">{d.revoke}</Button>
+                          <SubmitButton size="sm" variant="ghost">{d.revoke}</SubmitButton>
                         </form>
                       ) : null}
                     </li>
@@ -205,11 +226,24 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
   );
 }
 
+const eventIcon: Partial<Record<string, LucideIcon>> = {
+  status_changed: ArrowRightLeftIcon,
+  document_added: FileTextIcon,
+  email_sent: SendIcon,
+  marked_sent: SendIcon,
+  cv_viewed: EyeIcon,
+  email_received: MailIcon,
+  email_delivery: MailCheckIcon,
+  note: StickyNoteIcon,
+  follow_up: BellRingIcon,
+};
+
 function TimelineItem({ event, application, locale, copy }: { event: ApplicationEventData; application: ApplicationDetail; locale: Locale; copy: AdminCopy["jobs"] }) {
   const d = copy.detail;
   const data = event.data ?? {};
   const statusName = (value: unknown) => (typeof value === "string" && (applicationStatuses as readonly string[]).includes(value) ? copy.applicationStatuses[value as ApplicationStatusName] : null);
   const proposed = typeof data.proposedStatus === "string" && (applicationStatuses as readonly string[]).includes(data.proposedStatus) ? (data.proposedStatus as ApplicationStatusName) : null;
+  const Icon = eventIcon[event.kind] ?? FlagIcon;
   let detail: string | null = null;
   if (event.kind === "status_changed") detail = [statusName(data.from), statusName(data.to)].filter(Boolean).join(" → ");
   else if (event.kind === "note" || event.kind === "follow_up") detail = typeof data.text === "string" ? data.text : null;
@@ -220,8 +254,9 @@ function TimelineItem({ event, application, locale, copy }: { event: Application
   else if (event.kind === "email_received") detail = [data.from, data.subject].filter((value) => typeof value === "string").join(" · ");
   else if (event.kind === "email_delivery") detail = [typeof data.status === "string" ? d.deliveryStatuses[data.status] ?? data.status : null, data.to, data.reason].filter((value) => typeof value === "string" && value).join(" · ");
   return (
-    <li className="relative">
-      <span className="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full border-2 border-background bg-foreground" aria-hidden="true" />
+    <li className="group/event relative pb-5 pl-11 last:pb-0">
+      <span className="absolute top-8 bottom-0 left-4 w-px bg-border group-last/event:hidden" aria-hidden="true" />
+      <span className="absolute top-0 left-0 grid size-8 place-items-center rounded-full border border-border bg-muted" aria-hidden="true"><Icon className="size-3.5" /></span>
       <p className="text-sm font-medium">{d.events[event.kind as keyof typeof d.events] ?? event.kind}</p>
       <p className="text-xs text-muted-foreground">{formatDate(event.occurredAt, locale, true)} · {d.sources[event.source]}</p>
       {detail ? <p className="mt-1 text-sm leading-6 whitespace-pre-line text-foreground/90">{detail}</p> : null}
@@ -232,7 +267,7 @@ function TimelineItem({ event, application, locale, copy }: { event: Application
           <input type="hidden" name="updatedAt" value={application.updatedAt} />
           <input type="hidden" name="status" value={proposed} />
           <span className="text-muted-foreground">{d.proposedStatus(copy.applicationStatuses[proposed])}</span>
-          <Button type="submit" size="sm" variant="outline">{d.applyProposal}</Button>
+          <SubmitButton size="sm" variant="outline">{d.applyProposal}</SubmitButton>
         </form>
       ) : null}
     </li>

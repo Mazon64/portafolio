@@ -112,7 +112,7 @@ export function AssistantComposer({ locale, threadId, applicationId, opportunity
           maxLength={20_000}
           placeholder={a.placeholder}
           disabled={pending}
-          className={`${fieldClassName} mt-0`}
+          className={`${fieldClassName} mt-0!`}
         />
       </label>
       {images.length ? (

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PinIcon } from "lucide-react";
+import { BackLink } from "@/components/admin/ui";
 import { z } from "zod";
 import { hasLocale } from "@/i18n/config";
 import { chatCopyFor } from "@/i18n/chat";
@@ -20,8 +21,8 @@ export default async function ConversationPage({ params, searchParams }: { param
   if (!conversation) notFound();
   const copy = chatCopyFor(lang, firstName(await getSiteIdentity(lang))); const enabled = isCmsWriteEnabled();
   return <div>
-    <Link href={`/admin/${lang}/conversations`} className="text-sm text-muted-foreground">← {copy.back}</Link>
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-3xl font-semibold">{copy.anonymous} · {id.slice(0, 8)}</h1><div className="flex flex-wrap gap-2">
+    <BackLink href={`/admin/${lang}/conversations`}>{copy.back}</BackLink>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-4"><h1 className="text-3xl font-semibold tracking-[-0.04em]">{copy.anonymous} · {id.slice(0, 8)}</h1><div className="flex flex-wrap gap-2">
       <ConversationControl conversationId={id} id={id} updatedAt={conversation.updatedAt} pinned={conversation.pinned} operation="pin-conversation" locale={lang} enabled={enabled} />
       <ConversationControl conversationId={id} id={id} updatedAt={conversation.updatedAt} pinned={conversation.pinned} operation="delete" locale={lang} enabled={enabled} />
     </div></div>
