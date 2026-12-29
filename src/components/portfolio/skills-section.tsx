@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import type { SkillCategoryDto } from "@/data/portfolio.types";
 
+import { carouselStops, nearestStop } from "./carousel-stops";
 import { SkillIcon } from "./skill-icons";
+
+const EDGE = 2;
 
 export function SkillsSection({
   categories,
@@ -19,269 +22,140 @@ export function SkillsSection({
   };
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    startX: number;
-    scrollLeft: number;
-    lastX: number;
-    lastTime: number;
-    velocity: number;
-  } | null>(null);
-  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [canScroll, setCanScroll] = useState(false);
-  const [atStart, setAtStart] = useState(true);
-  const [atEnd, setAtEnd] = useState(true);
-  const [isDragging, setIsDragging] = useState(false);
-  const [isSettling, setIsSettling] = useState(false);
+  const dragRef = useRef<{ startX: number; scrollLeft: number; lastX: number; lastTime: number; velocity: number } | null>(null);
+  const [stops, setStops] = useState<number[]>([0]);
+  const [active, setActive] = useState(0);
+  const [free, setFree] = useState(false);
+  const canScroll = stops.length > 1;
+  const atStart = active === 0;
+  const atEnd = active === stops.length - 1;
 
-  function updatePosition() {
-    const track = trackRef.current;
-    if (!track) return;
+  const goTo = useCallback((left: number) => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    trackRef.current?.scrollTo({ left, behavior: reducedMotion ? "auto" : "smooth" });
+  }, []);
 
-    const maxScroll = track.scrollWidth - track.clientWidth;
-    setAtStart(track.scrollLeft <= 2);
-    setAtEnd(track.scrollLeft >= maxScroll - 2);
-  }
-
-  function centerNearestCard(
-    behavior: ScrollBehavior = "smooth",
-    projectedScroll = 0,
-  ) {
-    const track = trackRef.current;
-    if (!track) return;
-
-    const cards = Array.from(
-      track.querySelectorAll<HTMLElement>("[data-skill-card]"),
-    );
-    const viewportCenter =
-      track.scrollLeft + track.clientWidth / 2 + projectedScroll;
-    const nearest = cards.reduce((selected, card) => {
-      const selectedDistance = Math.abs(
-        selected.offsetLeft + selected.offsetWidth / 2 - viewportCenter,
-      );
-      const cardDistance = Math.abs(
-        card.offsetLeft + card.offsetWidth / 2 - viewportCenter,
-      );
-      return cardDistance < selectedDistance ? card : selected;
-    }, cards[0]);
-
-    if (!nearest) return;
-    track.scrollTo({
-      left: nearest.offsetLeft + nearest.offsetWidth / 2 - track.clientWidth / 2,
-      behavior,
-    });
-  }
-
-  function settleOnCard(velocity = 0) {
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const projectedScroll = Math.max(-320, Math.min(320, -velocity * 180));
-
-    setIsDragging(false);
-    setIsSettling(!reducedMotion);
-    centerNearestCard(reducedMotion ? "auto" : "smooth", projectedScroll);
-
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-    if (!reducedMotion) {
-      settleTimerRef.current = setTimeout(() => {
-        setIsSettling(false);
-      }, 450);
-    }
-  }
-
-  function moveCard(direction: -1 | 1) {
-    const track = trackRef.current;
-    if (!track) return;
-
-    const cards = Array.from(
-      track.querySelectorAll<HTMLElement>("[data-skill-card]"),
-    );
-    const viewportCenter = track.scrollLeft + track.clientWidth / 2;
-    const currentIndex = cards.reduce((selectedIndex, card, index) => {
-      const selected = cards[selectedIndex];
-      const selectedDistance = Math.abs(
-        selected.offsetLeft + selected.offsetWidth / 2 - viewportCenter,
-      );
-      const cardDistance = Math.abs(
-        card.offsetLeft + card.offsetWidth / 2 - viewportCenter,
-      );
-      return cardDistance < selectedDistance ? index : selectedIndex;
-    }, 0);
-    const target = cards[Math.max(0, Math.min(cards.length - 1, currentIndex + direction))];
-
-    if (!target) return;
-    track.scrollTo({
-      left: target.offsetLeft + target.offsetWidth / 2 - track.clientWidth / 2,
-      behavior: "smooth",
-    });
-  }
+  const move = (direction: -1 | 1) => {
+    const target = stops[active + direction];
+    if (target !== undefined) goTo(target);
+  };
 
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
+    let current = [0];
 
+    const follow = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      setActive(nearestStop(current, track.scrollLeft));
+      track.style.setProperty("--fade-start", track.scrollLeft > EDGE ? "4rem" : "0px");
+      track.style.setProperty("--fade-end", track.scrollLeft < max - EDGE ? "4rem" : "0px");
+    };
     const measure = () => {
-      const cards = Array.from(
-        track.querySelectorAll<HTMLElement>("[data-skill-card]"),
-      );
-      const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
-      const contentWidth =
-        cards.reduce((total, card) => total + card.offsetWidth, 0) +
-        Math.max(0, cards.length - 1) * gap;
-      const hasOverflow = contentWidth > track.clientWidth;
-
-      setCanScroll(hasOverflow);
-      if (!hasOverflow) {
-        track.scrollTo({ left: 0, behavior: "auto" });
-        dragRef.current = null;
-        setIsDragging(false);
-        setIsSettling(false);
-        setAtStart(true);
-        setAtEnd(true);
-      } else {
-        updatePosition();
+      const cards = Array.from(track.querySelectorAll<HTMLElement>("[data-skill-card]"));
+      const max = track.scrollWidth - track.clientWidth;
+      const inset = Number.parseFloat(getComputedStyle(track).paddingLeft) || 0;
+      const next = carouselStops(cards.map((card) => card.offsetLeft - inset), max);
+      if (next.join() !== current.join()) {
+        current = next;
+        setStops(next);
       }
+      follow();
     };
 
+    const settled = () => setFree(false);
     const observer = new ResizeObserver(measure);
     observer.observe(track);
-    track
-      .querySelectorAll<HTMLElement>("[data-skill-card]")
-      .forEach((card) => observer.observe(card));
-    window.addEventListener("resize", measure);
+    track.querySelectorAll<HTMLElement>("[data-skill-card]").forEach((card) => observer.observe(card));
+    track.addEventListener("scroll", follow, { passive: true });
+    track.addEventListener("scrollend", settled);
     measure();
-
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", measure);
-      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      track.removeEventListener("scroll", follow);
+      track.removeEventListener("scrollend", settled);
     };
   }, [categories]);
 
+  function release() {
+    const drag = dragRef.current;
+    const track = trackRef.current;
+    if (!drag || !track) return;
+    dragRef.current = null;
+    // A quick flick reaches the next card even when it was dragged a short distance.
+    const projected = track.scrollLeft + Math.max(-320, Math.min(320, -drag.velocity * 180));
+    const target = stops[nearestStop(stops, projected)];
+    if (Math.abs(target - track.scrollLeft) <= EDGE) setFree(false);
+    else goTo(target);
+  }
+
   return (
-    <div
-      role="region"
-      aria-label={copy.label}
-      className="relative left-1/2 w-screen -translate-x-1/2"
-    >
-      {canScroll && !atStart && (
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-20 bg-gradient-to-r from-background via-background/85 to-transparent sm:w-28" />
-      )}
-      {canScroll && !atEnd && (
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-20 bg-gradient-to-l from-background via-background/85 to-transparent sm:w-28" />
-      )}
-
-      {canScroll && !atStart && (
-        <button
-          type="button"
-          aria-label={copy.previous}
-          onClick={() => moveCard(-1)}
-          className="absolute top-1/2 left-4 z-20 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-border bg-background/90 text-foreground shadow-lg backdrop-blur-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:left-8"
-        >
-          <ChevronLeftIcon aria-hidden="true" className="size-5" />
-        </button>
-      )}
-      {canScroll && !atEnd && (
-        <button
-          type="button"
-          aria-label={copy.next}
-          onClick={() => moveCard(1)}
-          className="absolute top-1/2 right-4 z-20 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-border bg-background/90 text-foreground shadow-lg backdrop-blur-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-8"
-        >
-          <ChevronRightIcon aria-hidden="true" className="size-5" />
-        </button>
-      )}
-
+    <div role="region" aria-label={copy.label} className="reveal">
       <div
         ref={trackRef}
         tabIndex={canScroll ? 0 : -1}
-        onScroll={updatePosition}
         onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") {
-            event.preventDefault();
-            moveCard(-1);
-          }
-          if (event.key === "ArrowRight") {
-            event.preventDefault();
-            moveCard(1);
-          }
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          move(event.key === "ArrowLeft" ? -1 : 1);
         }}
         onPointerDown={(event) => {
-          if (!canScroll || event.button !== 0) return;
+          // Touch keeps the native scroll, with its own inertia.
+          if (!canScroll || event.button !== 0 || event.pointerType !== "mouse") return;
           event.currentTarget.setPointerCapture(event.pointerId);
-          if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-          setIsSettling(false);
-          setIsDragging(true);
-          dragRef.current = {
-            startX: event.clientX,
-            scrollLeft: event.currentTarget.scrollLeft,
-            lastX: event.clientX,
-            lastTime: performance.now(),
-            velocity: 0,
-          };
+          setFree(true);
+          dragRef.current = { startX: event.clientX, scrollLeft: event.currentTarget.scrollLeft, lastX: event.clientX, lastTime: performance.now(), velocity: 0 };
         }}
         onPointerMove={(event) => {
           const drag = dragRef.current;
           if (!drag) return;
           const now = performance.now();
-          const elapsed = Math.max(1, now - drag.lastTime);
-
-          event.currentTarget.scrollLeft =
-            drag.scrollLeft - (event.clientX - drag.startX);
-          drag.velocity = (event.clientX - drag.lastX) / elapsed;
+          event.currentTarget.scrollLeft = drag.scrollLeft - (event.clientX - drag.startX);
+          drag.velocity = (event.clientX - drag.lastX) / Math.max(1, now - drag.lastTime);
           drag.lastX = event.clientX;
           drag.lastTime = now;
         }}
-        onPointerUp={(event) => {
-          const velocity = dragRef.current?.velocity;
-          if (velocity === undefined) return;
-          dragRef.current = null;
-          event.currentTarget.releasePointerCapture(event.pointerId);
-          settleOnCard(velocity);
-        }}
-        onPointerCancel={() => {
-          const velocity = dragRef.current?.velocity ?? 0;
-          dragRef.current = null;
-          settleOnCard(velocity);
-        }}
-        style={{
-          paddingInline: canScroll
-            ? "max(1.25rem, calc((100vw - min(88vw, 40rem)) / 2))"
-            : "1.25rem",
-        }}
-        className={`grid grid-flow-col grid-rows-[auto_auto_auto] items-stretch gap-x-6 pb-12 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:pb-16 ${canScroll ? `auto-cols-[min(88vw,40rem)] cursor-grab touch-pan-y overflow-x-auto overscroll-x-contain active:cursor-grabbing ${isDragging || isSettling ? "snap-none" : "snap-x snap-mandatory"}` : "auto-cols-[min(88vw,40rem)] justify-center overflow-x-hidden"}`}
+        onPointerUp={release}
+        onPointerCancel={release}
+        style={{ "--cards": categories.length } as CSSProperties}
+        className={`edge-fade relative -mx-5 grid grid-flow-col grid-rows-[auto_1fr] auto-cols-[max(min(82vw,24rem),calc((100%-(var(--cards)-1)*1.5rem)/var(--cards)))] gap-x-6 overflow-x-auto overscroll-x-contain px-5 py-1 [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 [&::-webkit-scrollbar]:hidden ${canScroll ? `cursor-grab select-none active:cursor-grabbing ${free ? "snap-none" : "snap-x snap-mandatory scroll-px-5 sm:scroll-px-8 lg:scroll-px-12"}` : ""}`}
       >
         {categories.map((category) => (
           <article
             key={category.slug}
             data-skill-card
-            className="row-span-3 grid h-full snap-center rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-sm [grid-template-rows:subgrid] [scroll-snap-stop:always] sm:p-10 lg:p-12"
+            data-glow
+            className="glow row-span-2 grid snap-start rounded-3xl border border-border bg-card p-7 text-card-foreground transition-colors duration-300 [grid-template-rows:subgrid] [scroll-snap-stop:always] hover:border-foreground/25 sm:p-9"
           >
-            <h3 className="flex items-center justify-center text-center font-heading text-2xl font-semibold tracking-[-0.03em]">
-              {category.title}
-            </h3>
-            <p className="mx-auto mt-3 max-w-sm text-center leading-7 text-muted-foreground">
-              {category.description}
-            </p>
+            <div>
+              <h3 className="text-balance font-heading text-2xl font-semibold tracking-[-0.03em]">
+                {category.title}
+              </h3>
+              <p className="mt-3 leading-7 text-muted-foreground">
+                {category.description}
+              </p>
+            </div>
 
             {category.presentation === "iconTiles" ? (
-              <ul className="flex flex-wrap content-center justify-center gap-y-10 pt-8">
+              <ul className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] content-start gap-1 border-t border-border pt-7">
                 {category.skills.map((skill) => (
                   <li
                     key={skill.slug}
-                    className="flex min-w-0 basis-1/2 flex-col items-center gap-3 px-2 text-center sm:basis-1/4"
+                    className="group/skill flex min-w-0 flex-col items-center gap-3 rounded-2xl px-1 py-4 text-center transition-colors duration-300 hover:bg-foreground/5"
                   >
-                    <SkillIcon iconKey={skill.iconKey} />
+                    <span className="transition-transform duration-500 ease-swift group-hover/skill:-translate-y-1 group-hover/skill:scale-110">
+                      <SkillIcon iconKey={skill.iconKey} />
+                    </span>
                     <span className="text-sm leading-tight">{skill.name}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <ul className="flex flex-wrap content-center items-center justify-center gap-3 pt-8">
+              <ul className="mt-8 flex flex-wrap content-start gap-2.5 border-t border-border pt-7">
                 {category.skills.map((skill) => (
                   <li
                     key={skill.slug}
-                    className="inline-flex min-h-11 max-w-full items-center justify-center rounded-full border border-foreground/25 bg-background px-5 py-2.5 text-center text-sm leading-5 text-foreground"
+                    className="inline-flex min-h-10 max-w-full items-center rounded-full border border-foreground/20 px-4 py-2 text-sm leading-5 transition-colors duration-300 hover:border-foreground/50 hover:bg-foreground/5"
                   >
                     {skill.name}
                   </li>
@@ -291,6 +165,45 @@ export function SkillsSection({
           </article>
         ))}
       </div>
+
+      {canScroll && (
+        <div className="mt-6 flex items-center justify-between gap-6">
+          <div className="-ml-2 flex items-center">
+            {stops.map((stop, index) => (
+              <button
+                key={stop}
+                type="button"
+                aria-label={categories[index]?.title}
+                aria-current={index === active || undefined}
+                onClick={() => goTo(stop)}
+                className="group/dot grid h-11 min-w-6 cursor-pointer place-items-center rounded-full px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className={`block h-1.5 rounded-full transition-[width,background-color] duration-400 ease-swift ${index === active ? "w-8 bg-foreground" : "w-1.5 bg-foreground/30 group-hover/dot:bg-foreground/60"}`} />
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Arrow label={copy.previous} inactive={atStart} onClick={() => move(-1)}><ChevronLeftIcon aria-hidden="true" className="size-5 transition-transform duration-300 ease-swift group-hover/arrow:-translate-x-0.5" /></Arrow>
+            <Arrow label={copy.next} inactive={atEnd} onClick={() => move(1)}><ChevronRightIcon aria-hidden="true" className="size-5 transition-transform duration-300 ease-swift group-hover/arrow:translate-x-0.5" /></Arrow>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+// At either end the arrow stays in place and dims: it keeps its position, says that
+// there is nothing more that way, and does not drop the keyboard focus.
+function Arrow({ label, inactive, onClick, children }: { label: string; inactive: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-disabled={inactive}
+      onClick={onClick}
+      className="group/arrow grid size-11 cursor-pointer place-items-center rounded-full border border-border bg-background text-foreground transition-[opacity,background-color,border-color,scale] duration-300 hover:border-foreground/40 hover:bg-muted active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-disabled:opacity-35"
+    >
+      {children}
+    </button>
   );
 }

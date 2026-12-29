@@ -34,5 +34,5 @@ export function hasSkillIcon(iconKey: string | null): iconKey is SkillIconKey {
 
 export function SkillIcon({ iconKey }: { iconKey: string | null }) {
   const Icon = hasSkillIcon(iconKey) ? skillIcons[iconKey] : Code2Icon;
-  return <Icon aria-hidden="true" className="size-12 sm:size-14" />;
+  return <Icon aria-hidden="true" className="size-10" />;
 }

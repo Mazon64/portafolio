@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { SendIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, LoaderCircleIcon, SendIcon } from "lucide-react";
 import Script from "next/script";
 
 import { Button } from "@/components/ui/button";
@@ -166,12 +166,12 @@ export function ContactForm({
   }
 
   const fieldClassName =
-    "mt-2 w-full rounded-xl border border-background/25 bg-background/5 px-4 py-3 text-base text-background outline-none transition-colors placeholder:text-background/35 focus:border-background/70 focus:ring-2 focus:ring-background/20";
+    "mt-2 w-full rounded-xl border border-background/25 bg-background/5 px-4 py-3 text-base text-background outline-none transition-[border-color,background-color,box-shadow] duration-300 placeholder:text-background/35 hover:border-background/45 focus:border-background/80 focus:bg-background/10 focus:ring-4 focus:ring-background/15";
 
   return (
     <form
       onSubmit={submitMessage}
-      className={embedded ? "w-full rounded-xl bg-foreground p-4 text-left text-background" : "mx-auto mt-10 w-full max-w-3xl text-left"}
+      className={embedded ? "w-full rounded-xl bg-foreground p-4 text-left text-background" : "w-full rounded-3xl border border-background/15 bg-background/5 p-5 text-left sm:p-9"}
     >
       <fieldset disabled={status === "sending"}>
         <div className={embedded ? "grid gap-4" : "grid gap-5 sm:grid-cols-2"}>
@@ -232,7 +232,7 @@ export function ContactForm({
           </div>
         )}
 
-        <div className="mt-6 flex flex-col items-center gap-4">
+        <div className={embedded ? "mt-5" : "mt-7"}>
           <Button
             type="submit"
             size="lg"
@@ -240,21 +240,20 @@ export function ContactForm({
               !turnstileSiteKey ||
               (Boolean(turnstileSiteKey) && !turnstileToken)
             }
-            className="min-w-40 bg-background text-foreground hover:bg-background/85"
+            className={`h-12 rounded-full bg-background px-7 text-foreground hover:bg-background/85 ${embedded ? "w-full" : "w-full sm:w-auto"}`}
           >
-            <SendIcon aria-hidden="true" />
+            {status === "sending" ? <LoaderCircleIcon className="animate-spin" aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
             {status === "sending" ? copy.sending : copy.send}
           </Button>
         </div>
       </fieldset>
-      <div className="mt-4 flex flex-col items-center">
-        <p
-          aria-live="polite"
-          className="min-h-5 text-center text-sm text-background/70"
-        >
-          {status === "success" && copy.success}
-          {status === "error" && copy.error}
-        </p>
+      <div aria-live="polite" className="mt-4 min-h-6 text-sm">
+        {(status === "success" || status === "error") && (
+          <p key={status} className="panel-in flex items-start gap-2 font-medium">
+            {status === "success" ? <CircleCheckIcon className="mt-px size-5 shrink-0" aria-hidden="true" /> : <CircleAlertIcon className="mt-px size-5 shrink-0" aria-hidden="true" />}
+            {status === "success" ? copy.success : copy.error}
+          </p>
+        )}
       </div>
     </form>
   );

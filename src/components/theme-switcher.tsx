@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { withThemeTransition } from "@/lib/theme-transition";
 
 type ThemeSwitcherProps = {
   labels: {
@@ -37,6 +38,7 @@ export function ThemeSwitcher({ labels }: ThemeSwitcherProps) {
     () => false,
   );
   const { theme = "system", setTheme } = useTheme();
+  const trigger = useRef<HTMLButtonElement>(null);
   const ThemeIcon = themeIcons[theme as keyof typeof themeIcons] ?? LaptopIcon;
 
   if (!mounted) {
@@ -44,7 +46,7 @@ export function ThemeSwitcher({ labels }: ThemeSwitcherProps) {
       <Button
         disabled
         variant="ghost"
-        size="icon-sm"
+        size="icon-lg"
         className="disabled:opacity-100"
         aria-label={labels.theme}
       >
@@ -56,18 +58,19 @@ export function ThemeSwitcher({ labels }: ThemeSwitcherProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        ref={trigger}
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-lg"
             aria-label={labels.theme}
           />
         }
       >
-        <ThemeIcon />
+        <ThemeIcon key={theme} className="animate-in fade-in zoom-in-50 spin-in-45 duration-300" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+        <DropdownMenuRadioGroup value={theme} onValueChange={(value) => withThemeTransition(() => setTheme(value), trigger.current)}>
           <DropdownMenuLabel>{labels.theme}</DropdownMenuLabel>
           <DropdownMenuRadioItem value="system" closeOnClick>
             <LaptopIcon />
