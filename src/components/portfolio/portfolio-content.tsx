@@ -7,6 +7,7 @@ import { getPortfolioContent } from "@/data/portfolio";
 import { getSiteIdentity } from "@/data/site";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/config";
+import { buildStructuredData, serializeStructuredData } from "@/lib/site/structured-data";
 
 import { AboutSection } from "./about-section";
 import { ContactSection } from "./contact-section";
@@ -26,8 +27,11 @@ export async function PortfolioContent({
   const { profile } = portfolio;
   const photo = identity.showPhotoInHero ? identity.photo : null;
 
+  const structuredData = buildStructuredData(locale, identity, portfolio);
+
   return (
     <>
+      {structuredData ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(structuredData) }} /> : null}
       <section
         id="hero"
         data-glow

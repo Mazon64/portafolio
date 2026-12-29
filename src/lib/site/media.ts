@@ -113,3 +113,15 @@ export async function normalizeSiteImage(kind: SiteMediaKindName, file: Blob): P
 export async function pngRendition(bytes: Uint8Array, maxSize = 256) {
   return sharp(Buffer.from(bytes), { limitInputPixels: 40_000_000 }).resize(maxSize, maxSize, { fit: "inside", withoutEnlargement: false }).png().toBuffer();
 }
+
+// Images for the sharing card, which has a dark background: a logo that is inverted in
+// the dark theme is inverted here too, and the photo keeps the 4:5 frame of the cover.
+export async function shareLogo(bytes: Uint8Array, invert: boolean) {
+  const png = sharp(await pngRendition(bytes, 192));
+  return `data:image/png;base64,${(await (invert ? png.negate({ alpha: false }) : png).png().toBuffer()).toString("base64")}`;
+}
+
+export async function sharePhoto(bytes: Uint8Array) {
+  const jpeg = await sharp(Buffer.from(bytes), { limitInputPixels: 40_000_000 }).resize(640, 800, { fit: "cover" }).flatten({ background: "#262626" }).jpeg({ quality: 82 }).toBuffer();
+  return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+}
