@@ -20,7 +20,8 @@
     "experience": "Experience",
     "education": "Education",
     "contact": "Contact",
-    "cv": "View CV"
+    "cv": "View CV",
+    "backToTop": "Back to top"
   },
   "preferences": {
     "language": "Language",

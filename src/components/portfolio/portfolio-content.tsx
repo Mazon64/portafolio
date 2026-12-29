@@ -1,7 +1,7 @@
-import { ArrowDownIcon, FileTextIcon } from "lucide-react";
+import type { CSSProperties } from "react";
+import { ArrowDownIcon, ArrowUpIcon, FileTextIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { BrandLogo, brandOf } from "@/components/brand";
 
 import { getPortfolioContent } from "@/data/portfolio";
 import { getSiteIdentity } from "@/data/site";
@@ -30,7 +30,8 @@ export async function PortfolioContent({
     <>
       <section
         id="hero"
-        className="relative isolate scroll-mt-16 overflow-hidden border-b border-border"
+        data-glow
+        className="relative isolate scroll-mt-16 overflow-clip"
       >
         {identity.hero ? (
           <div className="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
@@ -38,38 +39,23 @@ export async function PortfolioContent({
             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/85 to-background/45" />
           </div>
         ) : null}
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_75%_20%,color-mix(in_oklch,var(--foreground)_8%,transparent),transparent_32%)]" />
-        <div className="mx-auto flex min-h-svh w-full max-w-[96rem] flex-col justify-end px-5 py-16 sm:px-8 sm:py-24 lg:px-12 lg:py-28 xl:min-h-[calc(100svh-4rem)]">
+        <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0 -z-10" />
+        <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[96rem] flex-col justify-end px-5 pt-20 pb-28 sm:px-8 lg:px-12">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
             <div>
-              <p className="mb-8 font-mono text-xs uppercase tracking-[0.22em] text-muted-foreground">
+              <p className="enter mb-7 font-mono text-xs uppercase tracking-[0.22em] text-muted-foreground">
                 {identity.heroEyebrow}
               </p>
-              <h1 className="max-w-6xl text-balance font-heading text-5xl font-semibold leading-[0.93] tracking-[-0.06em] sm:text-7xl lg:text-[6.5rem]">
-                {profile.fullName}
+              <h1 className="max-w-6xl text-balance font-heading text-[clamp(3.25rem,8.2vw,7.5rem)] font-semibold leading-[0.93] tracking-[-0.06em]">
+                {profile.fullName.split(/\s+/).map((word, index) => (
+                  <span key={`${word}-${index}`}>
+                    <span className="enter inline-block" style={{ "--i": index + 1 } as CSSProperties}>{word}</span>{" "}
+                  </span>
+                ))}
               </h1>
-              <p className="mt-7 font-heading text-xl font-medium sm:text-2xl">
+              <p className="enter mt-7 font-heading text-xl font-medium text-muted-foreground sm:text-3xl sm:tracking-tight" style={{ "--i": 5 } as CSSProperties}>
                 {profile.title}
               </p>
-              <p className="mt-12 max-w-xl border-t border-border pt-6 font-heading text-lg font-medium leading-7">
-                {identity.heroHeading}
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  href={`/${locale}/cv`}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-colors hover:bg-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <FileTextIcon className="size-4" aria-hidden="true" />
-                  {dictionary.home.viewCv}
-                </Link>
-                <a
-                  href="#projects"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {dictionary.home.viewProjects}
-                  <ArrowDownIcon className="size-4" aria-hidden="true" />
-                </a>
-              </div>
             </div>
             {photo ? (
               <Image
@@ -79,9 +65,30 @@ export async function PortfolioContent({
                 height={photo.height}
                 unoptimized
                 priority
-                className="order-first aspect-[4/5] w-36 rounded-3xl border border-border object-cover sm:w-48 lg:order-none lg:w-72"
+                className="enter order-first aspect-[4/5] w-36 rounded-3xl border border-border object-cover shadow-2xl sm:w-48 lg:order-none lg:w-72"
               />
             ) : null}
+          </div>
+          <div className="enter mt-12 flex flex-col gap-8 border-t border-border pt-8 lg:flex-row lg:items-center lg:justify-between" style={{ "--i": 7 } as CSSProperties}>
+            <p className="max-w-xl text-pretty font-heading text-lg font-medium leading-7">
+              {identity.heroHeading}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href={`/${locale}/cv`}
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-[background-color,scale] duration-300 hover:bg-foreground/85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <FileTextIcon className="size-4" aria-hidden="true" />
+                {dictionary.home.viewCv}
+              </Link>
+              <a
+                href="#projects"
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-foreground/25 bg-background px-6 text-sm font-medium transition-[background-color,border-color,scale] duration-300 hover:border-foreground/50 hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                {dictionary.home.viewProjects}
+                <ArrowDownIcon className="size-4 transition-transform duration-300 ease-swift group-hover:translate-y-0.5" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -91,11 +98,7 @@ export async function PortfolioContent({
         biography={profile.longBio}
       />
 
-      <PortfolioSection
-        id="skills"
-        copy={dictionary.sections.skills}
-        flushBottom
-      >
+      <PortfolioSection id="skills" copy={dictionary.sections.skills}>
         <SkillsSection
           categories={portfolio.skillCategories}
           copy={dictionary.skillsCarousel}
@@ -110,7 +113,7 @@ export async function PortfolioContent({
         />
       </PortfolioSection>
 
-      <PortfolioSection id="experience" copy={dictionary.sections.experience}>
+      <PortfolioSection id="experience" copy={dictionary.sections.experience} layout="split">
         <TimelineSection
           locale={locale}
           items={portfolio.experience.map((item) => ({
@@ -124,7 +127,7 @@ export async function PortfolioContent({
         />
       </PortfolioSection>
 
-      <PortfolioSection id="education" copy={dictionary.sections.education}>
+      <PortfolioSection id="education" copy={dictionary.sections.education} layout="split">
         <TimelineSection
           locale={locale}
           items={portfolio.education.map((item) => ({
@@ -139,18 +142,24 @@ export async function PortfolioContent({
 
       <ContactSection profile={profile} copy={dictionary.contact} locale={locale} />
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-4 px-5 py-8 text-xs text-muted-foreground sm:px-8 lg:px-12">
-          <Link href={`/${locale}#hero`} aria-label={identity.brandName}><BrandLogo brand={brandOf(identity)} /></Link>
-          <div className="flex items-center gap-4">
+      <footer className="bg-foreground text-background">
+        <div className="mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 pt-8 pb-28 text-sm text-background/70 sm:px-8 sm:pb-10 lg:px-12">
+          <span>{identity.brandName} · <span className="font-mono text-xs">{new Date().getFullYear()}</span></span>
+          <div className="flex items-center gap-2 sm:mr-24">
             <Link
               href={`/${locale}/cv`}
-              className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-medium text-background transition-colors hover:bg-background/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background/70"
             >
-              <FileTextIcon className="size-3.5" aria-hidden="true" />
+              <FileTextIcon className="size-4" aria-hidden="true" />
               {dictionary.home.viewCv}
             </Link>
-            <span className="font-mono">{new Date().getFullYear()}</span>
+            <a
+              href="#hero"
+              className="group inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-medium text-background transition-colors hover:bg-background/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background/70"
+            >
+              {dictionary.navigation.backToTop}
+              <ArrowUpIcon className="size-4 transition-transform duration-300 ease-swift group-hover:-translate-y-0.5" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </footer>

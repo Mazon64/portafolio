@@ -19,6 +19,7 @@ export type Dictionary = {
     viewProjects: string;
   };
   navigation: {
+    backToTop: string;
     menu: string;
     menuDescription: string;
     close: string;

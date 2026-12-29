@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
 import { brandOf } from "@/components/brand";
+import { PointerGlow } from "@/components/pointer-glow";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteChatProvider } from "@/components/chat/site-chat-context";
@@ -90,6 +91,7 @@ export default async function RootLayout({
   return (
     <html
       lang={lang}
+      data-scroll-behavior="smooth"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
@@ -122,6 +124,7 @@ export default async function RootLayout({
             {children}
           </div></SiteChatProvider>
         </ThemeProvider>
+        <PointerGlow />
         <Analytics />
       </body>
     </html>

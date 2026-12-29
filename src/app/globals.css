@@ -46,6 +46,29 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* One curve for things that arrive or move, one for things that slide in from an edge. */
+  --ease-swift: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 0 = closed, 1 = open. The dialog popup animates it and its window follows, so the
+   chat launcher docked in the same popup does not blink. */
+@property --dialog-phase {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 :root {
@@ -130,16 +153,209 @@
   }
 }
 
+@layer components {
+  /* Dots that sit still; the brighter layer follows the pointer. */
+  .hero-grid,
+  .hero-grid::after {
+    background-image: radial-gradient(color-mix(in oklch, var(--foreground) var(--dot, 16%), transparent) 1px, transparent 1.5px);
+    background-size: 1.75rem 1.75rem;
+  }
+  .hero-grid {
+    mask-image: linear-gradient(to bottom, black 10%, transparent 64%);
+  }
+  .hero-grid::after {
+    --dot: 75%;
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask-image: radial-gradient(22rem circle at var(--mx, 76%) var(--my, 26%), black, transparent);
+  }
+
+  /* Light under the pointer. PointerGlow writes --mx and --my. */
+  .glow {
+    position: relative;
+    isolation: isolate;
+  }
+  .glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(26rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in oklch, currentColor 9%, transparent), transparent 70%);
+    opacity: 0;
+    transition: opacity 400ms var(--ease-swift);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .glow:hover::before {
+      opacity: 1;
+    }
+  }
+
+  /* Edges of a horizontal track dissolve only while there is more to see. */
+  .edge-fade {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+    transition: --fade-start 300ms var(--ease-swift), --fade-end 300ms var(--ease-swift);
+  }
+
+  .dialog-phase {
+    --dialog-phase: 1;
+    transition: --dialog-phase 320ms var(--ease-swift);
+  }
+  .dialog-phase[data-starting-style],
+  .dialog-phase[data-ending-style] {
+    --dialog-phase: 0;
+  }
+  .dialog-phase[data-ending-style] {
+    transition-duration: 200ms;
+  }
+  .dialog-window {
+    opacity: var(--dialog-phase);
+    transform: translateY(calc((1 - var(--dialog-phase)) * 1.5rem)) scale(calc(0.97 + 0.03 * var(--dialog-phase)));
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 1.25rem;
+    filter: blur(6px);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 2rem;
+  }
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.94);
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+}
+
+/* Reading progress. It has no meaning without scroll-driven animations. */
+.scroll-progress {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Staggered arrival on load; --i is the position in the group. */
+  .enter {
+    animation: enter 700ms var(--ease-swift) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+
+  .panel-in {
+    animation: panel-in 320ms var(--ease-swift) both;
+  }
+  .panel-out {
+    animation: panel-out 180ms ease-in both;
+  }
+
+  /* Scroll-driven, without JavaScript: where it is unsupported, content is simply visible.
+     An ancestor with overflow hidden would capture the timeline; use overflow-clip. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal var(--ease-swift) both;
+      animation-timeline: view();
+      animation-range: entry 0 entry 16rem;
+    }
+    /* Never leave a focused control half transparent. */
+    .reveal:focus-within {
+      animation: none;
+    }
+    .grow-y {
+      animation: grow-y linear both;
+      animation-timeline: view();
+      animation-range: entry 6rem cover 60%;
+    }
+    .scroll-progress {
+      display: block;
+      animation: grow-x linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+
+  /* Language changes load a new page: cross-fade it instead of flashing. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The new theme opens as a circle from the control that changed it. */
+  html[data-theme-transition]::view-transition-old(root) {
+    animation: none;
+  }
+  html[data-theme-transition]::view-transition-new(root) {
+    animation: theme-reveal 520ms var(--ease-drawer) both;
+    mix-blend-mode: normal;
+  }
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 0));
+  }
+  to {
+    clip-path: circle(150vmax at var(--theme-x, 50%) var(--theme-y, 0));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+  /* Spinners keep turning: they say that work is in progress. */
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
 }
 
-/* The mobile menu is modal: while it is open the chat launcher would sit above it
-   and cover the language and theme controls in its footer. */
-body:has([data-slot="sheet-content"]) #chat {
+/* The menu is modal: the chat launcher would sit above it and cover the language and
+   theme controls in its footer. It steps back while the menu is open and returns as it closes. */
+#chat {
+  transition: opacity 220ms var(--ease-swift), scale 220ms var(--ease-swift), translate 220ms var(--ease-swift), visibility 0s;
+  transform-origin: bottom right;
+}
+body:has([data-slot="sheet-content"][data-open]) #chat {
+  opacity: 0;
+  scale: 0.7;
+  translate: 0 1rem;
   visibility: hidden;
+  transition-delay: 0s, 0s, 0s, 220ms;
 }
 
 @page {
@@ -156,6 +372,12 @@ body:has([data-slot="sheet-content"]) #chat {
 
   [data-print-hidden] {
     display: none !important;
+  }
+
+  .enter,
+  .reveal,
+  .grow-y {
+    animation: none !important;
   }
 
   .cv-page {
