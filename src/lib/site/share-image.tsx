@@ -16,8 +16,8 @@ export function shareImageAlt(identity: Pick<SiteIdentity, "fullName" | "title">
 
 const nameSizes = [128, 112, 96, 84, 72, 60, 48];
 
-// The largest size at which the name wraps into two lines at most, so the column never
-// outgrows the card. Letters of the font are at most about 0.54 em wide on average.
+// The largest size at which the name takes one line, or two of up to 96 px, so the column
+// never outgrows the card. Letters of the font are at most about 0.54 em wide on average.
 export function nameSize(name: string, hasPhoto: boolean) {
   const width = hasPhoto ? 614 : 1072;
   return nameSizes.find((size) => {
@@ -31,7 +31,7 @@ export function nameSize(name: string, hasPhoto: boolean) {
         used = length;
       } else used += (used ? 1 : 0) + length;
     }
-    return lines <= 2;
+    return lines === 1 || (lines === 2 && size <= 96);
   }) ?? nameSizes.at(-1)!;
 }
 

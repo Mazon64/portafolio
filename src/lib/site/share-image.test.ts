@@ -32,7 +32,8 @@ describe("sharing card", () => {
 
   it("shrinks the name until it fits next to the photo", () => {
     expect(nameSize("Ana López", false)).toBe(128);
-    expect(nameSize("Ana María López García", true)).toBeLessThan(nameSize("Ana María López García", false));
+    expect(nameSize("Ana María López García", false)).toBe(96);
+    expect(nameSize("Ana María López García", true)).toBe(84);
     expect(nameSize("María de los Ángeles Fernández-Villaseñor Echeverría", true)).toBe(48);
   });
 
