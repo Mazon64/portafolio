@@ -197,6 +197,8 @@ Vercel despliega directamente desde GitHub y no consume la imagen de GHCR. Docke
 
 Los metadatos localizados usan la dirección del sitio (`SITE_URL` o, en Vercel, el dominio de producción) para incorporar canonical y alternates correctos. El contenido profesional se renderiza bajo demanda y recibe `DATABASE_URL` exclusivamente en runtime. Todas las credenciales y conexiones privadas permanecen fuera de la imagen. El área administrativa no carga Vercel Web Analytics.
 
+`/robots.txt` y `/sitemap.xml` usan esa misma dirección. El mapa lista la portada y el CV en ambos idiomas. `robots.txt` cierra `/api/`, salvo las imágenes públicas; el panel y los enlaces privados del CV no se bloquean ahí porque ya llevan `noindex`, y un buscador solo puede respetarlo si lee la página.
+
 ### 5.2 Flujo de Tráfico
 
 Cloudflare conserva la zona DNS, pero los registros del portafolio permanecen en modo DNS only y apuntan a Vercel para evitar un doble proxy. El recorrido actual es:
