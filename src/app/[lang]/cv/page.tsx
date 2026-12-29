@@ -11,6 +11,7 @@ import { hasLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getSiteIdentity } from "@/data/site";
 import { fillTemplate } from "@/lib/site/identity";
+import { shareMetadata } from "@/lib/site/share-metadata";
 
 type CvPageProps = {
   params: Promise<{ lang: string }>;
@@ -25,9 +26,13 @@ export async function generateMetadata({
   const [{ cv }, identity] = await Promise.all([getDictionary(lang), getSiteIdentity(lang)]);
   const siteUrl = getSiteUrl();
 
+  const title = fillTemplate(cv.metadata.title, { name: identity.fullName });
+  const description = fillTemplate(cv.metadata.description, { name: identity.fullName });
+
   return {
-    title: fillTemplate(cv.metadata.title, { name: identity.fullName }),
-    description: fillTemplate(cv.metadata.description, { name: identity.fullName }),
+    title,
+    description,
+    ...shareMetadata(lang, identity, { path: `/${lang}/cv`, title, description }),
     ...(siteUrl && {
       metadataBase: siteUrl,
       alternates: {

@@ -12,6 +12,7 @@ import { hasLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getSiteIdentity } from "@/data/site";
 import { firstName } from "@/lib/site/identity";
+import { shareMetadata } from "@/lib/site/share-metadata";
 import "../globals.css";
 
 const geistSans = Geist({
@@ -45,13 +46,7 @@ export async function generateMetadata({
   return {
     title: identity.metaTitle,
     description: identity.metaDescription,
-    openGraph: {
-      title: identity.metaTitle,
-      description: identity.metaDescription,
-      type: "website",
-      locale: lang === "es" ? "es_MX" : "en_US",
-      ...(identity.hero ? { images: [{ url: identity.hero.url, width: identity.hero.width, height: identity.hero.height }] } : {}),
-    },
+    ...shareMetadata(lang, identity, { path: `/${lang}`, title: identity.metaTitle, description: identity.metaDescription }),
     ...(siteUrl && {
       metadataBase: siteUrl,
       alternates: {

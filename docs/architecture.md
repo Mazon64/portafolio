@@ -71,6 +71,8 @@ El modelo de la tarea de proyectos (Gemini por defecto) redacta campos estructur
 
 `SiteSettings` (fila única), `SiteSettingsTranslation` (ES/EN) y `SiteMedia` guardan la identidad pública: marca, iniciales, logo, foto, portada, textos de la portada, metadatos e idiomas del CV. Las imágenes se normalizan con Sharp a WebP (el logo admite SVG saneado) y se guardan como `bytea`; `/api/site-media/[id]` las sirve con caché inmutable porque cada subida crea un identificador nuevo. `getSiteIdentity(locale)` usa `unstable_cache` con la etiqueta `portfolio` y, si la base no responde, devuelve valores neutros de los diccionarios y `SITE_URL`. La versión optimista de `SiteSettings` cubre solo los textos para que una subida de imagen no invalide un formulario abierto. Las redes viven en `SocialLink` y se administran desde Perfil.
 
+Al compartir una página pública, `opengraph-image.tsx` dibuja una tarjeta PNG de 1200×630 por idioma con el logo, el nombre, el título, el dominio y la foto, si la portada la muestra. Se genera en la primera petición y se guarda con la etiqueta `portfolio`, así que se renueva al guardar en el panel. El inicio y el CV declaran su propio título y descripción con `shareMetadata`, porque Next reemplaza el objeto `openGraph` completo en lugar de combinarlo. El inicio incluye además datos estructurados de schema.org (`WebSite` y `ProfilePage` con `Person`), formados solo con contenido ya visible: nunca el correo, una foto oculta ni estudios sin terminar.
+
 ### 2.6 Capa De IA
 
 `src/lib/ai` define un contrato común de salida estructurada (`generateStructured`) con adaptadores para Gemini, Anthropic, OpenAI y endpoints compatibles con OpenAI. `AiSettings` guarda por tarea (`documents`, `projects`, `jobs`, `assistant`) el proveedor, el modelo y, para Claude, el esfuerzo. La resolución descarta proveedores sin credenciales y vuelve al primero disponible. Cada adaptador recibe el mismo esquema JSON y el servidor valida la respuesta con Zod antes de usarla. El chat público usa llamadas a funciones de Gemini y el RAG conserva `gemini-embedding-001`.
@@ -196,6 +198,8 @@ GitHub Actions y Vercel implementan este flujo:
 Vercel despliega directamente desde GitHub y no consume la imagen de GHCR. Docker permanece como contrato de portabilidad independiente.
 
 Los metadatos localizados usan la dirección del sitio (`SITE_URL` o, en Vercel, el dominio de producción) para incorporar canonical y alternates correctos. El contenido profesional se renderiza bajo demanda y recibe `DATABASE_URL` exclusivamente en runtime. Todas las credenciales y conexiones privadas permanecen fuera de la imagen. El área administrativa no carga Vercel Web Analytics.
+
+`/robots.txt` y `/sitemap.xml` usan esa misma dirección. El mapa lista la portada y el CV en ambos idiomas. `robots.txt` cierra `/api/`, salvo las imágenes públicas; el panel y los enlaces privados del CV no se bloquean ahí porque ya llevan `noindex`, y un buscador solo puede respetarlo si lee la página.
 
 ### 5.2 Flujo de Tráfico
 
