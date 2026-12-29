@@ -1,3 +1,5 @@
+import { ArrowLeftIcon } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -6,7 +8,19 @@ import { HelpTip } from "./help-tip";
 // Shared building blocks so every admin module reads the same way.
 
 export const fieldClassName =
-  "mt-2 w-full rounded-xl border border-input bg-background px-4 py-3 text-base shadow-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-destructive/10 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-2 w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-base shadow-xs outline-none transition hover:border-foreground/25 focus:border-ring focus:ring-3 focus:ring-ring/20 sm:text-sm [&:not(select):read-only]:bg-muted/40 aria-invalid:border-destructive aria-invalid:ring-destructive/10 disabled:cursor-not-allowed disabled:opacity-60";
+
+// Same height as a field, for the button that sits beside one.
+export const fieldButtonClassName = "h-11.5 rounded-xl px-4 sm:h-10.5";
+
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="group flex w-fit items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <ArrowLeftIcon className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+      {children}
+    </Link>
+  );
+}
 
 export function PageHeader({
   eyebrow,
@@ -23,15 +37,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-6 border-b border-border pb-8">
+    <header className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
       <div className="max-w-3xl">
         <p className="font-mono text-xs tracking-[0.2em] text-muted-foreground">{eyebrow}</p>
         {/* The help button sits beside the heading, not inside it, so the heading's name stays the title. */}
-        <div className="mt-3 flex items-start gap-2">
-          <h1 className="text-4xl leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-5xl">{title}</h1>
-          {help ? <HelpTip topic={title} className="mt-1.5 sm:mt-3">{help}</HelpTip> : null}
+        <div className="mt-2 flex items-start gap-1.5">
+          <h1 className="text-3xl leading-[1.08] font-semibold tracking-[-0.04em] text-balance sm:text-4xl">{title}</h1>
+          {help ? <HelpTip topic={title} className="mt-1 sm:mt-2">{help}</HelpTip> : null}
         </div>
-        {description ? <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">{description}</p> : null}
+        {description ? <p className="mt-2 max-w-2xl text-base leading-7 text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -57,7 +71,7 @@ export function SectionCard({
 }) {
   const headingId = id ? `${id}-title` : undefined;
   return (
-    <section id={id} aria-labelledby={headingId} className={cn("scroll-mt-24 rounded-2xl border border-border bg-card p-6 text-card-foreground sm:p-8", className)}>
+    <section id={id} aria-labelledby={headingId} className={cn("scroll-mt-32 rounded-2xl border border-border bg-card p-5 text-card-foreground sm:p-6 lg:scroll-mt-20", className)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <div className="flex items-center gap-1">
@@ -68,7 +82,7 @@ export function SectionCard({
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      <div className="mt-6">{children}</div>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -97,7 +111,7 @@ export type StatusTone = keyof typeof toneClassName;
 export function FormStatus({ tone, children, className }: { tone: StatusTone; children: ReactNode; className?: string }) {
   if (!children) return null;
   return (
-    <p role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl border px-4 py-3 text-sm leading-6", toneClassName[tone], className)}>
+    <p role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl border px-4 py-3 text-sm leading-6 animate-in fade-in slide-in-from-top-1", toneClassName[tone], className)}>
       {children}
     </p>
   );

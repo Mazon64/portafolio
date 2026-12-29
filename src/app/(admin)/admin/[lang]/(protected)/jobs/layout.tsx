@@ -1,4 +1,5 @@
 import { FormStatus, PageHeader } from "@/components/admin/ui";
+import { JobsIntro } from "@/components/admin/jobs/jobs-intro";
 import { JobsTabs } from "@/components/admin/jobs/jobs-tabs";
 import { isJobSearchEnabled } from "@/lib/platform/features";
 import { countActiveAgentTasks } from "@/data/agent-tasks";
@@ -13,8 +14,8 @@ export default async function JobsLayout({ children, params }: { children: React
   const copy = adminCopy[lang].jobs;
   const [overview, activeTasks] = await Promise.all([jobSearchOverview(), countActiveAgentTasks()]);
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} help={copy.help} />
+    <div className="space-y-6">
+      <JobsIntro><PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} help={copy.help} /></JobsIntro>
       <JobsTabs
         locale={lang}
         labels={copy.tabs}

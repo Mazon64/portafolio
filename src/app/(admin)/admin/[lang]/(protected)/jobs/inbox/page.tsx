@@ -2,8 +2,9 @@ import { InboxIcon, MailIcon } from "lucide-react";
 
 import { formatDate } from "@/components/admin/jobs/job-ui";
 import { MailboxSyncButton } from "@/components/admin/jobs/mailbox-sync";
-import { Badge, EmptyState, FormStatus, SectionCard, fieldClassName } from "@/components/admin/ui";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { Badge, EmptyState, FormStatus, SectionCard, fieldButtonClassName, fieldClassName } from "@/components/admin/ui";
+import { buttonVariants } from "@/components/ui/button";
 import { isGmailSyncEnabled } from "@/lib/platform/features";
 import { listApplications } from "@/data/jobs";
 import { adminCopy, type AdminCopy } from "@/i18n/admin";
@@ -39,7 +40,7 @@ export default async function InboxPage({ params, searchParams }: { params: Prom
               {mailbox.status === "error" ? <a href={`/api/integrations/google/start?lang=${lang}`} className={buttonVariants()}><MailIcon />{i.connect}</a> : <MailboxSyncButton locale={lang} />}
               <form action={disconnectMailboxAction}>
                 <input type="hidden" name="lang" value={lang} />
-                <Button type="submit" variant="ghost">{i.disconnect}</Button>
+                <SubmitButton variant="ghost">{i.disconnect}</SubmitButton>
               </form>
             </div>
           </div>
@@ -69,7 +70,7 @@ function MessageCard({ message, locale, copy, options }: { message: InboxMessage
   const i = copy.inbox;
   const classification = message.classification;
   return (
-    <li className="rounded-2xl border border-border bg-card p-5">
+    <li className="rounded-2xl border border-border bg-card p-5 transition-opacity duration-300 has-data-pending:opacity-60">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-medium">{message.subject || "—"}</p>
@@ -88,18 +89,18 @@ function MessageCard({ message, locale, copy, options }: { message: InboxMessage
             <input type="hidden" name="decision" value="accept" />
             <label className="text-sm font-medium">
               <span className="sr-only">{i.linkTo}</span>
-              <select name="applicationId" defaultValue={message.applicationId ?? ""} className={`${fieldClassName} mt-0 py-2`}>
+              <select name="applicationId" defaultValue={message.applicationId ?? ""} className={`${fieldClassName} mt-0!`}>
                 <option value="">{i.noApplication}</option>
                 {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
               </select>
             </label>
-            <Button type="submit" size="sm">{i.accept}</Button>
+            <SubmitButton className={fieldButtonClassName}>{i.accept}</SubmitButton>
           </form>
           <form action={resolveInboxAction}>
             <input type="hidden" name="lang" value={locale} />
             <input type="hidden" name="id" value={message.id} />
             <input type="hidden" name="decision" value="ignore" />
-            <Button type="submit" size="sm" variant="ghost">{i.ignore}</Button>
+            <SubmitButton variant="ghost" className={fieldButtonClassName}>{i.ignore}</SubmitButton>
           </form>
         </div>
       ) : null}

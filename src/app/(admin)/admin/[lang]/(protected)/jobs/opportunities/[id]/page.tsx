@@ -1,12 +1,13 @@
-import { ArrowLeftIcon, ArrowUpRightIcon, MessageSquareTextIcon } from "lucide-react";
+import { ArrowUpRightIcon, MessageSquareTextIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { AgentTaskLauncher } from "@/components/admin/jobs/agent-tasks";
-import { Badge, SectionCard } from "@/components/admin/ui";
-import { formatDate, Meta, ScoreBadge } from "@/components/admin/jobs/job-ui";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { BackLink, Badge, SectionCard } from "@/components/admin/ui";
+import { formatDate, Meta, ScoreRing } from "@/components/admin/jobs/job-ui";
+import { buttonVariants } from "@/components/ui/button";
 import { agentTasksFor, listAgentRunners } from "@/data/agent-tasks";
 import { getOpportunity } from "@/data/jobs";
 import { adminCopy } from "@/i18n/admin";
@@ -34,27 +35,24 @@ export default async function OpportunityPage({ params }: { params: Promise<{ la
 
   return (
     <div className="space-y-6">
-      <Link href={`/admin/${lang}/jobs`} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon className="size-4" aria-hidden="true" />
-        {o.back}
-      </Link>
+      <BackLink href={`/admin/${lang}/jobs`}>{o.back}</BackLink>
       <header className="flex flex-wrap items-start justify-between gap-5">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <ScoreBadge score={opportunity.match?.score} label={o.notScored} />
-            <Badge>{copy.opportunityStatuses[opportunity.status]}</Badge>
-          </div>
-          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em]">{opportunity.title}</h2>
+        <div className="flex min-w-0 items-start gap-4">
+          <ScoreRing score={opportunity.match?.score} label={o.notScored} />
+          <div className="min-w-0">
+          <Badge>{copy.opportunityStatuses[opportunity.status]}</Badge>
+          <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-balance sm:text-3xl">{opportunity.title}</h2>
           <p className="mt-1 text-lg font-medium">{opportunity.company}</p>
           <div className="mt-2">
             <Meta items={[opportunity.location, copy.workModes[opportunity.workMode], copy.portals[opportunity.portal], opportunity.salaryText, opportunity.sourceLabel && `${o.source}: ${opportunity.sourceLabel}`]} />
+          </div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {opportunity.applicationId ? (
             <Link href={`/admin/${lang}/jobs/applications/${opportunity.applicationId}`} className={buttonVariants()}>{o.openApplication}</Link>
           ) : (
-            <form action={prepareApplicationAction}>{hidden()}<Button type="submit">{o.prepare}</Button></form>
+            <form action={prepareApplicationAction}>{hidden()}<SubmitButton>{o.prepare}</SubmitButton></form>
           )}
           {opportunity.url ? (
             <a href={opportunity.url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>{o.open}<ArrowUpRightIcon aria-hidden="true" /></a>
@@ -79,7 +77,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ la
                 ) : null}
               </div>
             ) : <p className="text-sm text-muted-foreground">{o.notScored}</p>}
-            <form action={scoreOpportunityAction} className="mt-4">{hidden()}<Button type="submit" size="sm" variant="outline">{o.rescore}</Button></form>
+            <form action={scoreOpportunityAction} className="mt-4">{hidden()}<SubmitButton size="sm" variant="outline">{o.rescore}</SubmitButton></form>
           </SectionCard>
           <SectionCard title={copy.agents.title} description={copy.agents.description}>
             <div className="space-y-6">
@@ -109,9 +107,9 @@ export default async function OpportunityPage({ params }: { params: Promise<{ la
           <div className="flex flex-wrap gap-2">
             <Link href={`/admin/${lang}/jobs/assistant?opportunity=${opportunity.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}><MessageSquareTextIcon />{o.askAssistant}</Link>
             {opportunity.status === "dismissed" ? (
-              <form action={setOpportunityStatusAction}>{hidden("saved")}<Button type="submit" size="sm" variant="outline">{o.restore}</Button></form>
+              <form action={setOpportunityStatusAction}>{hidden("saved")}<SubmitButton size="sm" variant="outline">{o.restore}</SubmitButton></form>
             ) : opportunity.status !== "applied" ? (
-              <form action={setOpportunityStatusAction}>{hidden("dismissed")}<Button type="submit" size="sm" variant="ghost">{o.dismiss}</Button></form>
+              <form action={setOpportunityStatusAction}>{hidden("dismissed")}<SubmitButton size="sm" variant="ghost">{o.dismiss}</SubmitButton></form>
             ) : null}
           </div>
         </div>

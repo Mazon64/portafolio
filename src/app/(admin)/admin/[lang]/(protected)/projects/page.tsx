@@ -1,10 +1,13 @@
+import { RecordCard } from "@/components/admin/record-list";
 import { PageHeader } from "@/components/admin/ui";
+import { buttonVariants } from "@/components/ui/button";
 import { getAdminProjects } from "@/data/admin/projects";
 import { adminCopy } from "@/i18n/admin";
 import { hasLocale } from "@/i18n/config";
 import { ProjectForm } from "./project-form";
 import { DeleteForm } from "@/components/admin/delete-form";
 import { deleteProjectAction } from "./actions";
+import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { projectIntegrationCopy } from "@/i18n/project-integration";
 import { projectIntegrationEnabled } from "@/lib/projects/configuration";
@@ -35,12 +38,11 @@ export default async function ProjectsPage({ params }: { params: Promise<{ lang:
     <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
     <PortfolioPilot locale={lang} copy={projectIntegrationCopy[lang]} enabled={await projectIntegrationEnabled()} installUrl={await appInstallUrl()} />
     <Suspense fallback={<p className="my-6 text-sm text-muted-foreground">{projectIntegrationCopy[lang].working}</p>}><Candidates locale={lang} /></Suspense>
-    <div className="mt-12 space-y-6">
-      {projects.map((project) => <details key={project.id}>
-        <summary className="cursor-pointer py-3 text-lg font-medium">{project[lang].name || project.en.name} · {copy.statuses[project.status]}</summary>
-        <Link href={`/admin/${lang}/projects/${project.id}`} className="mb-4 inline-block text-sm underline underline-offset-4">{projectIntegrationCopy[lang].manage}</Link>
+    <div className="space-y-3">
+      {projects.map((project) => <RecordCard key={project.id} title={project[lang].name || project.en.name} meta={project.techStack} flags={[copy.statuses[project.status]]}>
+        <Link href={`/admin/${lang}/projects/${project.id}`} className={buttonVariants({ variant: "outline", className: "mb-5" })}>{projectIntegrationCopy[lang].manage}<ArrowRightIcon aria-hidden="true" /></Link>
         {project.integrationManaged ? <DeleteForm action={deleteProjectAction} id={project.id} updatedAt={project.updatedAt} label={copy.remove} confirmText={copy.confirmDelete} messages={copy.deleteStatus} /> : <ProjectForm project={project} copy={copy} />}
-      </details>)}
+      </RecordCard>)}
     </div>
   </div>;
 }

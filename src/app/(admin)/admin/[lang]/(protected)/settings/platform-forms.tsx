@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCircle2Icon, CircleDashedIcon, CircleSlashIcon, SaveIcon } from "lucide-react";
+import { CheckCircle2Icon, CircleDashedIcon, CircleSlashIcon } from "lucide-react";
 import { useActionState } from "react";
 
-import { Badge, fieldClassName, FormStatus, statusTone } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
+import { Badge, fieldClassName } from "@/components/admin/ui";
 import type { PlatformCopy } from "@/i18n/admin/platform";
 import type { PlatformFlag, PlatformGroup, PlatformKey } from "@/lib/platform/registry";
 import { cn } from "@/lib/utils";
@@ -36,15 +37,7 @@ function usePlatformForm() {
 
 function SaveRow({ state, pending, enabled, label, copy }: { state: PlatformFormState; pending: boolean; enabled: boolean; label: string; copy: PlatformCopy }) {
   const message = state.status === "idle" ? null : state.status === "invalid" && state.field ? `${copy.status.invalid} ${copy.fields[state.field].label}` : copy.status[state.status];
-  return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Button type="submit" disabled={!enabled || pending}>
-        <SaveIcon />
-        {pending ? copy.saving : label}
-      </Button>
-      {message ? <FormStatus tone={statusTone(state.status)} className="flex-1">{message}</FormStatus> : null}
-    </div>
-  );
+  return <SaveBar label={label} pendingLabel={copy.saving} pending={pending} enabled={enabled} status={state.status} message={message} />;
 }
 
 export function RequirementList({ items, label }: { items: Requirement[]; label: string }) {
@@ -65,14 +58,14 @@ export function RequirementList({ items, label }: { items: Requirement[]; label:
 export function ModulesForm({ modules, statusLabels, copy, enabled }: { modules: ModuleView[]; statusLabels: Record<ModuleView["state"], string>; copy: PlatformCopy; enabled: boolean }) {
   const [state, action, pending] = usePlatformForm();
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} {...keepValues(state.status)} className="space-y-6">
       <input type="hidden" name="group" value={"modules" satisfies PlatformGroup} />
       <ul className="grid gap-3 md:grid-cols-2">
         {modules.map((module) => {
           const Icon = stateIcon[module.state];
           const field = copy.fields[module.key];
           return (
-            <li key={module.key} className={cn("rounded-xl border border-border p-4 transition-colors", module.checked && "bg-muted/30")}>
+            <li key={module.key} className="rounded-xl border border-border p-4 transition-colors duration-300 hover:border-foreground/30 has-checked:border-foreground/25 has-checked:bg-muted/40">
               <label className="flex cursor-pointer gap-3">
                 <input type="checkbox" name={module.key} defaultChecked={module.checked} disabled={!enabled} className="mt-1 size-4 shrink-0 accent-foreground" />
                 <span className="min-w-0 flex-1">
@@ -96,7 +89,7 @@ export function ModulesForm({ modules, statusLabels, copy, enabled }: { modules:
 export function CredentialsForm({ group, sections, copy, enabled }: { group: PlatformGroup; sections: Array<{ id: string; title: string; fields: FieldView[] }>; copy: PlatformCopy; enabled: boolean }) {
   const [state, action, pending] = usePlatformForm();
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} {...keepValues(state.status)} className="space-y-6">
       <input type="hidden" name="group" value={group} />
       {sections.map((section) => (
         <fieldset key={section.id} className="space-y-4 rounded-xl border border-border p-5">

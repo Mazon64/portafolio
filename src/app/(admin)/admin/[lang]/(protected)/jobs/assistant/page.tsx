@@ -5,7 +5,8 @@ import { z } from "zod";
 import { AssistantComposer } from "@/components/admin/jobs/assistant-composer";
 import { formatDate } from "@/components/admin/jobs/job-ui";
 import { Badge, EmptyState, SectionCard } from "@/components/admin/ui";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/admin/submit-button";
+import { buttonVariants } from "@/components/ui/button";
 import { getAssistantThread, listAssistantThreads, type AssistantMessageData } from "@/data/assistant";
 import { getApplication, getOpportunity } from "@/data/jobs";
 import { adminCopy, type AdminCopy } from "@/i18n/admin";
@@ -70,7 +71,7 @@ export default async function AssistantPage({ params, searchParams }: { params: 
             <form action={deleteThreadAction}>
               <input type="hidden" name="lang" value={lang} />
               <input type="hidden" name="id" value={active.id} />
-              <Button type="submit" size="sm" variant="ghost">{a.deleteThread}</Button>
+              <SubmitButton size="sm" variant="ghost">{a.deleteThread}</SubmitButton>
             </form>
           ) : null}
         >
@@ -133,7 +134,7 @@ function ProposalCard({ proposal, messageId, locale, copy, hasApplication, hasOp
       <input type="hidden" name="messageId" value={messageId} />
       <input type="hidden" name="proposalId" value={proposal.id} />
       <input type="hidden" name="prepare" value={String(prepare)} />
-      <Button type="submit" size="sm" variant={variant}>{label}</Button>
+      <SubmitButton size="sm" variant={variant}>{label}</SubmitButton>
     </form>
   );
   let body: React.ReactNode = null;

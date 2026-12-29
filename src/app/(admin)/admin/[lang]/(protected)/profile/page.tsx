@@ -22,11 +22,11 @@ export default async function AdminProfilePage({
   const enabled = isCmsWriteEnabled();
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader eyebrow={copy.profile.eyebrow} title={copy.profile.title} description={copy.profile.description} />
       {!enabled ? <FormStatus tone="info">{copy.common.readOnly}</FormStatus> : null}
 
-      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <SectionCard id="photo" title={copy.photo.title} description={copy.photo.description}>
           {site.available ? (
             <MediaField kind="photo" title={copy.photo.title} image={site.photo} copy={copy.media} enabled={enabled} shape="portrait" />

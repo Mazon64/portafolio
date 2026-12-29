@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRightIcon, FileTextIcon, MenuIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -16,9 +16,7 @@ import {
 } from "@/components/ui/sheet";
 import { BrandLogo, type BrandIdentity } from "@/components/brand";
 import type { Locale } from "@/i18n/config";
-
-// Static markup has no layout to measure.
-const useMeasureEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+import { useSlidingMarker } from "@/lib/use-sliding-marker";
 
 type SiteHeaderProps = {
   locale: Locale;
@@ -49,8 +47,7 @@ export function SiteHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeHref, setActiveHref] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const navRef = useRef<HTMLElement>(null);
-  const markerRef = useRef<HTMLSpanElement>(null);
+  const { containerRef: navRef, markerRef } = useSlidingMarker<HTMLElement>(`${activeHref} ${pathname}`, "[data-section-link][aria-current]");
   const cvItem = navigation.find((item) => item.href.endsWith("/cv"));
   const sectionNavigation = navigation.filter((item) => item !== cvItem);
   const preferenceLabels = {
@@ -96,24 +93,6 @@ export function SiteHeader({
     };
   }, [navigation]);
 
-  // One marker slides between links, so the change of section reads as movement.
-  useMeasureEffect(() => {
-    const nav = navRef.current;
-    const marker = markerRef.current;
-    if (!nav || !marker) return;
-    const place = () => {
-      const link = nav.querySelector<HTMLElement>('[data-section-link][aria-current]');
-      marker.style.opacity = link ? "1" : "0";
-      if (!link) return;
-      marker.style.width = `${link.offsetWidth}px`;
-      marker.style.transform = `translateX(${link.offsetLeft}px)`;
-    };
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [activeHref, pathname]);
-
   function resolvedHref(href: string) {
     return href.startsWith("#") && pathname !== portfolioPath
       ? `${portfolioPath}${href}`
@@ -144,7 +123,7 @@ export function SiteHeader({
           <span
             ref={markerRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-0 -z-10 -mt-[1.125rem] h-9 rounded-full bg-muted opacity-0 transition-[transform,width,opacity] duration-400 ease-swift"
+            className="pointer-events-none absolute top-0 left-0 -z-10 rounded-full bg-muted opacity-0 transition-[transform,width,opacity] duration-400 ease-swift"
           />
           {sectionNavigation.map((item) => (
             <a

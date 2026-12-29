@@ -15,6 +15,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useEffectEvent, useState } from "react";
 
+import { keepValues } from "@/components/admin/keep-form-values";
+import { fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { DeleteForm } from "@/components/admin/delete-form";
 import type { AdminDocumentWorkspace } from "@/data/admin/documents";
@@ -35,8 +37,7 @@ import {
   savePublicCvDraftAction,
 } from "./actions";
 
-const fieldClass =
-  "mt-2 w-full rounded-lg border border-input bg-background px-3 py-2 outline-none focus:border-ring focus:ring-2 focus:ring-ring/20";
+const fieldClass = fieldClassName;
 const initialDocumentState: DocumentActionState = { status: "idle" };
 
 export function DocumentWorkspace({
@@ -72,19 +73,19 @@ export function DocumentWorkspace({
   }, [contextState]);
 
   return (
-    <div className="mt-12 space-y-8">
+    <div className="mt-6 space-y-6">
       {!workspace.schemaReady && (
         <p className="rounded-2xl border border-dashed border-border bg-muted/30 p-5 text-sm leading-6 text-muted-foreground">
           {copy.schemaPending}
         </p>
       )}
 
-      <section className="rounded-3xl border border-border bg-card p-6 text-card-foreground">
-        <h2 className="text-2xl font-semibold tracking-[-0.03em]">{copy.contextTitle}</h2>
+      <section className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
+        <h2 className="text-lg font-semibold tracking-[-0.02em]">{copy.contextTitle}</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
           {copy.contextDescription}
         </p>
-        <form action={contextAction} className="mt-6 space-y-5">
+        <form action={contextAction} {...keepValues(contextState.status)} className="mt-6 space-y-5">
           <fieldset
             disabled={!workspace.schemaReady || contextPending}
             className="space-y-5 disabled:opacity-60"
@@ -119,8 +120,8 @@ export function DocumentWorkspace({
 
       <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,0.6fr)]">
         <div className="space-y-6">
-          <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground">
-            <h2 className="text-2xl font-semibold tracking-[-0.03em]">{copy.publicTitle}</h2>
+          <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">{copy.publicTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {copy.publicDescription}
             </p>
@@ -164,14 +165,14 @@ export function DocumentWorkspace({
             )}
           </div>
 
-          <div className="rounded-3xl border border-border bg-card p-6 text-card-foreground">
-            <h2 className="text-2xl font-semibold tracking-[-0.03em]">
+          <div className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">
               {copy.applicationTitle}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {copy.applicationDescription}
             </p>
-            <form action={applicationAction} className="mt-6">
+            <form action={applicationAction} {...keepValues(applicationState.status)} className="mt-6">
               <fieldset
                 disabled={!workspace.schemaReady || applicationPending}
                 className="grid gap-4 disabled:opacity-60 sm:grid-cols-2"
@@ -267,7 +268,7 @@ function PublicDraftEditor({
 
   if (!visible || state.status === "success") return null;
   return (
-    <form action={action} className="mt-6 border-t border-border pt-6">
+    <form action={action} {...keepValues(state.status)} className="mt-6 border-t border-border pt-6">
       <input type="hidden" name="draftId" value={draft.draftId} />
       <input type="hidden" name="locale" value={draft.locale} />
       <input type="hidden" name="sourceHash" value={draft.sourceHash} />
@@ -347,7 +348,7 @@ export function ApplicationDraftEditor({
 
   if (!visible || state.status === "success") return null;
   return (
-    <form action={action} className="mt-8 border-t border-border pt-6">
+    <form action={action} {...keepValues(state.status)} className="mt-8 border-t border-border pt-6">
       <input type="hidden" name="draftId" value={draft.draftId} />
       <input type="hidden" name="applicationId" value={draft.application.applicationId ?? ""} />
       <input type="hidden" name="locale" value={draft.application.locale} />
@@ -564,10 +565,10 @@ function HistoryPanel({
   };
 
   return (
-    <aside className="rounded-3xl border border-border bg-card p-6 text-card-foreground xl:sticky xl:top-6">
+    <aside className="rounded-2xl border border-border bg-card p-6 text-card-foreground xl:sticky xl:top-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-[-0.03em]">{copy.historyTitle}</h2>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">{copy.historyTitle}</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {copy.historyDescription}
           </p>

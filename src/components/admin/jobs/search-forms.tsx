@@ -1,8 +1,10 @@
 "use client";
 
-import { LoaderCircleIcon, PlusIcon, SaveIcon } from "lucide-react";
+import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 
+import { keepValues } from "@/components/admin/keep-form-values";
+import { SaveBar } from "@/components/admin/save-bar";
 import { FormStatus, fieldClassName } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { createSourceAction, saveSearchProfileAction, type FormState, type SourceState } from "@/app/(admin)/admin/[lang]/(protected)/jobs/actions";
@@ -19,7 +21,7 @@ export function SearchProfileForm({ locale, profile }: { locale: Locale; profile
   const s = copy.search;
   const d = copy.detail;
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} {...keepValues(state.status)} className="space-y-6">
       <input type="hidden" name="lang" value={locale} />
       <input type="hidden" name="expected" value={state.version ?? profile.updatedAt ?? ""} />
       <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2 disabled:opacity-60">
@@ -52,10 +54,7 @@ export function SearchProfileForm({ locale, profile }: { locale: Locale; profile
         <label className="block w-48 text-sm font-medium">{d.linkExpiry}<input name="linkExpiryDays" type="number" min={1} max={180} defaultValue={profile.sharing.linkExpiryDays} className={fieldClassName} /></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="autoApplyMailSuggestions" defaultChecked={profile.autoApplyMailSuggestions} className="mt-1" />{s.autoApply}</label>
       </fieldset>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>{pending ? <LoaderCircleIcon className="animate-spin" /> : <SaveIcon />}{pending ? s.saving : s.save}</Button>
-        {state.status !== "idle" ? <FormStatus tone={state.status === "success" ? "success" : "error"} className="py-2">{copy.status[state.status]}</FormStatus> : null}
-      </div>
+      <SaveBar label={s.save} pendingLabel={s.saving} pending={pending} status={state.status} message={state.status === "idle" ? null : copy.status[state.status]} />
     </form>
   );
 }
@@ -69,7 +68,7 @@ export function SourceForm({ locale }: { locale: Locale }) {
     : state.status === "duplicate" || state.status === "fetch-error" ? s.sourceStatus[state.status]
     : state.status !== "idle" ? copy.status[state.status] : null;
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} {...keepValues(state.status)} className="space-y-3">
       <input type="hidden" name="lang" value={locale} />
       <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)_12rem] disabled:opacity-60">
         <label className="text-sm font-medium">

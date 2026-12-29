@@ -7,6 +7,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { DeleteForm } from "@/components/admin/delete-form";
 import { EmptyState, fieldClassName, FormStatus, statusTone } from "@/components/admin/ui";
 import { SocialIcon } from "@/components/portfolio/social-icon";
+import { keepValues } from "@/components/admin/keep-form-values";
 import { Button } from "@/components/ui/button";
 import type { AdminSocialLink } from "@/data/admin/social-links";
 import type { AdminCopy } from "@/i18n/admin";
@@ -63,7 +64,7 @@ function SocialLinkForm({ link, copy, enabled, onSaved }: { link: AdminSocialLin
 
   return (
     <div className="rounded-xl border border-border bg-background p-5">
-      <form action={action} className="grid gap-4 md:grid-cols-[auto_minmax(0,1fr)]">
+      <form action={action} {...keepValues(state.status)} className="grid gap-4 md:grid-cols-[auto_minmax(0,1fr)]">
         <input type="hidden" name="id" value={state.id ?? ""} />
         <input type="hidden" name="updatedAt" value={state.updatedAt ?? ""} />
         <div className="hidden pt-7 text-muted-foreground md:block [&_svg]:size-6" aria-hidden="true">

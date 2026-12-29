@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorOpenIcon } from "lucide-react";
+import { LogOutIcon } from "lucide-react";
 import { signIn, signOut } from "next-auth/react";
 import { useState } from "react";
 import { FaGithub } from "react-icons/fa6";
@@ -42,13 +42,14 @@ export function AuthButton({
     <Button
       type="button"
       size={mode === "sign-in" ? "lg" : compact ? "icon-sm" : "icon"}
-      variant={mode === "sign-in" ? "default" : "destructive"}
+      variant={mode === "sign-in" ? "default" : "ghost"}
       className={className}
       disabled={pending}
       onClick={handleClick}
       aria-label={label}
+      title={mode === "sign-out" ? label : undefined}
     >
-      {mode === "sign-in" ? <FaGithub /> : <DoorOpenIcon />}
+      {mode === "sign-in" ? <FaGithub /> : <LogOutIcon />}
       {mode === "sign-in" ? label : <span className="sr-only">{label}</span>}
     </Button>
   );

@@ -443,3 +443,41 @@ body:has([data-slot="sheet-content"][data-open]) #chat {
     text-decoration: none !important;
   }
 }
+
+/* Admin panel: a work tool. Motion only explains what opened or changed. */
+[data-admin] {
+  interpolate-size: allow-keywords;
+}
+[data-admin] input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--foreground);
+}
+[data-admin] ::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition: height 280ms var(--ease-swift), opacity 200ms ease-out, overflow 0s 280ms allow-discrete, content-visibility 280ms allow-discrete;
+}
+[data-admin] details[open]::details-content {
+  height: auto;
+  opacity: 1;
+  overflow: visible;
+}
+[data-admin] details:not([open])::details-content {
+  transition-delay: 0s;
+}
+#admin-main > * {
+  animation: admin-page 260ms ease-out backwards;
+}
+@keyframes admin-page {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+/* Fingers need more room than a pointer. */
+@media (pointer: coarse) {
+  [data-admin] [class~="group/button"] {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
