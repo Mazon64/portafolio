@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { integrationKey } from "@/config/env";
 
@@ -32,6 +32,13 @@ function key(): Buffer {
   const value = integrationKey();
   if (!value) throw new IntegrationKeyMissingError();
   return value;
+}
+
+// The same purpose always yields the same token, so a retried operation can rebuild a
+// link it already issued without storing the token itself.
+export function derivedSecretToken(purpose: string): { token: string; hash: string } {
+  const token = createHmac("sha256", key()).update(`derived-token:${purpose}`).digest("base64url");
+  return { token, hash: hashSecretToken(token) };
 }
 
 // AES-256-GCM for refresh tokens and other integration secrets at rest.

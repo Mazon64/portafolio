@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 const { findFirstMock } = vi.hoisted(() => ({ findFirstMock: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+vi.mock("./project-disclosure", () => ({ applyProjectDisclosure: vi.fn(), publicationVersion: async () => "v1" }));
 vi.mock("next/server", () => ({ connection: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
   getPrisma: () => ({ documentArtifact: { findFirst: findFirstMock } }),

@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { Resend } from "resend";
 
-import { addApplicationEvent, createShareLink, getApplication, recordApplicationSent, type SharingDefaults } from "@/data/jobs";
+import { addApplicationEvent, createShareLink, getApplication, lastEmailSentId, recordApplicationSent, type SharingDefaults } from "@/data/jobs";
 import { getCvContent } from "@/data/portfolio";
 import { getSiteIdentity } from "@/data/site";
 import { ApplicationEmail, applicationEmailText } from "@/emails/application-email";
@@ -40,7 +40,12 @@ export type SendRequest = {
   requestKey: string;
 };
 
-export type SendResult = "sent" | "duplicate" | "conflict" | "not-found" | "unconfigured" | "invalid-document" | "failed";
+export type SendResult = "sent" | "duplicate" | "conflict" | "not-found" | "unconfigured" | "invalid-document" | "failed" | "uncertain";
+
+// Without a clear answer from Resend the email may already be on its way.
+function isUncertain(error: { name: string; statusCode?: number | null }) {
+  return error.statusCode == null || error.statusCode >= 500 || error.name === "concurrent_idempotent_requests";
+}
 
 export async function sendApplicationEmail(request: SendRequest): Promise<SendResult> {
   const sender = await applicationSender();
@@ -51,30 +56,31 @@ export async function sendApplicationEmail(request: SendRequest): Promise<SendRe
   if (application.events.some((event) => event.kind === "email_sent" && event.data?.requestKey === request.requestKey)) return "duplicate";
   if (application.updatedAt !== request.expected) return "conflict";
   const artifacts = request.artifactIds.map((id) => application.artifacts.find((artifact) => artifact.id === id));
-  if (artifacts.some((artifact) => !artifact)) return "invalid-document";
+  if (artifacts.some((artifact) => !artifact || artifact.status === "archived")) return "invalid-document";
 
   const locale = application.locale;
+  // Retries before the send is recorded rebuild the same email: same links and, below,
+  // the same idempotency key, so Resend delivers it once (it keeps keys for 24 hours).
+  const attempt = `after:${(await lastEmailSentId(application.id)) ?? "none"}`;
   const documents: Array<{ title: string; url: string; linkId: string; artifactId: string }> = [];
   for (const artifact of artifacts) {
-    const link = await createShareLink(application.id, artifact!.id, request.sharing.linkExpiryDays);
+    const link = await createShareLink(application.id, artifact!.id, request.sharing.linkExpiryDays, attempt);
     if (!link) return "invalid-document";
     documents.push({ title: artifact!.title, url: await shareUrl(locale, link.token), linkId: link.id, artifactId: artifact!.id });
   }
   const signature = await signatureFor(locale, request.sharing);
   const props = { locale, body: request.body, senderName: signature.name, documents, signature: signature.lines };
-  const idempotencyKey = `application:${createHash("sha256").update(`${application.id}:${request.requestKey}`).digest("hex").slice(0, 48)}`;
+  const envelope = { from: sender.from, to: [request.to], ...(signature.replyTo ? { replyTo: signature.replyTo } : {}), subject: request.subject };
+  const idempotencyKey = `application:${createHash("sha256").update(JSON.stringify([application.id, attempt, envelope, props])).digest("hex").slice(0, 48)}`;
   const delivery = await new Resend(sender.apiKey).emails.send({
-    from: sender.from,
-    to: [request.to],
-    ...(signature.replyTo ? { replyTo: signature.replyTo } : {}),
-    subject: request.subject,
+    ...envelope,
     react: ApplicationEmail(props),
     text: applicationEmailText(props),
     tags: [{ name: "category", value: "application" }],
-  }, { idempotencyKey }).catch((error: unknown) => ({ data: null, error: { name: "request", message: error instanceof Error ? error.message : "unknown" } }));
+  }, { idempotencyKey }).catch((error: unknown) => ({ data: null, error: { name: "request", statusCode: null, message: error instanceof Error ? error.message : "unknown" } }));
   if (delivery.error) {
     console.error("Application email failed", delivery.error.name, delivery.error.message);
-    return "failed";
+    return isUncertain(delivery.error) ? "uncertain" : "failed";
   }
   const snapshot = {
     channel: "email",
@@ -89,6 +95,11 @@ export async function sendApplicationEmail(request: SendRequest): Promise<SendRe
   };
   const saved = await recordApplicationSent(application.id, { expected: request.expected, channel: "email", snapshot, followUpDays: request.followUpDays, kind: "email_sent" });
   // The email left even if the record lost a race; keep the history complete.
-  if (!saved) await addApplicationEvent(application.id, "email_sent", "user", snapshot);
+  // A simultaneous submission got the same delivery from Resend and already recorded it.
+  if (!saved) {
+    const latest = await getApplication(application.id);
+    if (snapshot.providerId && latest?.events.some((event) => event.kind === "email_sent" && event.data?.providerId === snapshot.providerId)) return "duplicate";
+    await addApplicationEvent(application.id, "email_sent", "user", snapshot);
+  }
   return "sent";
 }

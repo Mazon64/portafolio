@@ -29,11 +29,19 @@ describe("project detail modal", () => {
   it("distinguishes unverified AI milestones from completed work and shows the assessment", async () => {
     await act(async () => root.render(<ProjectDialogCard project={project} locale="en" copy={copy} extra={{ assets: [], progressPct: 0, indexed: true, narrative: null, sources: [], milestones: [{ id: "acceptance", title: { es: "Aceptación", en: "Acceptance" }, completed: false, weight: 1, evidence: "", assessment: { status: "unverified", reason: { es: "Sin evidencia actual.", en: "No current evidence." }, citations: [] } }] }} />));
     expect(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("0");
+    expect(container.textContent).toContain("0 of 1");
     await act(async () => container.querySelector("button")!.click());
     const modal = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(modal.textContent).toContain("Unverified");
     expect(modal.textContent).toContain("No current evidence.");
     expect(modal.textContent).toContain("AI proposes the milestones");
+  });
+  it("explains a project in development whose documented milestones are all done", async () => {
+    const milestones = [{ id: "core", title: { es: "Base", en: "Core" }, completed: true, weight: 1, evidence: "" }];
+    await act(async () => root.render(<ProjectDialogCard project={{ ...project, status: "completed" }} locale="es" copy={copy} extra={{ assets: [], managed: true, progressPct: 100, indexed: true, narrative: null, sources: [], milestones }} />));
+    expect(container.textContent).toContain("1 de 1");
+    expect(container.textContent).not.toContain("100%");
+    expect(container.textContent).toContain("sigue en desarrollo");
   });
   it("keeps screenshots in a secondary gallery and preserves modal focus and dismissal", async () => {
     await act(async () => root.render(<ProjectDialogCard project={project} locale="en" copy={copy} extra={{ assets: [asset("interface", "Home screen"), asset("features", "Feature output")], milestones: [], progressPct: null, indexed: false, narrative: null, sources: [] }} />));

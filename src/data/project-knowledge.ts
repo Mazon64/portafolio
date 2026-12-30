@@ -1,8 +1,9 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { projectSnapshotSchema, milestoneProgress, EMBEDDING_MODEL } from "@/lib/projects/schemas";
-import { disclosurePolicies } from "./project-disclosure";
+import { disclosurePolicies, publicationVersion } from "./project-disclosure";
 import { canPublish, canUsePublicSources } from "@/lib/projects/disclosure";
 import type { RepositoryAsset, ProjectMilestones, ProjectNarrative } from "@/lib/projects/schemas";
 
@@ -17,7 +18,7 @@ export type PublicProjectExtras = {
   publishedAt?: string | null;
 };
 
-export async function getPublicProjectExtras(slugs: string[]): Promise<Record<string, PublicProjectExtras>> {
+async function queryPublicProjectExtras(slugs: string[], version: string): Promise<Record<string, PublicProjectExtras>> {
   const policies = new Map((await disclosurePolicies()).map((row) => [row.slug, row.policy]));
   try {
     const projects = await getPrisma().project.findMany({
@@ -26,6 +27,8 @@ export async function getPublicProjectExtras(slugs: string[]): Promise<Record<st
         where: { status: "PUBLISHED" }, select: { id: true, narrative: true, publishedAt: true, chunks: { select: { path: true, sourceUrl: true }, distinct: ["path"] } },
       } },
     });
+    // Never store a projection made while a policy was changing.
+    if (version !== await publicationVersion()) throw new Error("Publication changed");
     return Object.fromEntries(projects.filter((project) => { const policy = policies.get(project.slug); return !policy || canPublish(policy, "portfolio"); }).map((project) => {
       const policy = policies.get(project.slug);
       const approvedAssets: RepositoryAsset[] = policy?.fields.media && policy.mode !== "ANONYMIZED" ? policy.media.map((media) => ({ url: `/api/project-media/${media.id}`, sourcePath: `image-${media.id}.webp`, blobSha: media.id.replace(/-/g, "").padEnd(40, "0"), category: media.category, alt: media.alt, caption: media.caption, analysisModel: "administrator-approved", analysisPolicy: "disclosure" })) : [];
@@ -44,6 +47,13 @@ export async function getPublicProjectExtras(slugs: string[]): Promise<Record<st
     if ((error as { code?: string }).code === "P2021") return {};
     throw error;
   }
+}
+
+// Same rule as the portfolio content: the live privacy version is part of the key.
+const getCachedProjectExtras = unstable_cache(queryPublicProjectExtras, ["project-extras"], { tags: ["portfolio"], revalidate: 300 });
+
+export async function getPublicProjectExtras(slugs: string[]): Promise<Record<string, PublicProjectExtras>> {
+  return getCachedProjectExtras(slugs, await publicationVersion());
 }
 
 export async function retrieveProjectSources(slug: string, embedding: string) {

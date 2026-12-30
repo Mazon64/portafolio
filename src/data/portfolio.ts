@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 
 import { Locale } from "@/generated/prisma/client";
@@ -19,9 +20,9 @@ type ContentSurface = "portfolio" | "cv" | "documents";
 async function queryPortfolioContent(
   locale: AppLocale,
   surface: ContentSurface,
+  version: string,
 ): Promise<PortfolioDto> {
   const prisma = getPrisma();
-  const version = await publicationVersion();
   const selectedLocale = databaseLocale[locale];
   const visibility =
     surface !== "portfolio" ? { showOnCv: true } : { showOnPortfolio: true };
@@ -149,16 +150,20 @@ async function queryPortfolioContent(
   return projected;
 }
 
+// The privacy version is read live and is part of the cache key: hiding or restricting
+// a project stops serving earlier copies at once, even if tag invalidation fails.
+const getCachedPortfolioContent = unstable_cache(queryPortfolioContent, ["portfolio-content"], { tags: ["portfolio"], revalidate: 300 });
+
 export async function getPortfolioContent(
   locale: AppLocale,
 ): Promise<PortfolioDto> {
   await connection();
-  return queryPortfolioContent(locale, "portfolio");
+  return getCachedPortfolioContent(locale, "portfolio", await publicationVersion());
 }
 
 export async function getCvContent(locale: AppLocale): Promise<PortfolioDto> {
   await connection();
-  return queryPortfolioContent(locale, "cv");
+  return getCachedPortfolioContent(locale, "cv", await publicationVersion());
 }
 
 export type { PortfolioDto } from "./portfolio.types";
@@ -166,7 +171,7 @@ export type { PortfolioDto } from "./portfolio.types";
 export async function getDocumentSourceContent(locale: AppLocale, surface: "cv" | "documents") {
   await connection();
   const version = await publicationVersion();
-  const data = await queryPortfolioContent(locale, surface);
+  const data = await queryPortfolioContent(locale, surface, version);
   const blocked = new Set((await disclosurePolicies()).filter((row) => row.policy.externalAi === "NONE").map((row) => row.slug));
   if (version !== await publicationVersion()) throw new Error("Publication changed");
   return { ...data, publicationVersion: version, projects: data.projects.filter((project) => !blocked.has(project.slug)) };

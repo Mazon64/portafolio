@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getApplicationMock, createShareLinkMock, recordSentMock, addEventMock, sendMock } = vi.hoisted(() => ({
+const { lastSentMock, getApplicationMock, createShareLinkMock, recordSentMock, addEventMock, sendMock } = vi.hoisted(() => ({
+  lastSentMock: vi.fn(),
   getApplicationMock: vi.fn(),
   createShareLinkMock: vi.fn(),
   recordSentMock: vi.fn(),
@@ -9,7 +10,7 @@ const { getApplicationMock, createShareLinkMock, recordSentMock, addEventMock, s
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/data/jobs", () => ({ getApplication: getApplicationMock, createShareLink: createShareLinkMock, recordApplicationSent: recordSentMock, addApplicationEvent: addEventMock }));
+vi.mock("@/data/jobs", () => ({ getApplication: getApplicationMock, createShareLink: createShareLinkMock, lastEmailSentId: lastSentMock, recordApplicationSent: recordSentMock, addApplicationEvent: addEventMock }));
 vi.mock("@/data/portfolio", () => ({ getCvContent: async () => ({ profile: { fullName: "Ada", email: "ada@example.com", socialLinks: [] } }) }));
 vi.mock("@/data/site", () => ({ getSiteIdentity: async () => ({ siteUrl: "https://ada.example", domain: "ada.example" }) }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: sendMock }; } }));
@@ -37,6 +38,7 @@ describe("application email", () => {
     createShareLinkMock.mockReset().mockResolvedValue({ id: "l1", token: "tok" });
     recordSentMock.mockReset().mockResolvedValue("2026-12-02T00:00:00.000Z");
     addEventMock.mockReset();
+    lastSentMock.mockReset().mockResolvedValue(null);
     sendMock.mockReset().mockResolvedValue({ data: { id: "msg_1" }, error: null });
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -67,9 +69,42 @@ describe("application email", () => {
   });
 
   it("reports provider failures without recording a send", async () => {
-    sendMock.mockResolvedValue({ data: null, error: { name: "validation_error", message: "bad" } });
+    sendMock.mockResolvedValue({ data: null, error: { name: "validation_error", statusCode: 422, message: "bad" } });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(sendApplicationEmail(request)).resolves.toBe("failed");
     expect(recordSentMock).not.toHaveBeenCalled();
+  });
+
+  it("repeats an unanswered send with the same key, links and content", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sendMock.mockResolvedValueOnce({ data: null, error: { name: "application_error", statusCode: null, message: "Unable to fetch data" } });
+    await expect(sendApplicationEmail(request)).resolves.toBe("uncertain");
+    // The page was reloaded: another form key, same reviewed email.
+    await expect(sendApplicationEmail({ ...request, requestKey: "key-2" })).resolves.toBe("sent");
+    const [first, second] = sendMock.mock.calls;
+    expect(second![1].idempotencyKey).toBe(first![1].idempotencyKey);
+    expect(second![0].text).toBe(first![0].text);
+    expect(createShareLinkMock.mock.calls[1]).toEqual(createShareLinkMock.mock.calls[0]);
+  });
+
+  it("treats edited content or an email after a recorded one as a new send", async () => {
+    await sendApplicationEmail(request);
+    await sendApplicationEmail({ ...request, requestKey: "key-2", subject: "Backend" });
+    lastSentMock.mockResolvedValue("event-1");
+    await sendApplicationEmail({ ...request, requestKey: "key-3" });
+    expect(new Set(sendMock.mock.calls.map(([, options]) => options.idempotencyKey)).size).toBe(3);
+  });
+
+  it("records one event when two submissions share a delivery", async () => {
+    recordSentMock.mockResolvedValue(null);
+    getApplicationMock.mockResolvedValueOnce(application()).mockResolvedValue(application([{ kind: "email_sent", data: { requestKey: "key-9", providerId: "msg_1" } }]));
+    await expect(sendApplicationEmail(request)).resolves.toBe("duplicate");
+    expect(addEventMock).not.toHaveBeenCalled();
+  });
+
+  it("does not attach archived documents", async () => {
+    getApplicationMock.mockResolvedValue({ ...application(), artifacts: [{ id: "d1", title: "CV ATS", status: "archived" }] });
+    await expect(sendApplicationEmail(request)).resolves.toBe("invalid-document");
+    expect(sendMock).not.toHaveBeenCalled();
   });
 });

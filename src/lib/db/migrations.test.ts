@@ -41,6 +41,16 @@ describe("database migrations", () => {
     await expect(insert(13, "public_cv", uuid(1))).rejects.toThrow(/DocumentArtifact_application_kind/);
   });
 
+  it("archives every generated document when a project is withdrawn", async () => {
+    await db.query(`INSERT INTO "DocumentArtifact" (id, "applicationId", kind, locale, status, "publishedAt", title, content, "sourceHash", model) VALUES
+      ($1, $3, 'ats_cv', 'es', 'draft', NULL, 't', '{}', 'h', 'm'), ($2, NULL, 'public_cv', 'es', 'published', now(), 't', '{}', 'h', 'm')`, [uuid(14), uuid(15), uuid(1)]);
+    await db.query(`UPDATE "DocumentArtifact" SET status = 'archived', "publishedAt" = NULL WHERE status <> 'archived'`);
+    const { rows } = await db.query<{ active: number }>(`SELECT count(*)::int AS active FROM "DocumentArtifact" WHERE status <> 'archived'`);
+    expect(rows[0]!.active).toBe(0);
+    await expect(db.query(`UPDATE "DocumentArtifact" SET status = 'published', "publishedAt" = now() WHERE id = $1`, [uuid(14)])).rejects.toThrow(/DocumentArtifact_private_status/);
+    await expect(db.query(`UPDATE "DocumentArtifact" SET status = 'published' WHERE id = $1`, [uuid(15)])).rejects.toThrow(/DocumentArtifact_publication_time/);
+  });
+
   it("accepts every state a project sync writes", async () => {
     await db.query(`INSERT INTO "Project" (id, slug, "updatedAt") VALUES ($1, 'sync-states', now())`, [uuid(30)]);
     await db.query(`INSERT INTO "ProjectSyncJob" (id, "projectId", "deliveryId", "configurationUpdatedAt") VALUES ($1, $2, 'states', now())`, [uuid(31), uuid(30)]);

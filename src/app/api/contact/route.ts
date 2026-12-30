@@ -78,8 +78,8 @@ export async function POST(request: Request) {
     return Response.json({ status: "unavailable" }, { status: 503 });
   }
 
+  // Vercel overwrites this header; anything else a client sends could be forged.
   const identifier =
-    request.headers.get("cf-connecting-ip") ??
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (identifier) {
     const now = Date.now();

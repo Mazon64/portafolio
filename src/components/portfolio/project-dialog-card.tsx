@@ -24,6 +24,9 @@ export function ProjectDialogCard({ project, extra, copy, locale }: { project: P
   const narrative = extra?.narrative?.[locale];
   const areas = (["experience", "administration", "operations"] as const).filter((key) => narrative?.[key]);
   const progress = extra?.progressPct;
+  const projectMilestones = extra?.milestones.filter((milestone) => milestone.scope !== "CONTRIBUTION") ?? [];
+  const completedMilestones = projectMilestones.filter((milestone) => milestone.completed).length;
+  const milestoneCount = labels.milestoneCount(completedMilestones, projectMilestones.length);
   const chat = useSiteChat();
   const setChatDock = chat.setDock;
   const attachChatDock = useCallback((node: HTMLDivElement | null) => setChatDock(node), [setChatDock]);
@@ -54,7 +57,7 @@ export function ProjectDialogCard({ project, extra, copy, locale }: { project: P
         </span>
         {(areas.length > 0 || progress != null) && <span className="flex flex-col justify-between gap-8 border-t border-border bg-muted/40 p-6 sm:p-9 lg:border-t-0 lg:border-l lg:p-11">
           {areas.length > 0 && <span className="block divide-y divide-border">{areas.map((key, index) => <span key={key} className="flex items-baseline gap-5 py-4 font-heading text-lg font-medium first:pt-0"><span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>{atlas[key]}</span>)}</span>}
-          {progress != null && <span className="mt-auto block"><span className="mb-3 flex items-end justify-between gap-4 text-sm text-muted-foreground"><span>{labels.milestoneScope}</span><span className="font-heading text-4xl font-semibold tracking-[-0.04em] text-foreground tabular-nums">{progress}%</span></span><span role="progressbar" aria-label={labels.milestoneScope} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="block h-1.5 overflow-clip rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} /></span></span>}
+          {progress != null && <span className="mt-auto block"><span className="mb-3 flex items-end justify-between gap-4 text-sm text-muted-foreground"><span>{labels.milestoneScope}</span><span className="shrink-0 whitespace-nowrap font-heading text-4xl font-semibold tracking-[-0.04em] text-foreground tabular-nums">{milestoneCount}</span></span><span role="progressbar" aria-label={labels.milestoneScope} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={milestoneCount} className="block h-1.5 overflow-clip rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${progress}%` }} /></span>{progress === 100 && projectStatus === "inProgress" && project.statusVisible !== false && <span className="mt-3 block text-xs leading-5 text-muted-foreground">{labels.milestoneOngoing}</span>}</span>}
         </span>}
       </Dialog.Trigger>
       <Dialog.Portal>

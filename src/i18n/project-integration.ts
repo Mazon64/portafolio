@@ -3,7 +3,8 @@ import type { Locale } from "./config";
 export const projectIntegrationCopy = {
   es: {
     milestoneUnverified: "Sin verificar",
-    milestoneScope: "Avance de los hitos", milestoneDone: "Completado", milestonePending: "Pendiente", viewImage: "Abrir imagen completa",
+    milestoneScope: "Hitos documentados completados", milestoneCount: (done: number, total: number) => `${done} de ${total}`,
+    milestoneOngoing: "El proyecto sigue en desarrollo; los hitos se revisan en cada sincronización.", milestoneDone: "Completado", milestonePending: "Pendiente", viewImage: "Abrir imagen completa",
     connect: "Vincular y publicar automáticamente",
     connectTitle: "Vincular un repositorio",
     connectHelp: "Escribe dueño/nombre, pega la URL o usa el ID numérico del repositorio.\nLos repositorios públicos se leen directamente. Los privados o de una organización necesitan la GitHub App instalada en esa cuenta, con acceso a ese repositorio.\nNo hace falta ningún archivo especial: la ficha sale de la documentación, el código y la actividad del repositorio.",
@@ -45,7 +46,8 @@ export const projectIntegrationCopy = {
   },
   en: {
     milestoneUnverified: "Unverified",
-    milestoneScope: "Milestone progress", milestoneDone: "Completed", milestonePending: "Pending", viewImage: "Open full image",
+    milestoneScope: "Documented milestones completed", milestoneCount: (done: number, total: number) => `${done} of ${total}`,
+    milestoneOngoing: "The project is still in development; milestones are reviewed on every synchronization.", milestoneDone: "Completed", milestonePending: "Pending", viewImage: "Open full image",
     connect: "Connect and publish automatically",
     connectTitle: "Link a repository",
     connectHelp: "Type owner/name, paste the URL or use the repository's numeric ID.\nPublic repositories are read directly. Private or organization repositories need the GitHub App installed on that account, with access to that repository.\nNo special files are needed: the card comes from the repository's documentation, code and activity.",

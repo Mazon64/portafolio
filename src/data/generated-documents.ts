@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 
 import { DocumentKind, DocumentStatus, Locale } from "@/generated/prisma/client";
@@ -15,10 +16,7 @@ export function isDocumentSchemaUnavailable(error: unknown): boolean {
   return (error as { code?: string })?.code === "P2021";
 }
 
-export async function getPublishedGeneratedCv(
-  locale: AppLocale,
-): Promise<PortfolioDto | null> {
-  await connection();
+async function queryPublishedGeneratedCv(locale: AppLocale, version: string): Promise<PortfolioDto | null> {
   try {
     const artifact = await getPrisma().documentArtifact.findFirst({
       where: {
@@ -30,10 +28,22 @@ export async function getPublishedGeneratedCv(
        select: { content: true, publicationVersion: true },
     });
     if (!artifact) return null;
-    if (artifact.publicationVersion !== await publicationVersion()) return null;
-    return applyProjectDisclosure(publicCvArtifactSchema.parse(artifact.content).portfolio, locale, "cv");
+    if (artifact.publicationVersion !== version) return null;
+    const portfolio = await applyProjectDisclosure(publicCvArtifactSchema.parse(artifact.content).portfolio, locale, "cv");
+    if (version !== await publicationVersion()) throw new Error("Publication changed");
+    return portfolio;
   } catch (error) {
     if (isDocumentSchemaUnavailable(error)) return null;
     throw error;
   }
+}
+
+// The live privacy version is part of the key, as in the portfolio content.
+const getCachedGeneratedCv = unstable_cache(queryPublishedGeneratedCv, ["published-cv"], { tags: ["portfolio"], revalidate: 300 });
+
+export async function getPublishedGeneratedCv(
+  locale: AppLocale,
+): Promise<PortfolioDto | null> {
+  await connection();
+  return getCachedGeneratedCv(locale, await publicationVersion());
 }
