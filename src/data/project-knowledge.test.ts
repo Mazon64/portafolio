@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 const findMany = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock("@/lib/prisma", () => ({ getPrisma: () => ({ project: { findMany }, projectDisclosurePolicy: { findMany: async () => [] } }) }));
 import { getPublicProjectExtras } from "./project-knowledge";
 

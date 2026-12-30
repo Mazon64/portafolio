@@ -302,7 +302,7 @@ export async function revokeShareLinkAction(formData: FormData) {
 
 const sharingSchema = z.object({ email: z.boolean(), phone: z.boolean(), portfolioUrl: z.boolean(), socialLinks: z.boolean(), linkExpiryDays: z.coerce.number().int().min(1).max(180) });
 
-export type SendState = { status: Status | "unconfigured" | "unconfirmed" | "failed" | "sent" | "marked" };
+export type SendState = { status: Status | "unconfigured" | "unconfirmed" | "failed" | "uncertain" | "sent" | "marked" };
 
 export async function sendApplicationEmailAction(_state: SendState, formData: FormData): Promise<SendState> {
   if (!(await allowed())) return { status: "disabled" };

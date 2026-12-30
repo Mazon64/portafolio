@@ -115,7 +115,7 @@ La notificación usa React Email con una composición editorial monocromática, 
 
 Para desarrollo local se pueden guardar en **Configuración → Correo** las claves de prueba que Cloudflare documenta como **always passes** (site key `1x00000000000000000000AA`, secret key `1x0000000000000000000000000000000AA`).
 
-La site key se entrega al cliente desde `GET /api/contact` en runtime para conservar la portabilidad de la imagen Docker. La secret key y las credenciales de Resend permanecen exclusivamente en el servidor. El endpoint exige que el módulo esté activo y verifica además la acción `contact`, el hostname, el origen, el tamaño, el honeypot y el límite básico por IP antes de solicitar la entrega.
+La site key se entrega al cliente desde `GET /api/contact` en runtime para conservar la portabilidad de la imagen Docker. La secret key y las credenciales de Resend permanecen exclusivamente en el servidor. El endpoint exige que el módulo esté activo y verifica además la acción `contact`, el hostname, el origen, el tamaño, el honeypot y el límite básico por IP antes de solicitar la entrega. La IP se toma de `X-Forwarded-For`, que Vercel sobrescribe; con Docker, el proxy que pongas delante debe hacer lo mismo.
 
 ### GitHub OAuth Y CMS
 
@@ -156,7 +156,7 @@ En GitHub usa únicamente el environment protegido `production` para migraciones
 | --- | --- | --- |
 | `DIRECT_URL` | Secret | Session Pooler del único proyecto Supabase, puerto `5432` |
 
-El workflow manual **Database Migrations** ejecuta `prisma migrate deploy`, comprueba el estado final y solo acepta ejecuciones desde `main`. Configura el environment `production` con revisores requeridos y una regla de deployment branches limitada a `main`. Preview no almacena `DIRECT_URL`.
+El workflow manual **Database Migrations** ejecuta `prisma migrate deploy`, comprueba el estado final y solo acepta ejecuciones desde `main`. Configura el environment `production` con revisores requeridos y una regla de deployment branches limitada a `main`: GitHub crea el environment sin ninguna protección y, hasta que la añadas, solo el propio workflow comprueba la rama. Preview no almacena `DIRECT_URL`.
 
 En una instalación nueva, una sola ejecución aplica todas las migraciones en orden. Vercel nunca aplica migraciones durante el build. Para un cambio de esquema en una base que ya está en uso:
 
@@ -181,6 +181,11 @@ precede al código de escritura; la migración contract solo se ejecuta después
 cambio de aplicación y del retiro de deployments antiguos. Su inclusión en Git no
 equivale a su ejecución en la base compartida.
 
+`20261230090000_archive_generated_documents` es expand-only: permite archivar cualquier
+documento generado sin fecha de publicación. Mientras falta, si existe algún documento sin
+archivar, guardar la privacidad de un proyecto falla sin aplicar ningún cambio, y tampoco
+se completa la retirada al desinstalar la GitHub App. Aplícala antes de restringir un proyecto.
+
 ### Chat Contextual
 
 `20260915100000_contextual_chat` es expand-only y se entregó antes que el código
@@ -192,7 +197,7 @@ tablas; RLS bloquea a roles públicos de Supabase. El chat se activa con el mód
 rechaza escrituras incluso si se configura erróneamente.
 
 El workflow `Chat Retention` llama a `/api/cron/chat-cleanup` cada quince minutos
-usando el secret existente `PROJECT_SYNC_CRON_SECRET`/`CRON_SECRET`; Vercel mantiene
+(GitHub no garantiza ese intervalo y puede retrasarlo horas) usando el secret existente `PROJECT_SYNC_CRON_SECRET`/`CRON_SECRET`; Vercel mantiene
 una ejecución diaria de respaldo a las 06:15 UTC. No depende de Gemini ni de que el chat esté
 habilitado, para conservar la retención durante una pausa del servicio. Las
 comprobaciones y el contrato de cookie se describen en [chat.md](chat.md).
@@ -244,7 +249,7 @@ intentos (la ficha publicada no cambia) y no se puede retirar un proyecto cuyo r
 pasó a privado.
 
 El cron de Vercel ejecuta `/api/cron/project-sync` diariamente a las 06:00 UTC.
-El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`;
+El workflow `Project Sync Recovery` lo invoca cada quince minutos desde `main`, aunque GitHub puede retrasarlo horas;
 su secret de repositorio `PROJECT_SYNC_CRON_SECRET` debe coincidir con `CRON_SECRET`
 de Vercel. Este workflow y `Chat Retention` solo corren cuando el repositorio define las
 variables de Actions `SCHEDULED_SYNC_ENABLED=true` y `SITE_URL` (por ejemplo
@@ -367,7 +372,7 @@ se aplique, los módulos quedan apagados y el panel avisa de que guardar no est�
 - Las ramas `feature/*` y `fix/*` parten de `develop` y vuelven a ella mediante pull request.
 - Los pushes a `feature/*` crean un Preview efímero protegido. GitHub Actions valida los PRs hacia `develop`/`main` y los pushes a esas dos ramas; un push de feature sin PR no dispara ese workflow. `ignoreCommand` continúa evitando deployments de `fix/*` y otros prefijos; `develop` conserva el Preview estable y `main` es el único origen de Production.
 - `main` está protegida contra pushes directos y solo recibe promociones revisadas desde `develop`.
-- El check `verify` debe aprobar pruebas, lint y build, junto con el análisis de CodeQL, antes de fusionar en `main`.
+- El check `verify` debe aprobar pruebas, lint y build antes de fusionar en `main`. CodeQL también analiza los cambios, pero no bloquea la fusión salvo que lo añadas a los checks requeridos: revisa sus alertas antes de promover.
 - Antes de promover, se revisan `/es`, `/en`, `/admin/es`, `/admin/en`, navegación responsive, autenticación y lectura administrativa sin mutaciones, y los endpoints de salud en Preview.
 - La promoción de `develop` a `main` requiere aprobación manual explícita después de revisar Preview.
 - Los cambios de esquema siguen la estrategia expand-contract y se aplican con el workflow manual antes de publicar código que dependa de ellos.

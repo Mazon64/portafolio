@@ -25,7 +25,9 @@ borradores, detectar respuestas en el correo) y tú decides a quién se envía q
 4. **Enviar o registrar**
    - **Por correo**: ves el correo exacto (destinatario, asunto, cuerpo, enlaces y firma),
      marcas "Revisé el destinatario y el contenido" y se envía con Resend. Las respuestas
-     llegan al correo de tu perfil. Repetir el envío no duplica el correo.
+     llegan al correo de tu perfil. Repetir el envío no duplica el correo. Si
+     Resend no responde, el panel lo avisa: reintentar el mismo contenido en las 24 horas
+     siguientes reutiliza los enlaces y tampoco lo duplica.
    - **Portal o mensaje directo**: lista guiada (abrir la oferta, descargar el PDF o crear
      un enlace, copiar el mensaje) y "Registrar como enviada".
    - En ambos casos se guarda una copia de lo que se compartió y se programa el seguimiento.
@@ -194,7 +196,8 @@ Eliges cada uno en **Configuración → Avisos por correo**
 - Las descargas de ofertas solo aceptan HTTPS hacia hosts públicos, con un límite de
   redirecciones, tiempo y tamaño (protección SSRF).
 - Los enlaces privados muestran un solo documento, llevan `noindex` y `no-referrer`, caducan
-  y se pueden revocar. El token solo existe en la URL; la base guarda su hash. Las visitas
+  y se pueden revocar. Un documento archivado deja de abrirse y no se puede volver a
+  compartir; ocurre al publicar otro CV público o al guardar la privacidad de un proyecto. El token solo existe en la URL; la base guarda su hash. Las visitas
   únicas se cuentan con un hash de token, IP y navegador, sin contar bots, vistas previas de
   enlaces ni al propio administrador.
 - Los tokens MCP se guardan como hash y registran su último uso.

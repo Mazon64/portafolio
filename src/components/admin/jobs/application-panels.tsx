@@ -33,7 +33,7 @@ import type { JobPortalName } from "@/lib/jobs/vocabulary";
 import type { TextDocumentDraft } from "@/lib/documents/text-documents";
 
 type JobsCopy = AdminCopy["jobs"];
-type ArtifactOption = { id: string; title: string; kind: string };
+type ArtifactOption = { id: string; title: string; kind: string; archived: boolean };
 
 function useRefreshOn(statuses: string[], status: string) {
   const router = useRouter();
@@ -374,11 +374,13 @@ function EmailForm({ locale, copy, context }: { locale: Locale; copy: JobsCopy; 
   const [state, action, pending] = useActionState<SendState, FormData>(sendApplicationEmailAction, { status: "idle" });
   useRefreshOn(["sent"], state.status);
   const d = copy.detail;
+  // An archived document no longer opens from a private link.
+  const shareable = context.artifacts.filter((artifact) => !artifact.archived);
   const emailMessage = context.messages.find((message) => message.channel === "email") ?? context.messages[0];
   const [to, setTo] = useState(context.contactEmail ?? "");
   const [subject, setSubject] = useState(emailMessage?.subject || `${context.role} · ${context.company}`);
   const [body, setBody] = useState(emailMessage?.text ?? "");
-  const [selected, setSelected] = useState<string[]>(() => context.artifacts.filter((artifact) => artifact.kind === "ATS_CV").slice(0, 1).map((artifact) => artifact.id));
+  const [selected, setSelected] = useState<string[]>(() => shareable.filter((artifact) => artifact.kind === "ATS_CV").slice(0, 1).map((artifact) => artifact.id));
   const [sharing, setSharing] = useState(context.sharing);
   const [confirmed, setConfirmed] = useState(false);
 
@@ -412,11 +414,11 @@ function EmailForm({ locale, copy, context }: { locale: Locale; copy: JobsCopy; 
           </label>
         ) : null}
         <label className="block text-sm font-medium">{d.emailBody}<textarea name="body" required minLength={20} rows={10} value={body} onChange={(event) => { setBody(event.target.value); setConfirmed(false); }} className={fieldClassName} /></label>
-        {context.artifacts.length ? (
+        {shareable.length ? (
           <fieldset>
             <legend className="text-sm font-medium">{d.attach}</legend>
             <div className="mt-2 space-y-2">
-              {context.artifacts.map((artifact) => (
+              {shareable.map((artifact) => (
                 <label key={artifact.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="artifactId" value={artifact.id} checked={selected.includes(artifact.id)} onChange={(event) => { setSelected(event.target.checked ? [...selected, artifact.id] : selected.filter((id) => id !== artifact.id)); setConfirmed(false); }} />
                   {artifact.title}
@@ -447,7 +449,7 @@ function EmailForm({ locale, copy, context }: { locale: Locale; copy: JobsCopy; 
         <div className="mt-4 rounded-xl bg-background p-4 whitespace-pre-line">{body}</div>
         {selected.length ? (
           <ul className="mt-3 space-y-1">
-            {context.artifacts.filter((artifact) => selected.includes(artifact.id)).map((artifact) => <li key={artifact.id} className="flex items-center gap-2"><LinkIcon className="size-3.5" aria-hidden="true" />{artifact.title}</li>)}
+            {shareable.filter((artifact) => selected.includes(artifact.id)).map((artifact) => <li key={artifact.id} className="flex items-center gap-2"><LinkIcon className="size-3.5" aria-hidden="true" />{artifact.title}</li>)}
           </ul>
         ) : null}
         <div className="mt-4 border-t border-border pt-3 text-muted-foreground">

@@ -14,6 +14,7 @@ import { GET, POST } from "./route";
 function contactRequest(
   body: Record<string, unknown>,
   identifier = "203.0.113.10",
+  headers: Record<string, string> = {},
 ) {
   return new Request("http://localhost/api/contact", {
     method: "POST",
@@ -21,6 +22,7 @@ function contactRequest(
       "Content-Type": "application/json",
       Origin: "http://localhost",
       "x-forwarded-for": identifier,
+      ...headers,
     },
     body: JSON.stringify(body),
   });
@@ -122,6 +124,19 @@ describe("contact route", () => {
     );
 
     expect(response.status).toBe(400);
+  });
+
+  it("keeps the per-address limit when a client forges a proxy header", async () => {
+    stubContactEnvironment();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(successfulTurnstileResponse())
+      .mockResolvedValueOnce(Response.json({ id: "message-id" })));
+
+    const first = await POST(contactRequest(validMessage, "203.0.113.40", { "cf-connecting-ip": "198.51.100.1" }));
+    const second = await POST(contactRequest(validMessage, "203.0.113.40", { "cf-connecting-ip": "198.51.100.2" }));
+
+    expect(first.status).toBe(202);
+    expect(second.status).toBe(429);
   });
 
   it("rejects submissions that fail Turnstile verification", async () => {

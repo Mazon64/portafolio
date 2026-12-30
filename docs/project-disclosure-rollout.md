@@ -28,7 +28,8 @@ migración; una instalación nueva aplica todas las migraciones de una vez.
 Una vez guardadas políticas, **no volver a una versión anterior que no las aplique**.
 Para detener procesamiento, apagar los módulos de integración o IA en
 **Configuración → Módulos**; para retirar datos, usar INTERNAL/EXCLUDED. La
-proyección pública se lee sin caché.
+proyección pública se guarda en caché con la versión de las políticas como parte de la
+clave. Esa versión se lee en cada visita, así que una retirada se aplica al momento.
 
 ## GitHub App
 

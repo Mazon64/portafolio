@@ -234,8 +234,8 @@ dueño vigente puede publicar; eventos de commits obsoletos se marcan `SUPERSEDE
 El cron de Vercel conserva una ejecución diaria. El workflow **Project Sync Recovery**
 invoca el endpoint protegido cada quince minutos desde `main`, utilizando el secret
 de repositorio `PROJECT_SYNC_CRON_SECRET` con el mismo valor que `CRON_SECRET` en
-Vercel. No tiene acceso a la base ni a Gemini, ni ejecuta migraciones. Puede haber
-retrasos del scheduler; no es una garantía de tiempo real.
+Vercel. No tiene acceso a la base ni a Gemini, ni ejecuta migraciones. El scheduler
+puede retrasarse horas; no es una garantía de tiempo real.
 
 Cada recuperación reconcilia hasta veinte conexiones, priorizando las menos
 sincronizadas, crea como máximo un trabajo periódico por proyecto/día y procesa

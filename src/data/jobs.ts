@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   DocumentKind,
+  DocumentStatus,
   JobApplicationChannel,
   JobApplicationStatus,
   JobEventKind,
@@ -18,7 +19,7 @@ import { getPrisma } from "@/lib/prisma";
 import type { SearchCriteria, JobMatch } from "@/lib/jobs/match";
 import { jobDedupeKey, type JobListing, type JobPortalName, type JobWorkModeName } from "@/lib/jobs/normalize";
 import { requirementsSchema, type ApplicationChannelName, type ApplicationStatusName, type JobRequirement, type OpportunityStatusName } from "@/lib/jobs/schemas";
-import { createSecretToken, hashSecretToken } from "@/lib/security/secrets";
+import { createSecretToken, derivedSecretToken, hashSecretToken } from "@/lib/security/secrets";
 import type { JobSourceKindName } from "@/lib/jobs/sources";
 
 // Job search records. These functions do not check the session: admin pages and
@@ -362,7 +363,7 @@ export type ApplicationSummary = {
 };
 
 export type ApplicationEventData = { id: string; kind: string; source: OpportunityOrigin; occurredAt: string; data: Record<string, unknown> | null };
-export type ShareLinkData = { id: string; artifactId: string; artifactTitle: string; expiresAt: string; revokedAt: string | null; viewCount: number; firstViewedAt: string | null; lastViewedAt: string | null; createdAt: string };
+export type ShareLinkData = { id: string; artifactId: string; artifactTitle: string; archived: boolean; expiresAt: string; revokedAt: string | null; viewCount: number; firstViewedAt: string | null; lastViewedAt: string | null; createdAt: string };
 
 export type ApplicationDetail = ApplicationSummary & {
   sourceUrl: string | null;
@@ -423,7 +424,7 @@ export async function getApplication(id: string): Promise<ApplicationDetail | nu
     include: {
       ...applicationSummaryInclude,
       artifacts: { orderBy: { createdAt: "desc" }, select: { id: true, kind: true, title: true, status: true, createdAt: true } },
-      shareLinks: { orderBy: { createdAt: "desc" }, include: { artifact: { select: { title: true } } } },
+      shareLinks: { orderBy: { createdAt: "desc" }, include: { artifact: { select: { title: true, status: true } } } },
       events: { orderBy: { occurredAt: "desc" }, take: 100 },
     },
   }));
@@ -451,6 +452,7 @@ export async function getApplication(id: string): Promise<ApplicationDetail | nu
       id: link.id,
       artifactId: link.artifactId,
       artifactTitle: link.artifact.title,
+      archived: link.artifact.status === DocumentStatus.ARCHIVED,
       expiresAt: link.expiresAt.toISOString(),
       revokedAt: link.revokedAt?.toISOString() ?? null,
       viewCount: link.viewCount,
@@ -585,6 +587,16 @@ export async function recordApplicationSent(id: string, input: {
   }));
 }
 
+// Identifies the last recorded email, so a retry can be told apart from a new send.
+export async function lastEmailSentId(applicationId: string): Promise<string | null> {
+  const event = await guard(() => getPrisma().jobApplicationEvent.findFirst({
+    where: { applicationId, kind: JobEventKind.EMAIL_SENT },
+    orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+    select: { id: true },
+  }));
+  return event?.id ?? null;
+}
+
 // A delivery report from Resend for an application email, matched by the id Resend
 // returned when it was sent. Null when the email was not an application; the same
 // report (webhook id) is recorded once.
@@ -636,15 +648,28 @@ export async function dueFollowUps(now = new Date()) {
 // ---------------------------------------------------------------------------
 // Private CV links
 
-export async function createShareLink(applicationId: string, artifactId: string, expiresInDays: number): Promise<{ id: string; token: string; expiresAt: string } | null> {
+// Archived documents are withdrawn: they cannot be shared and their links stop opening.
+// reuseKey makes a retry return the link it already issued instead of a second one.
+export async function createShareLink(applicationId: string, artifactId: string, expiresInDays: number, reuseKey?: string): Promise<{ id: string; token: string; expiresAt: string } | null> {
   return guard(async () => {
     const artifact = await getPrisma().documentArtifact.findFirst({
-      where: { id: artifactId, OR: [{ applicationId }, { kind: DocumentKind.PUBLIC_CV }] },
+      where: { id: artifactId, status: { not: DocumentStatus.ARCHIVED }, OR: [{ applicationId }, { kind: DocumentKind.PUBLIC_CV }] },
       select: { id: true },
     });
     if (!artifact) return null;
-    const { token, hash } = createSecretToken();
     const expiresAt = new Date(Date.now() + expiresInDays * 86_400_000);
+    if (reuseKey) {
+      const { token, hash } = derivedSecretToken(`share-link:${applicationId}:${artifactId}:${reuseKey}`);
+      const link = await getPrisma().shareLink.upsert({
+        where: { tokenHash: hash },
+        create: { tokenHash: hash, artifactId, applicationId, expiresAt },
+        update: { expiresAt },
+        select: { id: true, revokedAt: true },
+      });
+      // A link the owner revoked stays revoked; the retry gets a new one below.
+      if (!link.revokedAt) return { id: link.id, token, expiresAt: expiresAt.toISOString() };
+    }
+    const { token, hash } = createSecretToken();
     const link = await getPrisma().shareLink.create({ data: { tokenHash: hash, artifactId, applicationId, expiresAt }, select: { id: true } });
     return { id: link.id, token, expiresAt: expiresAt.toISOString() };
   });
@@ -666,9 +691,9 @@ export async function openShareLink(token: string, visitorHash: string | null): 
     return await getPrisma().$transaction(async (tx) => {
       const link = await tx.shareLink.findUnique({
         where: { tokenHash: hash },
-        include: { artifact: { select: { id: true, kind: true, locale: true, title: true, content: true } } },
+        include: { artifact: { select: { id: true, kind: true, locale: true, title: true, content: true, status: true } } },
       });
-      if (!link || link.revokedAt || link.expiresAt.getTime() <= Date.now()) return null;
+      if (!link || link.revokedAt || link.expiresAt.getTime() <= Date.now() || link.artifact.status === DocumentStatus.ARCHIVED) return null;
       const view = visitorHash ? await tx.shareLinkView.createMany({ data: [{ linkId: link.id, visitorHash }], skipDuplicates: true }) : { count: 0 };
       let viewEventId: string | null = null;
       if (view.count === 1) {

@@ -60,7 +60,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
   ]);
   const sender = await applicationSender();
   const generationEnabled = await isDocumentGenerationEnabled();
-  const artifacts = application.artifacts.map((artifact) => ({ id: artifact.id, title: artifact.title, kind: artifact.kind }));
+  const artifacts = application.artifacts.map((artifact) => ({ id: artifact.id, title: artifact.title, kind: artifact.kind, archived: artifact.status === "archived" }));
   const sendContext: SendContext = {
     applicationId: application.id,
     updatedAt: application.updatedAt,
@@ -176,7 +176,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
                         {d.views(link.viewCount)}
                         {link.lastViewedAt ? ` · ${d.lastView} ${formatDate(link.lastViewedAt, lang, true)}` : ""}
                         {" · "}
-                        {link.revokedAt ? d.revoked : expired ? d.expired : `${d.expires} ${formatDate(link.expiresAt, lang)}`}
+                        {link.revokedAt ? d.revoked : link.archived ? d.archivedLink : expired ? d.expired : `${d.expires} ${formatDate(link.expiresAt, lang)}`}
                       </p>
                       {!link.revokedAt && !expired ? (
                         <form action={revokeShareLinkAction} className="mt-2">
@@ -191,7 +191,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ la
                 })}
               </ul>
             ) : <p className="mb-5 text-sm text-muted-foreground">{d.noLinks}</p>}
-            <ShareLinkCreator locale={lang} applicationId={application.id} artifacts={artifacts} defaultDays={profile.sharing.linkExpiryDays} />
+            <ShareLinkCreator locale={lang} applicationId={application.id} artifacts={artifacts.filter((artifact) => !artifact.archived)} defaultDays={profile.sharing.linkExpiryDays} />
           </SectionCard>
 
           {application.opportunity?.requirements.length ? (
